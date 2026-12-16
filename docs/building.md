@@ -9,16 +9,23 @@ Who may do what, what follows, which limits and rules hold: all of it comes from
 about similar products, not from what the existing code happens to do, not from what would be reasonable.
 
 Ask the tool before you interpret the files yourself. It resolves every name, follows roles that include other
-roles, and states things no single line states, such as the gate of a place.
+roles, and states things no single line states, such as the gate of a place. Run it from the root of the project:
+without a directory it reads the spec in `vademecum/` there (another directory goes last, as `DIR`; after `covered`
+it is written as a path, with a slash, as in `./spec`, because a bare word there is a scenario).
 
 ```
-vademecum about NAME DIR       everything about a name: its definition, who creates, reads, changes and deletes it,
-                            the rules, limits and questions about it, and every statement that mentions it
-vademecum who ACTION DIR       who may do it and under which conditions
-vademecum may ACTOR DIR        everything this actor or role may do
-vademecum scenario NAME DIR    a scenario as a story: each step with what it means, when it is allowed, what follows
-vademecum gaps DIR             where the spec is silent
+vademecum about NAME       everything about a name: its definition, who creates, reads, changes and deletes it,
+                           the rules, limits and questions about it, and every statement that mentions it
+vademecum who ACTION       who may do it and under which conditions
+vademecum may ACTOR        everything this actor or role may do
+vademecum scenario NAME    a scenario as a story: each step with what it means, when it is allowed, what follows
+vademecum gaps             where the spec is silent
 ```
+
+The tool needs no gems and finds its own Ruby (the Ruby 4.0 that mise has installed, or else `ruby` on the path, 3.4
+or newer). Exit code 69 means it cannot run here, and the message says why (no Ruby 3.4 or newer, a `ruby` on the
+path that does not start, no Prism, its own files not found): neither a mistake in the spec nor a fault to work
+around in the spec, and nothing has been read yet.
 
 ## Three kinds of answers
 
@@ -31,7 +38,7 @@ vademecum gaps DIR             where the spec is silent
 
 Never guess silently. Where the spec does not answer something you need, or reads two ways:
 
-1. Look for a `question` about the same name: `vademecum about NAME DIR` lists them. The owner may already know it is
+1. Look for a `question` about the same name: `vademecum about NAME` lists them. The owner may already know it is
    open.
 2. If you can ask the owner, ask, and stop that piece of work until they answer.
 3. If you cannot, take the reading that adds the least behaviour of your own, and write the case down where the
@@ -44,7 +51,7 @@ never the other way round: to change what the system does, change the spec first
 ## Names you can rely on
 
 - The name of a **scenario** is stable. Use it for issues and for end-to-end tests, one test per scenario, so that
-  `vademecum covered NAME… DIR` can say which scenarios and journeys are tested.
+  `vademecum covered NAME…` can say which scenarios and journeys are tested.
 - The name of an **action** is one business verb for the whole product. One action is often one operation of your
   interface, and it does not have to be.
 - **Limits** carry numbers and units. Take the number from the spec, not from a constant in older code.

@@ -1,14 +1,17 @@
 # frozen_string_literal: true
 
 require "did_you_mean"
+require "rbconfig"
 
 # Loads a spec written in the words of docs/words.md. A spec file is Ruby made of bare words: Kernel#load runs
 # it wrapped in Vocabulary, so no word needs a receiver. Every word is a plain method that records one immutable
 # Statement with its file and line: nothing is evaluated from a string, there is no method_missing and no method is
-# made up at run time. Where a word stands is checked as it is said; what it points at, once every file is in.
+# made up at run time. Before any file runs, every file is parsed: only words may stand at its top level. Where a
+# word stands is checked as it is said; what it points at, once every file is in.
 module Vademecum
-  Error   = Class.new(StandardError)
-  Unknown = Class.new(Error)   # a name the spec does not know: whoever asked must not guess
+  Error       = Class.new(StandardError)
+  Unknown     = Class.new(Error)           # a name the spec does not know: whoever asked must not guess
+  Unavailable = Class.new(StandardError)   # this Ruby lacks what vademecum needs: no mistake in the spec
 
   WORDS   = %i[product area actor role external place accessed_by define one many kinds states starts_as flag action
                allow never effect event scenario step journey rule formula example limit setting question].freeze
@@ -82,12 +85,18 @@ module Vademecum
 
   class << self
     # Loads one spec, a file or every .rb file under a directory in name order, and checks the whole. Returns a Book.
+    # A directory whose name ends in .rb is no spec file and is skipped; the files in it are not.
     def load(path)
       path  = File.expand_path(path)
-      files = File.directory?(path) ? Dir[File.join(path, "**", "*.rb")].sort_by { [File.basename(it) == MAIN ? 0 : 1, it] } :
-                                      [path].select { File.file?(it) }
+      root  = File.directory?(path) ? path : File.dirname(path)
+      files = if root == path
+                Dir[File.join(path, "**", "*.rb")].reject { File.directory?(it) }
+                                                  .sort_by { [File.basename(it) == MAIN ? 0 : 1, it] }
+              else [path].select { File.file?(it) }
+              end
       raise Error, "#{path}: there are no spec files here" if files.empty?
 
+      files.each { examine(it, it.delete_prefix(File.join(root, ""))) }   # all of them before the first one runs
       @said, @open = [], []
       files.each { read(it) }
       Book.new(@said.freeze, files.freeze).check!
@@ -142,6 +151,81 @@ module Vademecum
     end
 
     private
+      # A spec file is a list of statements, each a word said at the top level. Given the wrong directory, the tool
+      # must not run the Ruby it finds there, so a file that is anything else stops loading before any file runs.
+      # This is no sandbox: the arguments and blocks of a statement are Ruby too, and they run when the file does.
+      # shown is the file's path below the directory given: two files may share a base name. A file without a single
+      # word at its top level, and without a near miss of one, is no spec file with mistakes in it but some other Ruby
+      # file, most likely in a directory that is not a spec, so it is named as such and not taken for misspelt words.
+      # A near miss keeps it a spec file: told to take it out, a reader would delete a fact for a typing mistake. The
+      # hints hold both for a stray line or file in a real spec and for a directory that is not a spec at all.
+      def examine(file, shown)
+        result = parse(file, shown)
+        if (error = result.errors.min_by { it.location.start_offset })
+          raise Error, "#{shown}:#{error.location.start_line}: this is not valid Ruby (#{error.message})"
+        end
+
+        body = result.value.statements.body
+        if body.any? && body.none? { word?(it) }
+          miss = body.find { near_miss?(it) }
+          raise Error, "#{shown}:#{miss.location.start_line}: #{no_word(miss.name)}" if miss
+          raise Error, "#{shown}:#{body.first.location.start_line}: this is not a spec file: none of its statements " \
+                       "starts with a word of the vocabulary, and no file was run. #{stray("take this file out")}"
+        end
+
+        body.each do |node|
+          here = "#{shown}:#{node.location.start_line}"
+          case node
+          in _ if word?(node) then next
+          in Prism::CallNode[receiver: nil, name:] unless TOPLEVEL_BINDING.receiver.respond_to?(name, true)
+            raise Error, "#{here}: #{no_word(name)}"   # not Ruby's own: most likely a misspelt word
+          else
+            raise Error, "#{here}: this is #{code(node)}, not a statement of a spec, and no file was run. " \
+                         "#{stray("remove this line")}"
+          end
+        end
+      end
+
+      def word?(node) = node.is_a?(Prism::CallNode) && node.receiver.nil? && Vocabulary.method_defined?(node.name)
+
+      # Not a word and not Ruby's own, but near enough to a word that the message for it would say "Did you mean …?".
+      def near_miss?(node)
+        node.is_a?(Prism::CallNode) && node.receiver.nil? && !TOPLEVEL_BINDING.receiver.respond_to?(node.name, true) &&
+          !hint(node.name, Vocabulary.instance_methods).empty?
+      end
+      def stray(remedy) = "Every .rb file under the directory given must be a spec file: #{remedy}, or give the " \
+                          "directory of the spec (usually vademecum/)"
+
+      # Prism comes with Ruby 3.4 and newer. A Ruby that cannot load it, or a file that cannot be read, gets one line.
+      def parse(file, shown)
+        require "prism"
+        Prism.parse_file(file)
+      rescue LoadError => error
+        raise Unavailable, "vademecum cannot run here: Ruby #{RUBY_VERSION} at #{RbConfig.ruby} cannot load Prism, " \
+                           "with which it reads spec files (#{error.message}). This is not a mistake in the spec: " \
+                           "run vademecum on a standard Ruby 3.4 or newer, which comes with Prism."
+      rescue SystemCallError => error   # its message ends in the absolute path; the bare description is enough
+        raise Error, "#{shown}: this file cannot be read (#{SystemCallError.new(nil, error.errno).message}); fix it, " \
+                     "or take it out of the directory of the spec"
+      end
+
+      # What stands at the top level of a file instead of a statement, in a few words.
+      def code(node)
+        case node
+        in Prism::CallNode[receiver: nil, name:]                then "Ruby's #{name}"
+        in Prism::CallNode[receiver:]                           then "a call on #{receiver.slice.lines.first.strip}"
+        in Prism::ClassNode | Prism::SingletonClassNode         then "a class"
+        in Prism::ModuleNode                                    then "a module"
+        in Prism::DefNode                                       then "a method definition"
+        in Prism::IfNode | Prism::UnlessNode | Prism::CaseNode  then "a condition"
+        in Prism::CaseMatchNode                                 then "a condition"
+        in Prism::WhileNode | Prism::UntilNode | Prism::ForNode then "a loop"
+        else node.type.end_with?("_write_node") ? "an assignment" : "Ruby code"
+        end
+      end
+
+      def no_word(name) = "there is no word #{name}.#{hint(name, Vocabulary.instance_methods).delete(":")}"
+
       def read(file)
         @file, @area, @first = file, nil, true
         Kernel.load(file, Vocabulary)
@@ -151,7 +235,7 @@ module Vademecum
         line = error.backtrace_locations&.find { it.path == file }&.lineno
         message =
           if error.is_a?(NameError) && !Vocabulary.method_defined?(error.name)
-            "there is no word #{error.name}.#{hint(error.name, Vocabulary.instance_methods).delete(":")}"
+            no_word(error.name)
           elsif error.is_a?(ArgumentError)
             "a name, a sentence or a number is missing, or there is something extra (#{error.message})"
           else error.message

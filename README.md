@@ -63,9 +63,34 @@ spec has no answer instead of making one up.
 - **Tools.** Diagrams are drawn from the spec today. User stories, end-to-end tests and coverage can be derived
   from scenarios, whose names are stable; those generators are not built yet.
 
+## Install
+
+The tool needs Ruby 3.4 or newer and no gems. We recommend [mise](https://mise.jdx.dev) for Ruby:
+
+```
+mise install ruby@4.0
+```
+
+This installs Ruby 4.0 next to the Rubies you have and changes no default: not the global Ruby, not the Ruby of any
+project. According to mise's documentation, it takes a precompiled Ruby where one exists for your system and compiles
+one otherwise.
+
+`bin/vademecum` is a short `sh` script that picks its own Ruby, so a project that pins another Ruby does not get in
+the way. It takes the Ruby 4.0 that mise has installed (it asks `mise where ruby@4.0` from `/`, so the project's own
+mise configuration plays no part), and otherwise `ruby` on the path, which must be 3.4 or newer. It never installs
+anything, and it tells mise not to install anything either. It also leaves out the Ruby settings of the project
+around it (`RUBYOPT`, `RUBYLIB`, `GEM_HOME`, `GEM_PATH` and Bundler's), so `bundle exec` or a Gemfile that pins
+another Ruby does not reach the tool. At the least you need one of the two: mise with Ruby 4.0 installed, or any
+Ruby 3.4 or newer on the path.
+
+When the tool cannot run, it exits with code 69 and the message says why: no Ruby 3.4 or newer, a `ruby` on the path
+that does not start (a version manager's stand-in for a Ruby that is not installed, say), a Ruby without Prism, or its
+own files not found. It is neither a mistake in the spec nor a fault to work around in the spec; it is a setup step:
+run `mise install ruby@4.0` once, or put a Ruby 3.4 or newer on the path.
+
 ## Try it
 
-You need Ruby 3.4 or newer. There are no gems to install.
+From a clone:
 
 ```
 git clone https://github.com/tvq/vademecum
@@ -94,7 +119,7 @@ what it does. The repository carries the knowledge the agent needs.
 3. The agent reads the code, writes `vademecum/main.rb` and one file per area, and checks its work with the tool. It
    never runs your project. What the code does not say becomes a `question`, not a guess.
 4. You get the spec, a hand-over report (what was covered, the open questions, which sentences are the agent's
-   proposals) and, with `bin/vademecum draw vademecum > vademecum/DIAGRAMS.md`, the diagrams.
+   proposals) and, with `vademecum draw > vademecum/DIAGRAMS.md`, the diagrams.
 
 The result is a first pass. It becomes the description of your system when somebody who owns the system has read
 it and answered the questions. [`docs/extracting.md`](docs/extracting.md) is the whole procedure.
@@ -112,25 +137,45 @@ claude plugin install vademecum@vademecum
 Or for one session, from a clone: `claude --plugin-dir <path to vademecum>`. Then ask in your own words: "describe
 this project as a vademecum spec".
 
+According to Claude Code's documentation, a plugin from a marketplace like this one is not updated automatically
+unless you turn that on, and these commands take a new version:
+
+```
+claude plugin marketplace update vademecum
+claude plugin update vademecum@vademecum
+```
+
+followed by `/reload-plugins` or a new session.
+
 ## Commands
 
-`DIR` is a directory of spec files, or one file.
+`DIR` is the directory of the spec, or one file. It is optional: without it the tool reads `vademecum/` in the
+current directory, so at the root of a project `vademecum check` is enough. Mostly the number of arguments tells a
+name from `DIR`. Where it cannot, a slash decides: in `covered`, and in `draw map` with one argument after `map`, the
+last argument is `DIR` only when it is written as a path (`./spec`, `spec/`, `examples/campfire`, `/abs/spec`, or `.`
+and `..`); otherwise it is a name. So `vademecum covered share` names the scenario `share` even where a directory
+`share/` exists, and a spec in `vademecum/` is given as `vademecum covered share ./vademecum`. After `draw`, the words
+`scenario`, `states` and `map` always name the kind of drawing; a directory of that name is given as `./map`.
 
 | Command | Answer |
 |---|---|
-| `vademecum check DIR` | Does the spec load and is it consistent; how many gaps |
-| `vademecum about NAME DIR` | Everything about a name: its definition, who creates, reads, changes and deletes it, rules, limits and questions about it, every statement that mentions it. `about PRODUCT` is the overview |
-| `vademecum who ACTION DIR` | Who may do it and under which conditions, with the gate of the place |
-| `vademecum may ACTOR DIR` | What this actor or role may do |
-| `vademecum scenario NAME DIR` | A scenario or journey as a story: steps with definitions, conditions and effects, rules and questions along the way |
-| `vademecum gaps DIR` | Where the spec is silent, grouped by kind |
-| `vademecum covered SCENARIO… DIR` | Name the scenarios you have covered (say, by tests): their share of all scenarios, and which journeys are complete |
-| `vademecum stats DIR` | Statements per word and file |
-| `vademecum draw DIR` | Every diagram of the spec as one Markdown document (Mermaid) |
-| `vademecum draw scenario\|states\|map [NAME] DIR` | One diagram |
+| `vademecum check [DIR]` | Does the spec load and is it consistent; how many gaps |
+| `vademecum about NAME [DIR]` | Everything about a name: its definition, who creates, reads, changes and deletes it, rules, limits and questions about it, every statement that mentions it. `about PRODUCT` is the overview |
+| `vademecum who ACTION [DIR]` | Who may do it and under which conditions, with the gate of the place |
+| `vademecum may ACTOR [DIR]` | What this actor or role may do |
+| `vademecum scenario NAME [DIR]` | A scenario or journey as a story: steps with definitions, conditions and effects, rules and questions along the way |
+| `vademecum gaps [DIR]` | Where the spec is silent, grouped by kind |
+| `vademecum covered SCENARIO… [DIR]` | Name the scenarios you have covered (say, by tests): their share of all scenarios, and which journeys are complete |
+| `vademecum stats [DIR]` | Statements per word and file |
+| `vademecum draw [DIR]` | Every diagram of the spec as one Markdown document (Mermaid) |
+| `vademecum draw scenario\|states\|map [NAME] [DIR]` | One diagram |
+
+The tool reads every `.rb` file under `DIR`, and it parses them all before it runs any. A file that is not a spec
+file (a class, a `require`, an assignment) stops loading with its file and line, and nothing is run.
 
 Exit codes: 0 answered (also when the answer is "not stated"), 1 the spec does not load (the message names the
-file and the line), 2 the spec does not know the name, 64 wrong usage.
+file and the line), 2 the spec does not know the name, 64 wrong usage, 69 vademecum cannot run here and the message
+says why (see [Install](#install); neither a mistake in the spec nor a fault to work around in the spec).
 
 ## Documentation
 
@@ -147,8 +192,13 @@ This is an early version. The vocabulary has gone through four rounds and may st
 
 What has been tested:
 
-- **The loader:** 104 deliberate mistakes that cover every word and option; each stops loading at the right line
-  with a message that says what is wrong.
+- **The loader:** 114 deliberate mistakes that cover every word and option; each stops loading at the right line
+  with a message that says what is wrong. A Ruby file that is not a spec file, next to the spec or in place of it,
+  stops loading before any file runs; a file that cannot be read is named in one line.
+- **The command line:** the launcher is tested with stand-ins for mise and Ruby on an otherwise empty path: which
+  Ruby it takes, that it tells mise not to install, that the project's Ruby settings and `CDPATH` stay out, that it
+  reaches the program through links, and that arguments and exit codes pass through. Whether a `ruby` on the path
+  that does not start, or a missing file of the tool, gives code 69 with its own message is tested too.
 - **The gaps:** every kind is found on a small spec, closed by a statement, and shown next to a question.
 - **Whether two builders arrive at the same software:** two AI agents built one chapter of the Campfire example
   independently from the spec and the tool. They agreed on all 76 permission checks and diverged only where the

@@ -13,14 +13,20 @@ the diagram sits in the repository next to the spec, and drawing it again after 
 
 ## Which picture for which question
 
+The commands are run from the root of the project, where the tool reads the spec in `vademecum/`. For a spec in
+another directory, give it as the last argument: `vademecum draw states NAME DIR`. In `draw map` with one argument
+after `map`, that argument is the directory only when it is written as a path (`vademecum draw map ./spec`);
+otherwise it is an area or a place. After `draw`, the words `scenario`, `states` and `map` always name the kind of
+drawing.
+
 | Question | Picture | Command |
 |---|---|---|
-| In what order does somebody get what they came for, and what does the system do each time? | Sequence diagram of one scenario | `vademecum draw scenario NAME DIR` |
-| Which scenarios make up a longer way through the product? | A strip: the scenarios of a journey side by side, each with its steps | `vademecum draw scenario JOURNEY DIR` |
-| How does a thing live: what does it start as, what moves it, where can it get stuck? | State diagram | `vademecum draw states NAME DIR` |
-| What exists, where does it live, whose is it, what does it have? | Map: places as boxes around their things, areas as boxes around their places | `vademecum draw map [AREA or PLACE] DIR` |
-| Who may do what? | Not a diagram: a table, one row per action, one column per role | in `vademecum draw DIR` |
-| Everything at once, for a reader who opens the project | One Markdown document with all of the above | `vademecum draw DIR > DIAGRAMS.md` |
+| In what order does somebody get what they came for, and what does the system do each time? | Sequence diagram of one scenario | `vademecum draw scenario NAME` |
+| Which scenarios make up a longer way through the product? | A strip: the scenarios of a journey side by side, each with its steps | `vademecum draw scenario JOURNEY` |
+| How does a thing live: what does it start as, what moves it, where can it get stuck? | State diagram | `vademecum draw states NAME` |
+| What exists, where does it live, whose is it, what does it have? | Map: places as boxes around their things, areas as boxes around their places | `vademecum draw map [AREA or PLACE]` |
+| Who may do what? | Not a diagram: a table, one row per action, one column per role | in `vademecum draw` |
+| Everything at once, for a reader who opens the project | One Markdown document with all of the above | `vademecum draw > vademecum/DIAGRAMS.md` |
 
 The examples have their documents drawn: [`examples/campfire/DIAGRAMS.md`](../examples/campfire/DIAGRAMS.md) and
 [`examples/accounting/DIAGRAMS.md`](../examples/accounting/DIAGRAMS.md).
@@ -35,7 +41,7 @@ arrow.
 
 An action can have many effects, and a picture with twenty notes is not a picture any more. So a note lists at
 most five effects, those written by the scenario's own area first, and says how many it left out. The full list is
-one command away: `vademecum scenario NAME DIR`.
+one command away: `vademecum scenario NAME`.
 
 We chose a sequence diagram over a flowchart because a flowchart loses who is acting, and over Mermaid's own
 `journey` chart because that chart needs a satisfaction score for every step, which a spec does not have and
@@ -66,14 +72,14 @@ things that live nowhere. A dotted arrow says whose a thing is (`of:`); a solid 
 (`one`, `many`), with the name of the link. Actors have round corners and list their roles.
 
 A map of a whole product is an overview, good for the first five minutes. For working on one chapter, draw the
-area: `vademecum draw map rooms DIR`. A map with few arrows says something too: the spec names things without saying
+area: `vademecum draw map rooms`. A map with few arrows says something too: the spec names things without saying
 how they are tied together.
 
 ### Permissions: a table
 
-Who may do what is a grid, and a grid is a table. `vademecum draw DIR` prints one row per action and one column per
+Who may do what is a grid, and a grid is a table. `vademecum draw` prints one row per action and one column per
 actor or role: `yes` when the action is allowed without a condition of its own, `if` when only under a condition,
-empty when not at all. The conditions, the `never` lines and the gate of the place are in `vademecum who ACTION DIR`.
+empty when not at all. The conditions, the `never` lines and the gate of the place are in `vademecum who ACTION`.
 Drawing permissions as arrows from roles to actions gives a picture nobody can read.
 
 ## Turning the text into images
@@ -82,7 +88,7 @@ GitHub, GitLab and most Markdown viewers render the Mermaid blocks as they are. 
 diagram with [mermaid-cli](https://github.com/mermaid-js/mermaid-cli):
 
 ```
-vademecum draw scenario ask_bot examples/campfire > ask_bot.mmd
+bin/vademecum draw scenario ask_bot examples/campfire > ask_bot.mmd
 mmdc -i ask_bot.mmd -o ask_bot.svg
 ```
 

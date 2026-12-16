@@ -12,6 +12,11 @@ require_relative "../lib/vademecum"
 class NegativeControlsTest < Minitest::Test
   ROOT  = File.expand_path("..", __dir__)
   SPECS = { campfire: "examples/campfire", accounting: "examples/accounting" }.freeze   # the controls are cut to these
+  EVERY = "Every .rb file under the directory given must be a spec file: remove this line, or give the directory " \
+          "of the spec (usually vademecum/)"   # how the message about a line that is not a statement ends
+  NO_SPEC = "this is not a spec file: none of its statements starts with a word of the vocabulary, and no file was " \
+            "run. Every .rb file under the directory given must be a spec file: take this file out, or give the " \
+            "directory of the spec (usually vademecum/)"   # the message about a whole file, after its name and line
 
   # [what, spec, file, text, replacement, fragments of the message, line of the error when not the changed one]
   CONTROLS = [
@@ -19,7 +24,7 @@ class NegativeControlsTest < Minitest::Test
     ["product a second time", :campfire, "main.rb", "actor :guest,", "product :chat, \"a chat\"\nactor :guest,",
      ["product stands once in the whole spec (main.rb:1)"]],
     ["area not as the first statement", :campfire, "conversation.rb", "define :message,",
-     "area :talk, \"rozmowa\"\ndefine :message,", ["area stands once, as the first statement of the file"]],
+     "area :talk, \"a talk\"\ndefine :message,", ["area stands once, as the first statement of the file"]],
     ["actor a second time", :campfire, "main.rb", "actor :guest,    \"a person who is not signed in\"",
      "actor :guest,    \"a person who is not signed in\"\nactor :guest, \"a guest\"",
      [":guest was already introduced at main.rb:10"], 11],
@@ -248,12 +253,39 @@ class NegativeControlsTest < Minitest::Test
     # the language itself
     ["a block after a word that does not open one", :campfire, "bots.rb", "Is that intended?\", about: :bot",
      "Is that intended?\", about: :bot do\n  define :lost, \"lost\"\nend", ["question does not open a block (do … end)"]],
-    ["Ruby that is not a statement", :campfire, "conversation.rb", "rule :typing_is_visible",
-     "raise \"stop\"\nrule :typing_is_visible", ["cannot be read as a statement of a spec (RuntimeError: stop)"]],
-    ["a file that ends the program", :campfire, "conversation.rb", "rule :typing_is_visible",
-     "exit\nrule :typing_is_visible", ["cannot be read as a statement of a spec (SystemExit"]],
+    ["Ruby in a block that is not a statement", :campfire, "conversation.rb",
+     "effect \"an image gets a thumbnail",
+     "raise \"stop\"\n  effect \"an image gets a thumbnail",
+     ["cannot be read as a statement of a spec (RuntimeError: stop)"]],
+    ["a block that ends the program", :campfire, "conversation.rb",
+     "effect \"an image gets a thumbnail",
+     "exit\n  effect \"an image gets a thumbnail",
+     ["cannot be read as a statement of a spec (SystemExit"]],
     ["a word with a typo", :campfire, "conversation.rb", "rule :typing_is_visible", "rul :typing_is_visible",
      ["there is no word rul. Did you mean rule?"]],
+    # a file that is not a spec file: found before any file runs
+    ["Ruby that does not parse", :campfire, "conversation.rb", "rule :typing_is_visible", "rule :typing_is_visible)",
+     ["this is not valid Ruby (", "unexpected ')'"]],
+    ["Ruby at the top level that is not a statement", :campfire, "conversation.rb", "rule :typing_is_visible",
+     "raise \"stop\"\nrule :typing_is_visible",
+     ["this is Ruby's raise, not a statement of a spec, and no file was run",
+      "give the directory of the spec (usually vademecum/)"]],
+    ["a file that ends the program", :campfire, "conversation.rb", "rule :typing_is_visible",
+     "exit\nrule :typing_is_visible", ["this is Ruby's exit, not a statement of a spec"]],
+    ["require at the top level", :accounting, "accounting.rb", "question \"May", "require \"json\"\nquestion \"May",
+     ["this is Ruby's require, not a statement of a spec"]],
+    ["a class at the top level", :campfire, "main.rb", "external :mail_server,",
+     "class Mailer\nend\nexternal :mail_server,", ["this is a class, not a statement of a spec"]],
+    ["a module at the top level", :accounting, "accounting.rb", "question \"May", "module Helpers; end\nquestion \"May",
+     ["this is a module, not a statement of a spec"]],
+    ["a method at the top level", :campfire, "conversation.rb", "rule :typing_is_visible",
+     "def typing? = true\nrule :typing_is_visible", ["this is a method definition, not a statement of a spec"]],
+    ["an assignment at the top level", :accounting, "accounting.rb", "question \"May", "rate = 0.23r\nquestion \"May",
+     ["this is an assignment, not a statement of a spec"]],
+    ["a call on an object at the top level", :campfire, "main.rb", "external :mail_server,",
+     "Math.sqrt(4)\nexternal :mail_server,", ["this is a call on Math, not a statement of a spec"]],
+    ["a statement under a condition", :accounting, "accounting.rb", "about: :book", "about: :book if true",
+     ["this is a condition, not a statement of a spec"]],
     ["an unknown option", :campfire, "rooms.rb", "reads: :room, by: :member do", "reads: :room, who: :member do",
      ["action does not take who:.", "It takes: creates:"]]
   ].freeze
@@ -270,6 +302,101 @@ class NegativeControlsTest < Minitest::Test
       File.write(File.join(dir, "notes.rb"), %(actor :reader, "somebody who reads"\n))
       error = assert_raises(Vademecum::Error) { Vademecum.load(dir) }
       assert_equal "main.rb:2: product is the first statement of the file", error.message
+    end
+  end
+
+  # A directory that holds more than a spec: loading stops at the file that is not one, before any file runs.
+  def test_a_file_that_is_not_a_spec_is_not_run
+    %w[a_helper.rb z_helper.rb].each do |stray|   # sorted before and after the spec file
+      Dir.mktmpdir("vademecum-stray") do |dir|
+        File.write(File.join(dir, "notes.rb"), <<~'RUBY')   # a spec whose question leaves a mark when the file runs
+          actor :writer, "somebody who writes"
+          question "Who reads the notes?#{File.write(File.join(__dir__, "spec-ran"), "") && ""}", about: :writer
+        RUBY
+        File.write(File.join(dir, stray), <<~'RUBY')
+          # A helper that happens to sit next to the spec.
+
+          File.write(File.join(__dir__, "stray-ran"), "this file was run")
+        RUBY
+        error = assert_raises(Vademecum::Error, stray) { Vademecum.load(dir) }
+        assert_equal "#{stray}:3: #{NO_SPEC}", error.message
+        assert_empty Dir.children(dir) - ["notes.rb", stray], "#{stray}: nothing ran"
+      end
+    end
+  end
+
+  # A spec file whose only statement is misspelt is a spec file with a mistake in it: told to take the file out, an
+  # agent would delete a fact for a typing mistake. A near miss of a word is enough to make it one.
+  def test_a_file_of_misspelt_words_is_still_a_spec_file
+    Dir.mktmpdir("vademecum-typo") do |dir|
+      File.write(File.join(dir, "main.rb"), %(product :shop, "a shop"\n))
+      File.write(File.join(dir, "questions.rb"), %(qestion "is it open on Sundays?"\n))
+      error = assert_raises(Vademecum::Error) { Vademecum.load(dir) }
+      assert_equal "questions.rb:1: there is no word qestion. Did you mean question?", error.message
+
+      File.write(File.join(dir, "questions.rb"), %(threads 1, 5\nqestion "is it open on Sundays?"\n))
+      error = assert_raises(Vademecum::Error) { Vademecum.load(dir) }
+      assert_equal "questions.rb:2: there is no word qestion. Did you mean question?", error.message,
+                   "the first near miss is named, not the first statement"
+    end
+  end
+
+  # A file with no word of the vocabulary at its top level, and no near miss of one, is not a spec file, whatever it
+  # says: the message is about the directory, not about a misspelt word. One word is enough to make it a spec file.
+  def test_a_file_without_a_word_is_not_a_spec_file
+    Dir.mktmpdir("vademecum-wrong-dir") do |dir|
+      FileUtils.mkdir_p(File.join(dir, "config"))
+      File.write(File.join(dir, "config", "puma.rb"), "# Puma, the web server\nthreads 1, 5\nport 3000\n")
+      error = assert_raises(Vademecum::Error) { Vademecum.load(dir) }
+      assert_equal "config/puma.rb:2: #{NO_SPEC}", error.message
+
+      File.write(File.join(dir, "config", "puma.rb"), %(actor :guest, "a guest"\nthreads 1, 5\n))
+      error = assert_raises(Vademecum::Error) { Vademecum.load(dir) }
+      assert_match(/\Aconfig\/puma\.rb:2: there is no word threads\./, error.message)
+
+      File.write(File.join(dir, "main.rb"), %(product :hotel, "a hotel"\n))
+      File.write(File.join(dir, "config", "puma.rb"), %(actor :guest, "a guest"\n))
+      File.write(File.join(dir, "empty.rb"), "")
+      File.write(File.join(dir, "notes.rb"), "# Nothing here yet.\n")
+      assert_kind_of Vademecum::Book, Vademecum.load(dir), "an empty file, or one of comments only, is no mistake"
+    end
+  end
+
+  # Two files of one name in different directories: the message says which one, by its path below the directory given.
+  def test_a_file_is_named_by_its_path_below_the_directory_given
+    Dir.mktmpdir("vademecum-paths") do |dir|
+      FileUtils.mkdir_p([File.join(dir, "billing"), File.join(dir, "rooms")])
+      File.write(File.join(dir, "main.rb"), %(product :chat, "a team chat"\n))
+      File.write(File.join(dir, "billing", "rules.rb"), %(rule :fair, "prices are the same for everyone"\n))
+      File.write(File.join(dir, "rooms", "rules.rb"), %(actor :guest, "a guest"\nRATE = 5\n))
+      error = assert_raises(Vademecum::Error) { Vademecum.load(dir) }
+      assert_equal "rooms/rules.rb:2: this is an assignment, not a statement of a spec, and no file was run. #{EVERY}",
+                   error.message
+      error = assert_raises(Vademecum::Error) { Vademecum.load(File.join(dir, "rooms", "rules.rb")) }   # one file
+      assert_match(/\Arules\.rb:2: this is an assignment/, error.message)
+    end
+  end
+
+  # A file that cannot be read stops loading with one line; a directory whose name ends in .rb is no file, and skipped.
+  def test_a_file_that_cannot_be_read_is_named_in_one_line
+    Dir.mktmpdir("vademecum-unreadable") do |dir|
+      File.write(File.join(dir, "main.rb"), %(product :notes, "a team's notes"\nactor :writer, "somebody who writes"\n))
+      FileUtils.mkdir_p(File.join(dir, "old.rb"))
+      assert_kind_of Vademecum::Book, Vademecum.load(dir)
+
+      File.symlink(File.join(dir, "gone.rb"), File.join(dir, "dangling.rb"))
+      error = assert_raises(Vademecum::Error) { Vademecum.load(dir) }
+      assert_equal "dangling.rb: this file cannot be read (No such file or directory); fix it, or take it out of " \
+                   "the directory of the spec", error.message
+      File.delete(File.join(dir, "dangling.rb"))
+
+      next if Process.uid.zero?   # root reads a file whatever its mode says
+
+      File.write(File.join(dir, "locked.rb"), %(actor :reader, "somebody who reads"\n))
+      File.chmod(0o000, File.join(dir, "locked.rb"))
+      error = assert_raises(Vademecum::Error) { Vademecum.load(dir) }
+      assert_equal "locked.rb: this file cannot be read (Permission denied); fix it, or take it out of the " \
+                   "directory of the spec", error.message
     end
   end
 

@@ -30,23 +30,30 @@ The guides and examples ship with this skill:
 ## The tool
 
 `vademecum` is on the path while this plugin is enabled; otherwise it is `${CLAUDE_PLUGIN_ROOT}/bin/vademecum`. It needs
-Ruby 3.4 or newer and no gems. `DIR` is the directory of the spec (or one file).
+no gems and finds its own Ruby: the Ruby 4.0 that mise has installed, or else `ruby` on the path, 3.4 or newer. Run it
+from the root of the project: without a directory it reads the spec in `vademecum/` there. To ask another spec, give
+its directory (or one file) as the last argument, `DIR`. In `covered`, and in `draw map` with one argument after
+`map`, the last argument is `DIR` only when it is written as a path (`./spec`, `examples/campfire`, `.`); otherwise it
+is a name.
 
 ```
-vademecum check DIR                 does it load and hold together; how many gaps
-vademecum about NAME DIR            everything about a name
-vademecum who ACTION DIR            who may do it and under which conditions
-vademecum may ACTOR DIR             what this actor or role may do
-vademecum scenario NAME DIR         a scenario or journey as a story
-vademecum gaps DIR                  where the spec is silent
-vademecum covered SCENARIO… DIR     name the scenarios you have covered: their share, what is missing
-vademecum stats DIR                 statements per word and file
-vademecum draw DIR                  every diagram of the spec as one Markdown document
-vademecum draw scenario|states|map [NAME] DIR
+vademecum check                     does it load and hold together; how many gaps
+vademecum about NAME                everything about a name
+vademecum who ACTION                who may do it and under which conditions
+vademecum may ACTOR                 what this actor or role may do
+vademecum scenario NAME             a scenario or journey as a story
+vademecum gaps                      where the spec is silent
+vademecum covered SCENARIO…         name the scenarios you have covered: their share, what is missing
+vademecum stats                     statements per word and file
+vademecum draw                      every diagram of the spec as one Markdown document
+vademecum draw scenario|states|map [NAME]
 ```
 
 Exit codes: 0 answered (also "not stated"), 1 the spec does not load (the message names the file and line), 2 the
-spec does not know the name, 64 wrong usage.
+spec does not know the name, 64 wrong usage, 69 vademecum cannot run here (the message says why: no Ruby 3.4 or
+newer, a `ruby` on the path that does not start, no Prism, its own files not found). On 69, show the person the
+message and let them decide (`mise install ruby@4.0` once, or a Ruby 3.4 or newer on the path); it is neither a
+mistake in the spec nor a fault to work around in the spec, and the spec has not been read.
 
 ## Three rules that hold everywhere
 

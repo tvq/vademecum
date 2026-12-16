@@ -13,16 +13,22 @@ The person who wants the spec clones this repository next to their project and g
 > Read `<path to vademecum>/docs/extracting.md` and follow it to describe this project. Write the spec into
 > `vademecum/`. Show me `main.rb` and the list of areas before you go on.
 
-The tool is `<path to vademecum>/bin/vademecum`. It needs Ruby 3.4 or newer and nothing else. In Claude Code the
-repository installs as a plugin, which puts `vademecum` on the path and makes this guide available as a skill; see the
-[README](../README.md).
+The tool is `<path to vademecum>/bin/vademecum`. It needs no gems and finds its own Ruby: the Ruby 4.0 that mise has
+installed, or else `ruby` on the path, 3.4 or newer. If it exits with 69 it cannot run here, and the message says why
+(no Ruby 3.4 or newer, a `ruby` on the path that does not start, no Prism, its own files not found); show the owner
+the message. It is neither a mistake in the spec nor a fault to work around in the spec. In Claude Code the
+repository installs as a plugin, which puts `vademecum` on the path and makes this guide available as a skill; see
+the [README](../README.md).
 
 The spec lives in a directory of its own at the root of the project it describes. This guide calls it `vademecum/`.
-Do not use `spec/`: in most projects that name is taken by tests.
+Do not use `spec/`: in most projects that name is taken by tests. Run the tool from the root of the project: without
+a directory it reads `vademecum/` there, so the commands below leave the directory out. In `covered`, and in
+`draw map` with one argument after `map`, the last argument is a directory only when it is written as a path
+(`./vademecum`); otherwise it is a name.
 
 ## What you deliver
 
-1. A directory of spec files that loads: `vademecum check vademecum` prints no error.
+1. A directory of spec files that loads: `vademecum check` prints no error.
 2. A hand-over report for the owner (see [the last step](#7-hand-over)): what you covered, what the code does not say,
    and which sentences are your proposals rather than facts.
 
@@ -74,7 +80,7 @@ seen the code must understand every line.
 
 ## Procedure
 
-Work in passes. After each file run `vademecum check vademecum` and fix what it reports before going on. One mistake
+Work in passes. After each file run `vademecum check` and fix what it reports before going on. One mistake
 can produce several errors (a name introduced twice also breaks every line that points at it): fix the first one and
 check again.
 
@@ -167,7 +173,7 @@ surprising the trail is required; for the rest it is welcome.
 
 ### 4. Close what the code can close
 
-Run `vademecum gaps vademecum`. A gap is a place where the spec is silent: a thing nobody creates, a state nothing leads
+Run `vademecum gaps`. A gap is a place where the spec is silent: a thing nobody creates, a state nothing leads
 to, an action no scenario uses. For each one, go back to the code:
 
 - the code has the answer: write the sentence;
@@ -180,12 +186,12 @@ one, and nobody will find it later.
 
 Read the spec back through the tool, the way its readers will:
 
-- `vademecum may ROLE vademecum` for every actor and role: is this really everything they may do, and nothing more?
+- `vademecum may ROLE` for every actor and role: is this really everything they may do, and nothing more?
   Compare with the permission code, not with your memory of it.
-- `vademecum who ACTION vademecum` for every action that has conditions: the tool also prints the gate of the place
+- `vademecum who ACTION` for every action that has conditions: the tool also prints the gate of the place
   ("only when they belong to the room"). Is that true in the code?
-- `vademecum about THING vademecum` for the main things: who creates, reads, changes and deletes them.
-- `vademecum scenario NAME vademecum` for every scenario: does the story read as something a person would do?
+- `vademecum about THING` for the main things: who creates, reads, changes and deletes them.
+- `vademecum scenario NAME` for every scenario: does the story read as something a person would do?
 
 Then take ten statements at random, permissions and limits first, and verify each against the code again.
 
@@ -203,17 +209,17 @@ Mistakes seen most often:
 
 `vademecum draw` turns scenarios, journeys, states and the map of things into diagrams as text; see
 [`visualizing.md`](visualizing.md). Write the whole set next to the spec:
-`vademecum draw vademecum > vademecum/DIAGRAMS.md`. Reading the drawn scenarios and state diagrams is another check:
+`vademecum draw > vademecum/DIAGRAMS.md`. Reading the drawn scenarios and state diagrams is another check:
 a state nobody can leave or a scenario with one step is usually a sign that something is missing.
 
 ### 7. Hand over
 
 Write a short report for the owner, in their language:
 
-- **Covered:** the areas, with the directories of code you read for each; `vademecum stats vademecum`.
+- **Covered:** the areas, with the directories of code you read for each; `vademecum stats`.
 - **Not covered:** parts of the code you did not read or could not understand.
 - **Open questions:** the `question` lines, the important ones first.
-- **Gaps:** the output of `vademecum gaps vademecum`, by kind.
+- **Gaps:** the output of `vademecum gaps`, by kind.
 - **Proposals:** every sentence that is your reading and not a fact from the code, above all scenario goals and
   journeys. The owner confirms or rewrites them.
 - **Surprises:** behaviour you wrote down as it is and suspect is not intended.
@@ -221,6 +227,19 @@ Write a short report for the owner, in their language:
   and the effects still owed to areas you did not extract.
 
 The spec is confirmed only when the owner has read it. Until then say so in the comment at the top of `main.rb`.
+
+After handing over, offer the owner a short note for the project's agent instructions file (`CLAUDE.md`, `AGENTS.md`
+or whatever the project uses), so that later sessions know the spec is there and ask it. Write the note only when the
+owner says yes. Where vademecum is not installed as a plugin, add where its clone is, so that the tool and the guide
+can be found:
+
+```markdown
+## Business spec
+What this system does, who may do what and what follows is described in `vademecum/`, a vademecum spec.
+Ask the tool, not the code or your memory: `vademecum about NAME`, `vademecum who ACTION`, `vademecum may ACTOR`,
+`vademecum scenario NAME`. "Not stated" means nobody has decided yet: ask a person, do not fill it in yourself.
+A change of behaviour starts from the spec, as vademecum's `docs/building.md` describes (the vademecum skill has it).
+```
 
 ## Large codebases
 
