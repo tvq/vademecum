@@ -69,7 +69,9 @@ module Vademecum
       end
 
       # The life of an entity: its states, what it starts as, and the actions and events that move it. A move that
-      # names no from: starts in any state, so it is drawn once, from a box that stands for all of them.
+      # names no from: starts where its condition says the entity is (`if: :state` when the action is about this
+      # entity, `if: { entity: :state }` when it is about another one), otherwise in any state, so it is drawn once,
+      # from a box that stands for all of them.
       def life(entity)
         states = locals.select { it.owner == entity.name && it.sort == :state }.map(&:name)
         return "not stated: :#{entity.name} has no states" if states.empty?
@@ -77,7 +79,9 @@ module Vademecum
         moves = lines(:action, :event, :effect).select { it.opts[:changes] == entity.name && it.opts[:to] }
         edges = moves.flat_map do |line|
           doing = line.word == :effect ? (line.within || intro(line.name)) : line
-          given = thing_of(doing) == entity.name ? Vademecum.list(line.opts[:if]).grep(Symbol) & states : []
+          conds = Vademecum.list(line.opts[:if])
+          own   = thing_of(doing) == entity.name ? conds.grep(Symbol) : []
+          given = (own + conds.grep(Hash).flat_map { Vademecum.list(it[entity.name]) }) & states
           froms = (line.opts[:from] ? Vademecum.list(line.opts[:from]) : given).map { "s_#{it}" }
           label = "#{doing.name}#{" (event)" if doing.word == :event}"
           (Vademecum.list(line.opts[:to]) & states).flat_map do |to|
