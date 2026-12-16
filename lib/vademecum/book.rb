@@ -375,6 +375,9 @@ module Vademecum
 
       # In a block the effect belongs to that action or event; outside, its first word names one from another file.
       def effect(line)
+        return ["#{line.at}: effect outside a block starts with the name of one action or event: " \
+                "effect :action, \"…\""] unless line.within || line.name
+
         subject = line.within || intro(line.name)
         found   = line.within ? [] : ref(line, line.name, :doing)
         return found + ["#{line.at}: effect needs a sentence"] if line.text.to_s.empty?
@@ -402,6 +405,9 @@ module Vademecum
       # A step is somebody and an action they may perform, or somebody and a sentence (a step outside the system).
       def step(line)
         who, action = line.args
+        return ["#{line.at}: a step names one actor or role and one action, not a list; write one step for each"] if
+          who.is_a?(Array) || action.is_a?(Array)
+
         found = ref(line, who, :who)
         return found + (line.text.to_s.empty? ? ["#{line.at}: a step needs an action or a sentence"] : []) unless
           action.is_a?(Symbol)
