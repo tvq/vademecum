@@ -268,7 +268,8 @@ class CliTest < Minitest::Test
     code, out, err = ask("check", here: @dir)
     assert_equal [1, ""], [code, out]
     assert_equal 1, err.lines.size
-    ["There is no spec in this directory", File.join(@dir, "vademecum"), "as the last argument"].each do
+    ["There is no spec in this directory", File.join(@dir, "vademecum"), "as the last argument",
+     "To start one here, write vademecum/main.rb", "docs/starting.md"].each do
       assert_includes err, it
     end
   end

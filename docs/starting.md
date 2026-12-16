@@ -1,0 +1,110 @@
+# A new system, spec first
+
+This guide is for an AI coding agent (or a person) asked to start a system that has no code and no spec yet. The spec
+is written with the person who wants the system, one scenario at a time, and each scenario is built once they have
+confirmed it. Read [`words.md`](words.md) first; it is the vocabulary and it is binding.
+
+## How to start
+
+In the empty project the person gives an agent one instruction (with the Claude Code plugin, in their own words):
+
+> Read `<path to vademecum>/docs/starting.md` and follow it: we start this project spec first. Write the spec into
+> `vademecum/` with me, one scenario at a time, and build each one when I have confirmed it.
+
+The spec lives in `vademecum/` at the root of the project, and the tool runs there. Until `vademecum/main.rb` exists,
+the tool says there is no spec: start one by writing that file, do not point the tool at another directory.
+
+## Ground rules
+
+1. **The person is the only source.** In an existing project the code keeps you from inventing; here only the person
+   does. What they said goes in as a sentence, in their words; what they did not say is not written as a statement.
+   Where the next piece of work needs what they have not said, write a `question` with `about:` and ask it. If they
+   say "you decide", propose a sentence and write it once they accept it.
+2. **Nothing comes from what such products usually do.** Your knowledge of similar systems is not a source. A tidy,
+   complete spec the person never dictated is a wrong result; a short one with open questions is a right one. This is
+   "never invent, never smooth over" from [`extracting.md`](extracting.md), with no code behind it to catch you.
+3. **Ask only what the slice in hand needs**, a few questions at a time, not everything the vocabulary could hold.
+4. **Business level only**, as in [`building.md`](building.md#what-the-spec-does-not-tell-you): no screens, data
+   types, storage or technology in the spec. The person will bring up technology early: it goes into the project's
+   own documents (its README, `CLAUDE.md` or `AGENTS.md`).
+5. **The spec first, then the code**, for every slice and every later change. When building shows that the spec does
+   not say something, it is a question for the person, not a decision made in the code; see
+   [When the spec has no answer](building.md#when-the-spec-has-no-answer).
+
+## 1. The first conversation
+
+Ask what the system is, in one sentence; who uses it, in which roles; what stands outside it, if anything; and the one
+scenario they want first. Not the whole system. Write `vademecum/main.rb`: `product`, the actors with their roles, any
+`external` they named, and a `question` for each thing the first scenario needs that they have not said. **Show the
+person the product sentence and the actors before you go on**: it is the cheapest place to be corrected.
+
+Then offer the note under "## Business spec" from [step 7 of `extracting.md`](extracting.md#7-hand-over) for the
+project's `CLAUDE.md` or `AGENTS.md`. There it comes last; in a new project offer it now, so that every later session
+asks the tool. Write it only when the person says yes.
+
+## 2. One slice at a time
+
+1. A slice is one scenario. The person describes it: who comes, what for, by which steps, what follows.
+2. You write the things it touches, the actions with who may and what follows, and the scenario. An action's
+   definition is an infinitive with "to", a thing's a noun phrase, so that the tool's sentences read well.
+3. Run `vademecum check`, `vademecum gaps` and `vademecum scenario NAME` (and `vademecum draw scenario NAME` where
+   a picture helps). Show the person the story as the tool tells it: reading it back is how they confirm it.
+4. Their answers become sentences, and the questions they answered are removed.
+5. Build the slice as [`building.md`](building.md) says, with the scenario's name on its end-to-end test, so that
+   `vademecum covered NAME…` tells which slices are built. Then ask which scenario comes next.
+
+`vademecum gaps` reports silence around what is written: a thing nobody creates, a state nothing leads to, an action
+no scenario uses. A product with two actors has no gaps at all, so zero gaps says nothing about how much is described.
+Gaps in parts no slice has reached yet are expected; close those of the slice in hand before you build it. When a part
+grows into a chapter, give it a file that opens with `area` ([`extracting.md`](extracting.md#2-one-area-at-a-time)).
+
+## A worked example
+
+An invented choir. After the first conversation `vademecum/main.rb` is:
+
+```ruby
+# From conversations with the conductor. Confirmed: the product sentence and the actors.
+# First slice, as the conductor wants it: to know who will come to the next rehearsal.
+product :rehearsals, "rehearsals of a choir: the conductor plans them, the singers say whether they will come"
+actor :conductor, "the conductor, who leads the choir"
+actor :singer,    "a singer in the choir"
+question "Is it for one choir, or may a conductor lead several choirs in it?", about: :rehearsals
+question "Which singers are asked about a rehearsal: all of them, or some voices only?", about: :singer
+```
+
+The conductor described the slice: they plan a rehearsal, the singers say whether they will come, and they see who
+will come and who has not answered. They answered both questions (one choir; every singer) and mentioned that
+a rehearsal is sometimes called off, "but not now". After the slice is confirmed and built:
+
+```ruby
+# From conversations with the conductor. Confirmed: know_who_comes.
+product :rehearsals, "rehearsals of one choir: the conductor plans them, the singers say whether they will come"
+actor :conductor, "the conductor, who leads the choir"
+actor :singer,    "a singer in the choir"
+define :rehearsal, "a rehearsal: when and where the choir meets" do
+  states planned: "on the calendar", called_off: "called off"
+end
+define :answer, "a singer's yes or no to one rehearsal", in: :rehearsal, of: :singer
+action :plan_rehearsal, "to plan a rehearsal", creates: :rehearsal, by: :conductor do
+  effect "every singer is asked whether they will come"
+end
+action :reply,       "to say whether one will come",                   creates: :answer,  by: :singer
+action :see_answers, "to see who will come and who has not answered", reads: :rehearsal, by: :conductor
+
+scenario :know_who_comes, :conductor, "to know who will come to the next rehearsal" do
+  step :conductor, :plan_rehearsal
+  step :singer,    :reply
+  step :conductor, :see_answers
+end
+question "Who calls a rehearsal off, and what are the singers told?", about: :called_off
+```
+
+Both answers became sentences, in the product and in the effect, and their questions are gone. `called_off` is there
+because the conductor said it; nothing leads to it yet, so `vademecum gaps` reports it, with the question next to it.
+Reminders, a deadline, voices: choir apps often have them; the conductor said none of it, so none of it is there.
+
+## How far this has been tested
+
+This route has not been tried end to end: the guide was written before any project was started with it. The building
+half was tried on one chapter of one product, from a spec written beforehand (see [`building.md`](building.md)).
+The two specs above load, and `test/docs_test.rb` keeps them loading. Nothing more is claimed.

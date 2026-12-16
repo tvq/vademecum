@@ -8,7 +8,8 @@ and a tool that loads such a spec, checks it, answers questions about it and dra
 You do not need to change anything in this repository. Read, in this order:
 
 1. [`docs/words.md`](docs/words.md): the vocabulary. It is binding.
-2. [`docs/extracting.md`](docs/extracting.md) to derive a spec from an existing codebase, or
+2. [`docs/extracting.md`](docs/extracting.md) to derive a spec from an existing codebase,
+   [`docs/starting.md`](docs/starting.md) to start a new system spec first, with the person, or
    [`docs/building.md`](docs/building.md) to build or change software from a spec.
 3. [`examples/`](examples/) to see what a spec looks like.
 
@@ -42,7 +43,8 @@ otherwise it is a name. Run it without arguments for help.
 - **Tests:** `for test in test/*_test.rb; do ruby "$test" || break; done`. Every deliberate mistake in
   `test/negative_controls_test.rb` must stop loading at the right line; every kind of gap in `test/gaps_test.rb`
   must be found, closed by a statement and shown next to a question. `test/cli_test.rb` runs the launcher with stub
-  `mise` and `ruby` on an otherwise empty path and never calls the real mise.
+  `mise` and `ruby` on an otherwise empty path and never calls the real mise. `test/docs_test.rb` loads the spec code
+  the guides show: the whole specs in `docs/starting.md`, and the feature in `docs/building.md` on top of the second.
 - **The drawn documents of the examples** (`examples/*/DIAGRAMS.md`) are generated. After changing a spec or the
   drawings, write them again: `bin/vademecum draw examples/campfire > examples/campfire/DIAGRAMS.md`, and the same for
   the other examples.

@@ -147,6 +147,25 @@ claude plugin update vademecum@vademecum
 
 followed by `/reload-plugins` or a new session.
 
+## Start a project that does not exist yet
+
+With no code to read, the spec is written with you, and the system is built from it one scenario at a time.
+
+1. In the empty project, give your agent this instruction:
+
+   > Read `<path to vademecum>/docs/starting.md` and follow it: we start this project spec first. Write the spec
+   > into `vademecum/` with me, one scenario at a time, and build each one when I have confirmed it.
+
+   With the plugin your own words are enough: "let's start this project spec first with vademecum".
+
+2. The agent asks what the system is, who uses it and which scenario you want first, and shows you the product
+   sentence and the actors before it goes on. It writes down only what you said; what it needs and you have not
+   said becomes a question for you, not a guess.
+3. For each scenario it writes the spec, reads the story back to you through the tool, and builds it once you have
+   confirmed it, as [`docs/building.md`](docs/building.md) says. Later changes start in the spec too.
+
+This route has not been tried end to end yet; see [Status](#status).
+
 ## Commands
 
 `DIR` is the directory of the spec, or one file. It is optional: without it the tool reads `vademecum/` in the
@@ -181,7 +200,10 @@ says why (see [Install](#install); neither a mistake in the spec nor a fault to 
 
 - [`docs/words.md`](docs/words.md): the vocabulary, 28 words with their options and rules. Binding.
 - [`docs/extracting.md`](docs/extracting.md): from an existing codebase to a spec.
-- [`docs/building.md`](docs/building.md): building or changing software from a spec.
+- [`docs/starting.md`](docs/starting.md): a new system, spec first: written with the person, built one scenario at
+  a time.
+- [`docs/building.md`](docs/building.md): building or changing software from a spec, and writing a new feature into
+  the spec now so that it can be built later.
 - [`docs/visualizing.md`](docs/visualizing.md): which diagram answers which question.
 - [`examples/`](examples/README.md): a small invented example and a full-size one, the Campfire team chat.
 - [`AGENTS.md`](AGENTS.md): for agents sent to this repository.
@@ -207,6 +229,10 @@ What has been tested:
   two areas of Campfire from its source code: 144 statements that load, with comments naming the files each fact
   came from. The guide, the vocabulary reference and several error messages were corrected where it stumbled. One
   trial, on the product the large example describes, and on a Rails codebase; other stacks are untried.
+- **Starting a new system spec first:** not tried end to end. [`docs/starting.md`](docs/starting.md) was written
+  from the other two guides, and a test keeps its worked example loading. For building it hands over to
+  [`docs/building.md`](docs/building.md), tried as above on one chapter of one product.
+- **Writing a new feature into a spec before it is built** (a section of `docs/building.md`): not tried.
 
 Known weaknesses:
 
