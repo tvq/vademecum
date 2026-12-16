@@ -2,6 +2,7 @@
 
 This guide is for an AI coding agent (or a person) who builds or changes software that a vademecum spec describes.
 Read [`words.md`](words.md) first: it is short, and it is the only place that says what each word means.
+With neither code nor a spec yet, start from [`starting.md`](starting.md); it comes back here for each scenario.
 
 ## The spec is the source of the rules
 
@@ -48,6 +49,41 @@ Never guess silently. Where the spec does not answer something you need, or read
 An answer from the owner goes into the spec as a sentence, and the question is removed. The code follows the spec,
 never the other way round: to change what the system does, change the spec first.
 
+## A new feature, written now and built later
+
+A new feature or a larger initiative goes into the spec before any code, written with the person who wants it, so
+that it can be built later, perhaps by another agent in another session. The sources are that person and the spec as
+it stands: what they did not say becomes a `question`, and nothing comes from what similar products do, as in
+[`starting.md`](starting.md#ground-rules).
+
+1. Ask the tool what the spec already says about the names the feature touches (`vademecum about NAME`,
+   `vademecum who ACTION`), and state the feature in those names; a new name only for what is new.
+2. A feature is one scenario or several, with the things, actions, permissions and effects they need. Where several
+   are one hero's way to a larger goal, a `journey` ties them; a journey is not a batch of work.
+3. Write it and read it back as in steps 2 to 4 of a slice in [`starting.md`](starting.md#2-one-slice-at-a-time):
+   `check`, `gaps`, `scenario NAME`, a drawing where it helps. The person confirms.
+
+In the choir of `starting.md`, the conductor answered its open question (they call a rehearsal off, and those who said
+they will come are told), which was then removed. What they did not say is a new question:
+
+```ruby
+action :call_off, "to call a rehearsal off", changes: :rehearsal, from: :planned, to: :called_off, by: :conductor do
+  effect "every singer who said they will come is told"
+end
+scenario :spare_the_trip, :conductor, "to spare the singers a trip for nothing" do
+  step :conductor, :call_off
+end
+question "Are the singers who have not answered told too?", about: :call_off
+```
+
+The builder is handed the scenario's name: "build `spare_the_trip`" starts at `vademecum scenario spare_the_trip` and
+goes on as this guide says. `vademecum covered` with the names of the scenarios already built lists those that wait.
+
+Until it is built, the spec is ahead of the system, and the tool answers from the spec: `vademecum who call_off` says
+the conductor may, though nobody can yet. Where readers must not take the feature for one that exists, the change to
+the spec stays on a branch until the code lands with it. A planned change to a statement that exists, such as a new
+number in a `limit`, can only be carried that way, since a name is introduced once.
+
 ## Names you can rely on
 
 - The name of a **scenario** is stable. Use it for issues and for end-to-end tests, one test per scenario, so that
@@ -75,3 +111,5 @@ belongs to it. Without that case they behaved identically over 600 runs.
 This covers one chapter of one product, and both builders had the instruction given above ("the reading that adds
 the least behaviour"). Permissions are structured, so two builders agree on them; effects are sentences, so they
 agree on effects only as far as the sentences are unambiguous.
+
+Writing a new feature into the spec with a person, as described above, has not been tried.
