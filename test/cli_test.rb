@@ -1,0 +1,430 @@
+# frozen_string_literal: true
+
+# The command line. The launcher finds a Ruby that can run vademecum, installs nothing and tells mise not to install;
+# the program refuses a Ruby that is too old in words a reader can act on; arguments and exit codes pass through
+# untouched; the directory of the spec is optional.
+# The launcher runs with a PATH that holds only stubs written here, so the real mise and ruby are never asked.
+# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 23 child processes)
+
+require "minitest/autorun"
+require "fileutils"
+require "open3"
+require "pathname"
+require "prism"
+require "rbconfig"
+require "stringio"
+require "tmpdir"
+require_relative "../lib/vademecum"
+require_relative "../lib/vademecum/command_line"
+
+class CliTest < Minitest::Test
+  ROOT     = File.expand_path("..", __dir__)
+  LAUNCHER = File.join(ROOT, "bin", "vademecum")
+  PROGRAM  = File.join(ROOT, "lib", "vademecum", "cli.rb")
+  EXAMPLE  = File.join(ROOT, "examples", "accounting")
+  RUBY     = RbConfig.ruby   # the Ruby this test runs on: every stub hands over to it
+  LOADS    = "The spec loads and is consistent"
+  CANNOT   = "vademecum cannot run here"
+  NEEDS    = "#{CANNOT}: it needs Ruby 3.4 or newer"
+  SETUP    = ["mise install ruby@4.0", "put a Ruby 3.4 or newer on the path", "not a mistake in the spec or in vademecum"]
+  NO_AUTO  = /\bMISE_NOT_FOUND_AUTO_INSTALL=["']?false\b/
+  # A small spec with a place, a thing with states, a scenario and a thing outside the place.
+  NOTES = <<~RUBY
+    product :notes, "a team's notes"
+    actor :writer, "somebody who writes notes"
+    place :board, "a board where notes hang" do
+      accessed_by :writer, through: :seat
+    end
+    define :seat, "a seat at the board", in: :board, of: :writer
+    define :profile, "what a writer tells about themselves", of: :writer
+    define :note, "a note", in: :board do
+      states draft: "a draft", published: "published"
+    end
+    action :open_board, "to set up a board", creates: :board, by: :writer do
+      effect "whoever sets up the board gets a seat", creates: :seat
+    end
+    action :write, "to write a note", creates: :note, by: :writer
+    action :publish, "to publish a note", changes: :note, from: :draft, to: :published, by: :writer
+    scenario :share, :writer, "to share a thought" do
+      step :writer, :open_board
+      step :writer, :write
+      step :writer, :publish
+    end
+  RUBY
+
+  def setup    = @dir = Dir.mktmpdir("vademecum-cli")
+  def teardown = FileUtils.remove_entry(@dir)
+
+  # The launcher: which Ruby
+
+  def test_the_launcher_takes_the_ruby_4_0_that_mise_has
+    mise_ruby = File.join(@dir, "mise-ruby")
+    ruby_stub(File.join(mise_ruby, "bin"), "mise")
+    mise_stub(mise_ruby)
+    out, err, status = launch("check", EXAMPLE, path: [stubs])
+    assert_equal 0, status.exitstatus, err
+    assert_includes out, LOADS
+    assert_equal "mise", called.first, "the Ruby 4.0 of mise goes first, before ruby on the path"
+    assert_equal ["mise"], starts, "Ruby starts once: nothing is tried before it"
+    assert_equal "/\nwhere ruby@4.0\n", File.read(File.join(@dir, "mise-asked")),
+                 "mise is asked from / so that the project's own mise configuration plays no part"
+    assert_match NO_AUTO, exported("mise"), "the launcher tells mise not to install"
+    assert_match NO_AUTO, exported("ruby-mise"), "and hands that on to what it starts"
+  end
+
+  def test_a_ruby_4_0_of_mise_that_does_not_start_leaves_it_to_the_ruby_on_the_path
+    mise_ruby, bin = File.join(@dir, "mise-ruby"), File.join(@dir, "stubs")
+    stub(File.join(mise_ruby, "bin"), "ruby", <<~SH)   # what the loader says when a library changed under that Ruby
+      echo "ruby: error while loading shared libraries: libyaml-0.so.2: cannot open shared object file" >&2
+      exit 127
+    SH
+    mise_stub(mise_ruby)
+    broken = "#{CANNOT}: the Ruby 4.0 that mise has installed (#{mise_ruby}/bin/ruby) does not start, and "
+    again  = "not a mistake in the spec or in vademecum: install that Ruby again with mise, or put a Ruby 3.4 or newer"
+
+    out, err, status = launch("check", EXAMPLE, path: [stubs])
+    assert_equal 0, status.exitstatus, err
+    assert_includes out, LOADS
+    assert_equal "path", called.first
+
+    stub(bin, "ruby", "exit 1")   # a ruby on the path that does not start either
+    out, err, status = launch("check", EXAMPLE, path: [bin])
+    assert_equal [69, ""], [status.exitstatus, out], err
+    ["#{broken}the ruby on the path (#{bin}/ruby) does not start", again].each { assert_includes err, it }
+
+    File.delete(File.join(bin, "ruby"))   # no ruby on the path at all
+    out, err, status = launch("check", EXAMPLE, path: [bin])
+    assert_equal [69, ""], [status.exitstatus, out], err
+    ["#{broken}there is no ruby on the path", again].each { assert_includes err, it }
+  end
+
+  def test_without_mise_the_ruby_on_the_path
+    out, err, status = launch("check", EXAMPLE, path: [stubs])
+    assert_equal 0, status.exitstatus, err
+    assert_includes out, LOADS
+    assert_equal "path", called.first
+    assert_match NO_AUTO, exported("ruby-path"), "the ruby on the path, a shim of mise perhaps, is told it too"
+  end
+
+  def test_mise_without_ruby_4_0_leaves_it_to_the_ruby_on_the_path
+    mise_stub(nil)
+    out, err, status = launch("check", EXAMPLE, path: [stubs])
+    assert_equal 0, status.exitstatus, err
+    assert_includes out, LOADS
+    assert_equal "path", called.first
+    refute_includes err, "mise ERROR", "what mise says on the way is not the reader's business"
+  end
+
+  def test_mise_that_answers_nothing_leaves_it_to_the_ruby_on_the_path
+    stub(File.join(@dir, "stubs"), "mise", "exit 0")   # no path at all, so not /bin/ruby either
+    out, err, status = launch("check", EXAMPLE, path: [stubs])
+    assert_equal 0, status.exitstatus, err
+    assert_includes out, LOADS
+    assert_equal "path", called.first
+  end
+
+  def test_no_ruby_at_all
+    out, err, status = launch("check", EXAMPLE, path: [File.join(@dir, "empty").tap { FileUtils.mkdir_p(it) }])
+    assert_equal [69, ""], [status.exitstatus, out]
+    assert_operator err.lines.size, :<=, 2
+    [NEEDS, "found none", *SETUP].each { assert_includes err, it }
+  end
+
+  def test_a_ruby_on_the_path_that_does_not_start
+    ruby = File.join(@dir, "stubs", "ruby")
+    stub(File.dirname(ruby), "ruby", %(echo "mise ERROR ruby@3.3.5 is not installed" >&2\nexit 1))   # a shim, say
+    out, err, status = launch("check", EXAMPLE, path: [File.dirname(ruby)])
+    assert_equal [69, ""], [status.exitstatus, out], "1 would read as: the spec does not load"
+    assert_operator err.lines.size, :<=, 2
+    ["#{CANNOT}: the ruby on the path (#{ruby}) does not start", *SETUP].each { assert_includes err, it }
+    refute_includes err, "mise ERROR"
+  end
+
+  def test_the_ruby_settings_of_the_project_stay_out
+    fake = File.join(@dir, "project-lib").tap { FileUtils.mkdir_p(it) }
+    File.write(File.join(fake, "prism.rb"), %(raise LoadError, "the project's own prism.rb"\n))
+    gemfile = File.join(@dir, "Gemfile").tap { File.write(it, %(ruby "3.3.5"\n)) }
+    project = { "RUBYOPT" => "-rno_such_library", "RUBYLIB" => fake, "GEM_HOME" => @dir, "GEM_PATH" => @dir,
+                "BUNDLE_GEMFILE" => gemfile, "RUBYGEMS_GEMDEPS" => gemfile }   # what bundle exec and others leave
+    out, err, status = launch("check", EXAMPLE, path: [stubs], env: project)
+    assert_equal 0, status.exitstatus, err
+    assert_includes out, LOADS
+    project.each_key { refute_match(/\b#{it}=/, exported("ruby-path"), it) }
+  end
+
+  # The launcher: its own place, arguments and exit codes
+
+  def test_found_on_the_path_through_symlinks
+    links, hop = File.join(@dir, "links"), File.join(@dir, "hop")
+    FileUtils.mkdir_p([links, hop])
+    File.symlink(LAUNCHER, File.join(hop, "vademecum"))   # an absolute link behind a relative one
+    File.symlink(Pathname(File.join(hop, "vademecum")).relative_path_from(links).to_s, File.join(links, "vademecum"))
+    out, err, status = launch("check", EXAMPLE, path: [links, stubs, tools], command: "vademecum")
+    assert_equal 0, status.exitstatus, err
+    assert_includes out, LOADS
+  end
+
+  def test_cdpath_does_not_lead_the_launcher_astray
+    out, err, status = launch("check", EXAMPLE, path: [stubs], command: "bin/vademecum", chdir: ROOT,
+                                                env: { "CDPATH" => ".:#{@dir}" })
+    assert_equal 0, status.exitstatus, err
+    assert_includes out, LOADS
+  end
+
+  def test_a_relative_dir_is_read_from_where_the_launcher_was_started
+    # Not from the root of the tool, where the launcher looks for its own files: a cd leaking out would end there.
+    out, err, status = launch("check", "accounting", path: [stubs], chdir: File.dirname(EXAMPLE))
+    assert_equal 0, status.exitstatus, err
+    assert_includes out, LOADS
+  end
+
+  def test_arguments_and_the_exit_code_pass_through
+    spec = File.join(@dir, "my spec")
+    FileUtils.mkdir_p(spec)
+    File.write(File.join(spec, "main.rb"), %(product :notes, "a team's notes"\nactor :writer, "somebody who writes"\n))
+    _, err, status = launch("about", "no such name", spec, path: [stubs])
+    assert_equal 2, status.exitstatus, err
+    assert_includes err, ":no such name is not a name in the spec"
+    assert_equal ["path", File.realpath(PROGRAM), "about", "no such name", spec], called
+  end
+
+  def test_the_launcher_says_when_it_cannot_find_its_own_files
+    lonely = File.join(@dir, "lonely", "bin", "vademecum")
+    FileUtils.mkdir_p(File.dirname(lonely))
+    FileUtils.cp(LAUNCHER, lonely)
+    File.chmod(0o755, lonely)
+    File.symlink(LAUNCHER, link = File.join(@dir, "vademecum"))
+    cases = {
+      lonely => ["a copy of the launcher alone", "run bin/vademecum from a whole copy of the vademecum repository"],
+      link   => ["a link, and no readlink on the path", "put readlink on the path, or run bin/vademecum by its own path"]
+    }
+    cases.each do |command, (what, remedy)|
+      out, err, status = launch("check", EXAMPLE, path: [stubs], command:)
+      assert_equal [69, ""], [status.exitstatus, out], "#{what}: #{err}"
+      assert_equal 1, err.lines.size, "#{what}: #{err}"
+      ["#{CANNOT}: it cannot find its own files", "not a mistake in the spec: #{remedy}."].each do
+        assert_includes err, it, what
+      end
+    end
+  end
+
+  # The program: which spec, which names
+
+  def test_without_dir_every_command_asks_the_spec_in_vademecum_here
+    here = project
+    [%w[check], %w[gaps], %w[stats], %w[about note], %w[who publish], %w[may writer], %w[scenario share], %w[draw],
+     %w[draw scenario share], %w[draw states note], %w[draw map], %w[draw map board], %w[covered share],
+     %w[covered]].each do |args|
+      code, out, err = ask(*args, here:)
+      assert_equal [0, ""], [code, err], args.join(" ")
+      refute_empty out, args.join(" ")
+      assert_equal [code, out, err], ask(*args, File.join(here, "vademecum"), here:), "#{args.join(" ")} DIR as today"
+    end
+  end
+
+  def test_after_draw_scenario_states_and_map_name_the_kind_of_drawing
+    here = project
+    map = ask("draw", "map", here:)
+    %w[map states scenario].each { FileUtils.cp_r(File.join(here, "vademecum"), File.join(here, it)) }
+    assert_equal map, ask("draw", "map", here:), "a directory named map changes nothing"
+    assert_equal ask("draw", "vademecum", here:), ask("draw", "./map", here:), "such a directory is given as ./map"
+    %w[states scenario].each { assert_equal 64, ask("draw", it, here:).first, "draw #{it} wants a name" }
+  end
+
+  def test_in_covered_and_draw_map_a_slash_makes_the_last_argument_the_directory
+    here = project
+    spec = File.join(here, "vademecum")
+    covered, board, map = ask("covered", "share", here:), ask("draw", "map", "board", here:), ask("draw", "map", here:)
+    %w[share board].each { FileUtils.mkdir_p(File.join(here, it)) }   # what lies here plays no part
+    assert_equal covered, ask("covered", "share", here:)
+    assert_equal board, ask("draw", "map", "board", here:)
+    ["./vademecum", "vademecum/", spec].each do |dir|
+      assert_equal covered, ask("covered", "share", dir, here:), dir
+      assert_equal map, ask("draw", "map", dir, here:), dir
+    end
+    assert_equal covered, ask("covered", "share", ".", here: spec), ". and .. are paths too"
+    assert_equal board, ask("draw", "map", "board", "vademecum", here:), "where the count decides, it decides alone"
+  end
+
+  def test_a_bare_directory_name_in_covered_or_draw_map_explains_itself
+    here = project
+    code, out, err = ask("draw", "map", "vademecum", here:)
+    assert_equal [2, ""], [code, out]
+    assert_includes err, ":vademecum is not an area or a place"
+    assert_includes err, %("vademecum" is read as a name here; to give the directory of that name, write it with ) +
+                         "a slash: vademecum draw map ./vademecum"
+    code, _, err = ask("covered", "share", "vademecum", here:)
+    assert_equal 2, code
+    assert_includes err, "write it with a slash: vademecum covered share ./vademecum"
+    refute_includes ask("covered", "share", "lost", here:)[2], "slash", "no file of that name here: nothing to explain"
+    FileUtils.mv(File.join(here, "vademecum"), File.join(here, "notes"))   # a spec under another name, none in vademecum/
+    code, _, err = ask("covered", "share", "notes", here:)
+    assert_equal 1, code
+    assert_includes err, "There is no spec in this directory"
+    assert_includes err, "write it with a slash: vademecum covered share ./notes"
+  end
+
+  def test_no_spec_in_this_directory
+    code, out, err = ask("check", here: @dir)
+    assert_equal [1, ""], [code, out]
+    assert_equal 1, err.lines.size
+    ["There is no spec in this directory", File.join(@dir, "vademecum"), "as the last argument"].each do
+      assert_includes err, it
+    end
+  end
+
+  def test_a_tilde_is_expanded_where_it_can_be
+    home = ENV["HOME"]
+    here = project
+    ENV["HOME"] = @dir   # ~ is the home of whoever runs the tool, as the shell would have it in a quoted path
+    code, out, err = ask("check", "~/project/vademecum", here: @dir)
+    assert_equal 0, code, err
+    assert_includes out, LOADS
+    # ~ of nobody on this machine cannot be expanded: taken as written, not a trace
+    code, _, err = ask("about", "~nosuchuserzz", here:)
+    assert_equal 2, code, err
+    assert_includes err, ":~nosuchuserzz is not a name in the spec"
+    code, _, err = ask("check", "~nosuchuserzz", here:)
+    assert_equal 1, code, err
+    assert_includes err, "there are no spec files here"
+  ensure
+    ENV["HOME"] = home
+  end
+
+  def test_wrong_usage
+    here = project
+    [[], %w[check a b], %w[about], %w[who a b c], %w[draw scenario], %w[draw states a b c], %w[draw map a b c],
+     %w[frobnicate]].each do |args|
+      code, out, err = ask(*args, here:)
+      assert_equal [64, ""], [code, out], args.join(" ")
+      assert_includes err, "Usage: vademecum COMMAND [NAME…] [DIR]"
+    end
+  end
+
+  # The program as its own process
+
+  def test_the_program_reads_the_spec_in_the_current_directory
+    out, err, status = Open3.capture3(RUBY, PROGRAM, "about", "note", chdir: project)
+    assert_equal 0, status.exitstatus, err
+    assert_includes out, ":note"
+  end
+
+  def test_exit_codes_of_the_program
+    here, bad = project, File.join(@dir, "bad")
+    FileUtils.mkdir_p(bad)
+    File.write(File.join(bad, "main.rb"), %(product :notes, "a team's notes"\nrul :x, "a rule"\n))
+    { ["check", { chdir: @dir }] => [1, "There is no spec in this directory"],
+      ["check", bad, { chdir: here }] => [1, "main.rb:2: there is no word rul"],
+      ["about", "lost", { chdir: here }] => [2, ":lost is not a name in the spec"],
+      ["about", { chdir: here }] => [64, "Usage:"] }.each do |(*args, options), (code, said)|
+      _, err, status = Open3.capture3(RUBY, PROGRAM, *args, **options)
+      assert_equal code, status.exitstatus, "#{args.join(" ")}: #{err}"
+      assert_includes err, said
+    end
+  end
+
+  def test_a_ruby_older_than_3_4_is_turned_away_before_anything_is_read
+    old = 'at_exit { print $LOADED_FEATURES.grep(%r{/lib/vademecum}).join(" ") }; ' \
+          'Object.send(:remove_const, :RUBY_VERSION); RUBY_VERSION = "3.3.0"; load ARGV.shift'
+    out, err, status = Open3.capture3(RUBY, "-W0", "-e", old, PROGRAM, "check", EXAMPLE)   # warnings off: still said
+    assert_equal 69, status.exitstatus, err
+    assert_empty out, "nothing of vademecum may be required before the version check"
+    assert_operator err.lines.size, :<=, 2
+    [NEEDS, "found Ruby 3.3.0 at #{RUBY}", *SETUP].each { assert_includes err, it }
+  end
+
+  # Ruby parses a whole file before it runs any of it, so all of cli.rb must parse on an old Ruby. Prism cannot be
+  # asked for a Ruby older than 3.3, so the newer syntax this repository likes is looked for by name as well.
+  def test_the_program_parses_on_old_rubies
+    assert_empty Prism.parse_file(PROGRAM, version: "3.3.0").errors.map(&:message)
+    newer = nodes(Prism.parse_file(PROGRAM).value).filter_map do |node|
+      case node.type
+      in :it_local_variable_read_node | :it_parameters_node | :numbered_parameters_node then "it or _1"
+      in :case_match_node | :match_predicate_node | :match_required_node then "pattern matching"
+      in :implicit_node then "a hash shorthand"
+      in :forwarding_parameter_node | :forwarding_arguments_node then "..."
+      in :def_node if node.equal_loc then "an endless method"
+      in :call_node if node.safe_navigation? then "&."
+      else nil
+      end
+    end
+    assert_empty newer, "lib/vademecum/cli.rb must parse on old Rubies"
+  end
+
+  def test_a_ruby_without_prism_says_so_in_one_line
+    fake = File.join(@dir, "no-prism")
+    FileUtils.mkdir_p(fake)
+    File.write(File.join(fake, "prism.rb"), %(raise LoadError, "cannot load such file -- prism"\n))
+    out, err, status = Open3.capture3(RUBY, "-I", fake, PROGRAM, "check", EXAMPLE)
+    assert_equal [69, ""], [status.exitstatus, out], err
+    assert_equal 1, err.lines.size, err
+    ["#{CANNOT}: Ruby #{RUBY_VERSION} at #{RUBY} cannot load Prism", "Ruby 3.4 or newer",
+     "not a mistake in the spec"].each { assert_includes err, it }
+  end
+
+  private
+    # A project with its spec in vademecum/.
+    def project
+      File.join(@dir, "project").tap do |here|
+        FileUtils.mkdir_p(File.join(here, "vademecum"))
+        File.write(File.join(here, "vademecum", "main.rb"), NOTES)
+      end
+    end
+
+    # The program in this process, as if started in the directory here: [exit code, out, err].
+    def ask(*args, here:)
+      out, err = StringIO.new, StringIO.new
+      [Vademecum::CommandLine.run(args, here:, out:, err:), out.string, err.string]
+    end
+
+    def nodes(node) = [node, *node.compact_child_nodes.flat_map { nodes(it) }]
+
+    def stubs = File.join(@dir, "stubs").tap { ruby_stub(it, "path") }
+    def log   = File.join(@dir, "log")
+    def called = File.readlines(log, chomp: true)
+    def starts = File.readlines(File.join(@dir, "starts"), chomp: true)   # every start of a stub ruby, in order
+    def exported(who) = File.read(File.join(@dir, "env-#{who}"))   # what the launcher handed on, as export -p lists it
+
+    # An executable shell script.
+    def stub(dir, name, body)
+      FileUtils.mkdir_p(dir)
+      File.write(File.join(dir, name), "#!/bin/sh\n#{body}\n")
+      File.chmod(0o755, File.join(dir, name))
+    end
+
+    # A ruby that writes which one it is, its arguments and its environment, and hands over to the Ruby of this test.
+    def ruby_stub(dir, label)
+      stub(dir, "ruby", <<~SH)
+        printf '%s\\n' #{label} "$@" > "#{log}"
+        echo #{label} >> "#{@dir}/starts"
+        export -p > "#{@dir}/env-ruby-#{label}"
+        exec "#{RUBY}" "$@"
+      SH
+    end
+
+    # A mise that knows a Ruby 4.0 at home, or none; it writes where it was asked from, what, and its environment.
+    def mise_stub(home)
+      stub(File.join(@dir, "stubs"), "mise", <<~SH)
+        { pwd; printf '%s\\n' "$*"; } > "#{@dir}/mise-asked"
+        export -p > "#{@dir}/env-mise"
+        #{home ? %([ "$*" = "where ruby@4.0" ] && { printf '%s\\n' "#{home}"; exit 0; }) : ""}
+        echo "mise ERROR ruby@4.0 is not installed" >&2
+        exit 1
+      SH
+    end
+
+    # The one outside command the launcher uses, and only to follow a symbolic link.
+    def tools
+      File.join(@dir, "tools").tap do |dir|
+        FileUtils.mkdir_p(dir)
+        found = ENV.fetch("PATH").split(File::PATH_SEPARATOR).map { File.join(it, "readlink") }
+        File.symlink(found.find { File.executable?(it) }, File.join(dir, "readlink"))
+      end
+    end
+
+    # bin/vademecum, or a command found on the path, with nothing on the path but the given directories.
+    def launch(*args, path:, command: LAUNCHER, env: {}, chdir: @dir)
+      env = ENV.to_h.slice("HOME", "LANG", "LC_ALL", "TMPDIR").merge(env, "PATH" => path.join(File::PATH_SEPARATOR))
+      Open3.capture3(env, command, *args, unsetenv_others: true, chdir:)
+    end
+end

@@ -12,21 +12,37 @@ You do not need to change anything in this repository. Read, in this order:
    [`docs/building.md`](docs/building.md) to build or change software from a spec.
 3. [`examples/`](examples/) to see what a spec looks like.
 
-The tool is `bin/vademecum` (Ruby 3.4 or newer, no gems). Run it without arguments for help.
+The tool is `bin/vademecum`. It needs no gems and finds its own Ruby: the Ruby 4.0 that mise has installed, or else
+`ruby` on the path, 3.4 or newer. Exit code 69 means vademecum cannot run here, and the message says why (no Ruby
+3.4 or newer, a `ruby` on the path that does not start, no Prism, its own files not found); it is neither a mistake
+in the spec nor a fault to work around in the spec (see the [README](README.md#install)). Inside a project `DIR` can
+be left out: the tool reads `vademecum/` in the current directory (`vademecum check`). In `covered`, and in
+`draw map` with one argument after `map`, the last argument is `DIR` only when written as a path (`./vademecum`);
+otherwise it is a name. Run it without arguments for help.
 
 ## If you are changing vademecum itself
 
 - **The vocabulary is the owner's.** Do not add, rename or redefine a word, an option or a unit on your own. Propose
   it and wait.
 - **A spec file is plain Ruby made of bare words.** The loader has no `method_missing`, evaluates no strings and
-  defines no methods at run time; a test checks this. Every word is an ordinary method that records one statement.
+  defines no methods at run time; a test checks this, in `bin/` too, so the launcher does not use the shell's `eval`
+  either. Every word is an ordinary method that records one statement. Before any file runs, every file is parsed
+  with Prism, and only words may stand at its top level.
+- **The launcher and the program.** `bin/vademecum` is POSIX `sh` and the only file in `bin/`: every file there
+  becomes a command on the user's path. It uses shell builtins (`readlink` only to follow a link), installs nothing,
+  tells mise not to install, and leaves out the Ruby settings of the project around it. The program is
+  `lib/vademecum/cli.rb`. Ruby parses a whole file before it runs any of it, so the whole of that file is written in
+  syntax that old Rubies parse, and a test checks it; the command line itself is `lib/vademecum/command_line.rb`.
+  Requiring `vademecum` runs nothing.
 - **Errors name the file and the line**, say what is wrong and, where a name is near, which one was meant. A spec
-  that does not load exits with 1; a name the spec does not know exits with 2 and tells the reader not to guess.
+  that does not load exits with 1; a name the spec does not know exits with 2 and tells the reader not to guess;
+  vademecum that cannot run here exits with 69, says why, and is never worded as a mistake in the spec.
 - **Style:** current Ruby (`it`, endless methods, `Data.define`, pattern matching), immutable values, lines of about
   120 characters, no dependencies beyond the standard library.
 - **Tests:** `for test in test/*_test.rb; do ruby "$test" || break; done`. Every deliberate mistake in
   `test/negative_controls_test.rb` must stop loading at the right line; every kind of gap in `test/gaps_test.rb`
-  must be found, closed by a statement and shown next to a question.
+  must be found, closed by a statement and shown next to a question. `test/cli_test.rb` runs the launcher with stub
+  `mise` and `ruby` on an otherwise empty path and never calls the real mise.
 - **The drawn documents of the examples** (`examples/*/DIAGRAMS.md`) are generated. After changing a spec or the
   drawings, write them again: `bin/vademecum draw examples/campfire > examples/campfire/DIAGRAMS.md`, and the same for
   the other examples.

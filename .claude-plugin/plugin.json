@@ -1,5 +1,4 @@
 {
   "name": "vademecum",
-  "description": "Describe a software system at business level in a small Ruby vocabulary, check it, ask it and draw it. Extract a spec from an existing codebase, or build from one without guessing.",
-  "version": "0.1.0"
+  "description": "Describe a software system at business level in a small Ruby vocabulary, check it, ask it and draw it. Extract a spec from an existing codebase, or build from one without guessing."
 }

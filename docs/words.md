@@ -219,13 +219,17 @@ Three kinds of answers: what the spec says; “not stated” (the name is there,
 “the spec does not know it, do not guess, ask the owner” (the name is not there).
 
 ```
-vademecum check DIR             # whether it loads and is consistent; how many gaps
-vademecum about NAME DIR        # all about a name: definition; who creates, reads, changes, deletes; rules, limits, questions
-vademecum who ACTION DIR        # who may and under what condition
-vademecum may WHO DIR           # what this actor or this role may do
-vademecum scenario NAME DIR     # the story, steps with definitions and effects, questions along the way
-vademecum gaps DIR              # the gaps from the table above
-vademecum covered SCENARIO… DIR # name the scenarios you have covered (say, by tests): their share, what is missing
-vademecum stats DIR             # statements per word and file
-vademecum draw DIR              # every diagram of the spec as one Markdown document; see visualizing.md
+vademecum check                 # whether it loads and is consistent; how many gaps
+vademecum about NAME            # all about a name: definition; who creates, reads, changes, deletes; rules, limits, questions
+vademecum who ACTION            # who may and under what condition
+vademecum may WHO               # what this actor or this role may do
+vademecum scenario NAME         # the story, steps with definitions and effects, questions along the way
+vademecum gaps                  # the gaps from the table above
+vademecum covered SCENARIO…     # name the scenarios you have covered (say, by tests): their share, what is missing
+vademecum stats                 # statements per word and file
+vademecum draw                  # every diagram of the spec as one Markdown document; see visualizing.md
 ```
+
+Run from the root of a project, the tool reads the spec in `vademecum/`; a spec elsewhere goes last, as `DIR`
+(`vademecum check DIR`). In `covered`, and in `draw map` with one argument after `map`, the last argument is `DIR`
+only when it is written as a path (`vademecum covered share ./spec`); otherwise it is a name.
