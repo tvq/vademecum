@@ -50,8 +50,10 @@ goals. This is the backbone of a user story map, and it is a good first page for
 ### States: the life of a thing
 
 One box per state, an arrow per action or event that moves the thing, labelled with its name; events are marked.
-The diagram starts at the first state listed and at every `starts_as`. A move that names no `from:` may start
-anywhere, so it is drawn once, from a box called "any state", instead of once from every state.
+The diagram starts at the first state listed and at every `starts_as`. A move that names no `from:` starts where
+its condition says the thing is: `if: :draft` when the action is about this thing, `if: { invoice: :draft }` in an
+effect on another one. With no such condition it may start anywhere, so it is drawn once, from a box called "any
+state", instead of once from every state.
 
 This picture checks the spec as much as it explains it. A state with the note "nothing leads here" is a gap. A
 state with no arrow out is either final or forgotten. An "any state" arrow into a state such as `failed` is worth a

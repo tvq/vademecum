@@ -147,7 +147,7 @@ This is an early version. The vocabulary has gone through four rounds and may st
 
 What has been tested:
 
-- **The loader:** 94 deliberate mistakes that cover every word and option; each stops loading at the right line
+- **The loader:** 104 deliberate mistakes that cover every word and option; each stops loading at the right line
   with a message that says what is wrong.
 - **The gaps:** every kind is found on a small spec, closed by a statement, and shown next to a question.
 - **Whether two builders arrive at the same software:** two AI agents built one chapter of the Campfire example

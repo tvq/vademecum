@@ -166,6 +166,13 @@ module Vademecum
         end
       end
 
+      # An option that names one thing. A list here would be read as one name, and what it says would be lost.
+      def single(line, option, sort, instead = nil)
+        return ref(line, line.opts[option], sort) unless line.opts[option].is_a?(Array)
+
+        ["#{line.at}: #{option}: takes one name, not a list#{"; #{instead}" if instead}"]
+      end
+
       # Is each a value of the entity, of one of these sorts? Silent when the entity is unknown: reported already.
       def value(line, values, entity, sorts)
         return [] unless intro(entity)
@@ -243,7 +250,7 @@ module Vademecum
       def accessed(line)
         found = ref(line, line.args, :who)
         via = line.opts[:through] or return found
-        found += ref(line, via, :thing)
+        found += single(line, :through, :thing)
         return found if found.any?
         return [] if Vademecum.list(intro(via).opts[:in]) == [line.within.name] && intro(via).opts[:of]
 
@@ -260,7 +267,7 @@ module Vademecum
         return ["#{line.at}: is: goes with a name and its sentence: #{line.word} :name, \"sentence\", is: :thing"] if
           !line.text && line.opts.key?(:is)
 
-        ref(line, line.text ? line.opts[:is] : line.name, :entity)
+        line.text ? single(line, :is, :entity) : ref(line, line.name, :entity)
       end
 
       # A name inside an entity is a symbol; the sentence after it is a quoted one that says something.
@@ -289,7 +296,8 @@ module Vademecum
         return ["#{line.at}: #{line.word} :#{line.name} says what it does to a thing with exactly one of: " \
                 "#{CRUD.map { "#{it}:" }.join(" ")}"] unless named.size == 1
 
-        found = ref(line, named.values.first, :entity) + ref(line, line.opts[:via], :external)
+        found = single(line, named.keys.first, :entity, "write one #{line.word} for each thing") +
+                single(line, :via, :external)
         return found if found.any?
 
         moves = Vademecum.list(line.opts[:from]) + Vademecum.list(line.opts[:to])
@@ -367,6 +375,9 @@ module Vademecum
 
       # In a block the effect belongs to that action or event; outside, its first word names one from another file.
       def effect(line)
+        return ["#{line.at}: effect outside a block starts with the name of one action or event: " \
+                "effect :action, \"…\""] unless line.within || line.name
+
         subject = line.within || intro(line.name)
         found   = line.within ? [] : ref(line, line.name, :doing)
         return found + ["#{line.at}: effect needs a sentence"] if line.text.to_s.empty?
@@ -378,7 +389,8 @@ module Vademecum
         touched = line.opts.slice(:creates, :changes, :deletes)
         return ["#{line.at}: effect names at most one thing: creates:, changes: or deletes:"] if touched.size > 1
 
-        found = ref(line, touched.values.first, :entity) + ref(line, line.opts[:via], :external)
+        found = single(line, touched.keys.first, :entity, "write one effect for each thing") +
+                single(line, :via, :external, "write one effect for each outside service")
         marks = line.opts.slice(:to, :sets, :clears)
         changed = touched[:changes]
         found << "#{line.at}: to:, sets: and clears: go with an effect that has changes:" if marks.any? && !changed
@@ -393,6 +405,9 @@ module Vademecum
       # A step is somebody and an action they may perform, or somebody and a sentence (a step outside the system).
       def step(line)
         who, action = line.args
+        return ["#{line.at}: a step names one actor or role and one action, not a list; write one step for each"] if
+          who.is_a?(Array) || action.is_a?(Array)
+
         found = ref(line, who, :who)
         return found + (line.text.to_s.empty? ? ["#{line.at}: a step needs an action or a sentence"] : []) unless
           action.is_a?(Symbol)
