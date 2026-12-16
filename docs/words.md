@@ -148,7 +148,7 @@ Units of a limit: `seconds`, `minutes`, `hours`, `days`, `characters`, `kilobyte
 | `if: { user: :active }` | Another thing is in this state, of this kind or has this flag. |
 | `if: "sentence"` | A condition that cannot be named with one word. |
 | `if: [:a, "sentence"]`, `unless: …` | All the conditions at once. `unless:` means “except when”. |
-| `via: :bank` | It happens through this outside service. |
+| `via: :bank` | It happens through this outside service. One name: with two services, one effect for each. |
 | `only: [...]` | With `effect`: only these values can be chosen. |
 | `also_outside: true` | With `by:` and `allow`: also somebody who does not belong to the place. |
 | `because: "…"`, `about: :name` | Why; what it is about. They go with every word that claims something. `about:` may also point at a name in an entity: a state, a kind, a feature, a flag or a piece of information (`about: :involvement`). |
@@ -186,8 +186,9 @@ Units of a limit: `seconds`, `minutes`, `hours`, `days`, `characters`, `kilobyte
     a feature and a flag are changed by an action or an event whose thing is this entity; an effect in its block
     says what exactly with `to:`, `sets:` and `clears:`. `from:` and `to:` in a header are only for the states of
     a life.
-11. One claim per `effect` line. The effects of an action stand in its block; another area adds its own through
-    `effect :action, "…"`, without opening somebody else's entity.
+11. One claim per `effect` line: at most one thing that it touches and one outside service (`via:`). The effects
+    of an action stand in its block; another area adds its own through `effect :action, "…"`, without opening
+    somebody else's entity.
 12. A `scenario` is made of steps, a `journey` of scenarios. A step calls an action: the tool checks that the action
     exists and that whoever takes the step may perform it. A scenario stands in the area of its goal; a scenario
     across several areas and every journey stand in a file without `area`. A step that borrows an action from
