@@ -1,0 +1,59 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Asks a spec written in the words of docs/words.md. DIR is a directory of spec files or one file.
+# Exit codes: 0 answered (also "not stated"), 1 the spec does not load, 2 the spec does not know a name, 64 usage.
+
+require_relative "../lib/vademecum"
+
+USAGE = <<~TEXT
+  Usage: vademecum COMMAND [NAME…] DIR
+    check DIR               whether it loads and is consistent; how many gaps
+    about NAME DIR          all about a name: definition; who creates, reads, changes, deletes; rules, limits, questions
+    who ACTION DIR          who may and under what condition, also the gate of the place
+    may WHO DIR             what this actor or this role may do
+    scenario NAME DIR       story of a scenario or journey: steps with definitions and effects, questions along the way
+    gaps DIR                gaps, grouped by kind; questions about the same name stand next to them
+    covered SCENARIO… DIR   name the scenarios you have covered (say, by tests): their share, and what is missing
+    stats DIR               statements per word and file
+    draw DIR                every diagram of the spec as one Markdown document (Mermaid)
+    draw scenario NAME DIR  one diagram: a scenario or a journey
+    draw states NAME DIR    one diagram: the states of an entity and what changes them
+    draw map [NAME] DIR     one diagram: what lives where in the product, an area or a place
+TEXT
+
+ARITY = { "check" => 0..0, "gaps" => 0..0, "stats" => 0..0, "about" => 1..1, "who" => 1..1, "may" => 1..1,
+          "scenario" => 1..1, "covered" => 0.., "draw" => 0..2 }.freeze
+DRAW  = { nil => 0..0, scenario: 1..1, states: 1..1, map: 0..1 }.freeze   # names after each kind of drawing
+
+command, *rest = ARGV
+dir = rest.pop
+names = rest.map { it.delete_prefix(":").to_sym }
+unless dir && ARITY[command]&.cover?(names.size) && (command != "draw" || DRAW[names.first]&.cover?(names.drop(1).size))
+  warn USAGE
+  exit 64
+end
+
+begin
+  book = Vademecum.load(dir)
+rescue Vademecum::Error => error
+  warn "The spec does not load:\n#{error.message}"
+  exit 1
+end
+
+begin
+  puts(case command
+       when "check"    then book.summary
+       when "about"    then book.about(names.first)
+       when "who"      then book.who(names.first)
+       when "may"      then book.may(names.first)
+       when "scenario" then book.scenario(names.first)
+       when "gaps"     then book.gaps_report
+       when "covered"  then book.covered(*names)
+       when "stats"    then book.stats
+       when "draw"     then book.draw(*names)
+       end)
+rescue Vademecum::Unknown => error
+  warn error.message
+  exit 2
+end

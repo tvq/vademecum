@@ -1,0 +1,118 @@
+# Drawing a spec
+
+A spec is text, and some questions are answered faster by a picture: in what order things happen, how a thing moves
+through its states, what lives where. This page says which picture answers which question, what `vademecum draw` gives
+today, and what we advise against.
+
+## The one rule
+
+**A diagram is derived from the spec, never drawn by hand.** A hand-drawn diagram is a second description of the
+system, and it starts to disagree with the first one the day after it is made. `vademecum draw` writes diagrams as
+text ([Mermaid](https://mermaid.js.org)), which GitHub and GitLab render inside Markdown. There is no build step,
+the diagram sits in the repository next to the spec, and drawing it again after a change is one command.
+
+## Which picture for which question
+
+| Question | Picture | Command |
+|---|---|---|
+| In what order does somebody get what they came for, and what does the system do each time? | Sequence diagram of one scenario | `vademecum draw scenario NAME DIR` |
+| Which scenarios make up a longer way through the product? | A strip: the scenarios of a journey side by side, each with its steps | `vademecum draw scenario JOURNEY DIR` |
+| How does a thing live: what does it start as, what moves it, where can it get stuck? | State diagram | `vademecum draw states NAME DIR` |
+| What exists, where does it live, whose is it, what does it have? | Map: places as boxes around their things, areas as boxes around their places | `vademecum draw map [AREA or PLACE] DIR` |
+| Who may do what? | Not a diagram: a table, one row per action, one column per role | in `vademecum draw DIR` |
+| Everything at once, for a reader who opens the project | One Markdown document with all of the above | `vademecum draw DIR > DIAGRAMS.md` |
+
+The examples have their documents drawn: [`examples/campfire/DIAGRAMS.md`](../examples/campfire/DIAGRAMS.md) and
+[`examples/accounting/DIAGRAMS.md`](../examples/accounting/DIAGRAMS.md).
+
+### Scenarios: a sequence diagram
+
+A scenario is a conversation between people and the system, so it is drawn as one. The hero stands next to the
+system, other actors to the left, outside services to the right. Each step is an arrow labelled with the action,
+its definition and the note of the step. A step that happens outside the system is a note over the person who
+takes it. Calls to outside services (`via:`) are arrows from the system. What follows a step is one note under the
+arrow.
+
+An action can have many effects, and a picture with twenty notes is not a picture any more. So a note lists at
+most five effects, those written by the scenario's own area first, and says how many it left out. The full list is
+one command away: `vademecum scenario NAME DIR`.
+
+We chose a sequence diagram over a flowchart because a flowchart loses who is acting, and over Mermaid's own
+`journey` chart because that chart needs a satisfaction score for every step, which a spec does not have and
+should not invent.
+
+### Journeys: a strip of scenarios
+
+A journey is drawn left to right, one box per scenario with its goal as the title and its steps inside, top to
+bottom. Steps taken outside the system have round corners. Effects are left out: a journey is about the order of
+goals. This is the backbone of a user story map, and it is a good first page for somebody planning work.
+
+### States: the life of a thing
+
+One box per state, an arrow per action or event that moves the thing, labelled with its name; events are marked.
+The diagram starts at the first state listed and at every `starts_as`. A move that names no `from:` may start
+anywhere, so it is drawn once, from a box called "any state", instead of once from every state.
+
+This picture checks the spec as much as it explains it. A state with the note "nothing leads here" is a gap. A
+state with no arrow out is either final or forgotten. An "any state" arrow into a state such as `failed` is worth a
+second look: can a finished import really fail?
+
+### The map
+
+Places are boxes around the things that live in them (`in:`), areas are boxes around their places and around their
+things that live nowhere. A dotted arrow says whose a thing is (`of:`); a solid arrow says what an entity has
+(`one`, `many`), with the name of the link. Actors have round corners and list their roles.
+
+A map of a whole product is an overview, good for the first five minutes. For working on one chapter, draw the
+area: `vademecum draw map rooms DIR`. A map with few arrows says something too: the spec names things without saying
+how they are tied together.
+
+### Permissions: a table
+
+Who may do what is a grid, and a grid is a table. `vademecum draw DIR` prints one row per action and one column per
+actor or role: `yes` when the action is allowed without a condition of its own, `if` when only under a condition,
+empty when not at all. The conditions, the `never` lines and the gate of the place are in `vademecum who ACTION DIR`.
+Drawing permissions as arrows from roles to actions gives a picture nobody can read.
+
+## Turning the text into images
+
+GitHub, GitLab and most Markdown viewers render the Mermaid blocks as they are. For a slide or a PDF, render a
+diagram with [mermaid-cli](https://github.com/mermaid-js/mermaid-cli):
+
+```
+vademecum draw scenario ask_bot examples/campfire > ask_bot.mmd
+mmdc -i ask_bot.mmd -o ask_bot.svg
+```
+
+Every diagram of both examples has been rendered this way (Mermaid 12.4) to check that the text is valid. The
+tests of this repository check the shape of the text and that a sentence cannot break a diagram; they do not run
+Mermaid.
+
+## What we advise against
+
+- **One diagram of everything.** Above roughly fifteen boxes people stop reading. Draw per scenario, per thing,
+  per area.
+- **Diagrams edited by hand**, or kept in a drawing tool. They cannot be checked against the spec.
+- **Class diagrams with attributes and types.** That is the level of implementation; the spec is deliberately
+  above it.
+- **BPMN and swimlanes** unless the audience already reads them. A sequence diagram says the same with less to
+  learn.
+- **Colour as the only carrier of meaning.** The diagrams use shape and labels, so they survive printing and
+  colour blindness.
+
+## Limits of the drawings today
+
+- A scenario shows conditions on effects as text; it does not branch. A scenario with real alternatives is better
+  written as two scenarios.
+- State diagrams cover the life of an entity (`states :a, :b`), not its named features
+  (`states :involvement, "…", …`), and they do not show deletion.
+- The map shows links the spec states. It does not guess a link from a sentence.
+- Mermaid lays out large maps poorly. For a product with dozens of things, draw the areas one by one. If that is
+  not enough, the next step would be an export of the whole spec as data, for Graphviz, D2 or an interactive
+  viewer; `vademecum` does not have it yet.
+
+## Ideas not built
+
+- Open questions and gaps drawn into the scenario they touch, so a reviewer sees them where they matter.
+- Coverage on the journey strip: scenarios with an end-to-end test in one style, the rest in another.
+- A difference between two versions of a spec as a picture: what a change adds to a scenario or a life.

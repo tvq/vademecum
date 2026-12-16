@@ -1,0 +1,57 @@
+---
+name: vademecum
+description: Describe what a software system is, at business level, as a vademecum spec, or work from one. Use when asked to document or describe an existing project from its code (who uses it, what exists, who may do what, what follows, which rules hold), to answer such questions about a system that has a vademecum spec, to build or change software from a spec without guessing, or to draw its scenarios, states and map. Triggers - vademecum, business spec, specification of the system, extract documentation from the code, what does this system do, who is allowed to, scenarios and journeys, gaps in the spec.
+---
+# vademecum
+
+A vademecum spec is the single description of what a system is: who uses it, what exists in it, what can be done, who
+is allowed, what follows and which rules always hold, with no implementation in it. It is written in a Ruby
+vocabulary of 28 words. The tool `vademecum` loads a spec, checks that every name points at something introduced,
+reports where the spec is silent, answers questions about it and draws it.
+
+The guides and examples ship with this skill:
+
+- `${CLAUDE_PLUGIN_ROOT}/docs/words.md`: the vocabulary. Binding. Read it before reading or writing any spec.
+- `${CLAUDE_PLUGIN_ROOT}/docs/extracting.md`: how to derive a spec from an existing codebase.
+- `${CLAUDE_PLUGIN_ROOT}/docs/building.md`: how to build or change software from a spec.
+- `${CLAUDE_PLUGIN_ROOT}/docs/visualizing.md`: which diagram answers which question, and how to draw it.
+- `${CLAUDE_PLUGIN_ROOT}/examples/`: a full-size example (`campfire`) and a small one (`accounting`).
+
+## Which guide
+
+- **"Describe / document this project", and the project has no spec yet:** read `words.md`, then follow
+  `extracting.md` step by step. Write the spec into `vademecum/` at the root of the project. Show the person the
+  product sentence, the actors and the list of areas before you extract the areas.
+- **A question about a system that has a spec** (who may do it, what happens when, what is this thing): ask the
+  tool, and answer with what it says and the file and line it gives. Do not answer from the code or from memory.
+- **Building or changing software that has a spec:** follow `building.md`.
+- **"Show me / draw":** `vademecum draw`, see `visualizing.md`.
+
+## The tool
+
+`vademecum` is on the path while this plugin is enabled; otherwise it is `${CLAUDE_PLUGIN_ROOT}/bin/vademecum`. It needs
+Ruby 3.4 or newer and no gems. `DIR` is the directory of the spec (or one file).
+
+```
+vademecum check DIR                 does it load and hold together; how many gaps
+vademecum about NAME DIR            everything about a name
+vademecum who ACTION DIR            who may do it and under which conditions
+vademecum may ACTOR DIR             what this actor or role may do
+vademecum scenario NAME DIR         a scenario or journey as a story
+vademecum gaps DIR                  where the spec is silent
+vademecum covered SCENARIO… DIR     name the scenarios you have covered: their share, what is missing
+vademecum stats DIR                 statements per word and file
+vademecum draw DIR                  every diagram of the spec as one Markdown document
+vademecum draw scenario|states|map [NAME] DIR
+```
+
+Exit codes: 0 answered (also "not stated"), 1 the spec does not load (the message names the file and line), 2 the
+spec does not know the name, 64 wrong usage.
+
+## Three rules that hold everywhere
+
+1. **Never guess.** "Not stated" means nobody has decided. A name the tool does not know is not in the spec. In
+   both cases say so and ask the person; do not fill the hole yourself.
+2. **Never invent a sentence.** When writing a spec, what you cannot back with something you read becomes a
+   `question`, and what the spec leaves open stays a visible gap.
+3. **The spec is at business level.** No tables, classes, endpoints, screens or data types in it.

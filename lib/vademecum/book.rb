@@ -1,0 +1,447 @@
+# frozen_string_literal: true
+
+module Vademecum
+  # One possibility: by: in the header or one allow line in the block; or one never line. With every condition.
+  Permit = Data.define(:who, :ifs, :unlesses, :also_outside, :line)
+
+  # A name that lives inside one entity: a kind, a state, a feature and its values, a flag, a piece of information.
+  Local = Data.define(:owner, :name, :sort, :line)
+
+  VALUES = %i[kind state value flag role].freeze   # what a condition may name on a thing
+  LOCAL = { kind: "a kind", state: "a state", feature: "a feature", value: "a value of a feature", flag: "a flag",
+            info: "information", link: "a link", role: "a role" }.freeze
+  SORTS = { who: [%i[actor role], "an actor or a role"], actor: [%i[actor], "an actor"],
+            entity: [ENTITY, "a place, a thing or an actor"], home: [%i[place define], "a place or a thing"],
+            thing: [%i[define], "a thing (define)"], external: [%i[external], "an outside service (external)"],
+            doing: [%i[action event], "an action or an event"], action: [%i[action], "an action"],
+            scenario: [%i[scenario], "a scenario"] }.freeze
+
+  # A loaded spec: what it says, and whether it holds together.
+  class Book
+    attr_reader :said, :files
+
+    def initialize(said, files)
+      @said, @files = said, files
+      @intro = said.select { NAMING.include?(it.word) }.group_by(&:name)
+      @inner = said.group_by(&:within)
+      @local = said.select { it.within && ENTITY.include?(it.within.word) }.flat_map { locals_in(it) }
+    end
+
+    def intro(name)              = @intro[name]&.first
+    def sort(name)               = intro(name)&.word
+    def names(*words)            = @intro.keys.select { words.include?(sort(it)) }
+    def inner(outer, word = nil) = @inner.fetch(outer, []).select { word.nil? || it.word == word }
+    def lines(*words)            = said.select { words.include?(it.word) }
+    def thing_of(doing)          = doing.opts.slice(*CRUD).values.first
+    # What a thing may be from the start: every starts_as, and what an action that creates it says the new thing is.
+    def born(entity)
+      makers = lines(:action).select { it.opts[:creates] == entity.name }
+      inner(entity, :starts_as).flat_map(&:args) +
+        makers.flat_map { [it, *inner(it, :allow)] }.flat_map { Vademecum.list(it.opts[:if]) }.grep(Symbol)
+    end
+    def crud_of(doing)           = doing.opts.slice(*CRUD).keys.first
+    def locals(name = nil)       = @local.select { name.nil? || it.name == name }
+    def roles(actor)             = intro(actor) ? inner(intro(actor), :role).map(&:name) : []
+    def steps(action)            = lines(:step).select { it.args[1] == action }
+    def creator?(thing)          = lines(:action).any? { it.opts[:creates] == thing }
+    def ownable?(thing)          = sort(thing) == :actor || intro(thing)&.opts&.key?(:of)
+    def effects(doing)           = inner(doing, :effect) + lines(:effect).select { !it.within && it.name == doing.name }
+    def known?(name)             = @intro.key?(name) || @local.any? { it.name == name }
+
+    # Kinds, states, feature values and flags of an entity; for an actor also its roles.
+    def values(entity, sorts = VALUES)
+      @local.select { it.owner == entity && sorts.include?(it.sort) }.map(&:name) +
+        (sorts.include?(:role) ? roles(entity) : [])
+    end
+
+    # The role, then whoever it also is (is:), and last the actor it is a role of.
+    def lineage(who)
+      chain = [who]
+      while (line = intro(chain.last))&.word == :role && (up = line.opts[:is]) && !chain.include?(up)
+        chain << up
+      end
+      intro(who)&.word == :role ? [*chain, intro(who).within.name] : chain
+    end
+
+    def heirs(who) = names(:role).select { it != who && lineage(it).include?(who) }
+
+    # The place a thing lives in, following in:. The place itself for a place.
+    def place_of(thing, seen = [])
+      return thing if sort(thing) == :place
+
+      up = Vademecum.list(intro(thing)&.opts&.dig(:in)).first
+      place_of(up, [*seen, thing]) if up && !seen.include?(up)
+    end
+
+    # Whoever does it must belong to this place; creating the place itself is the exception.
+    def gate(doing)
+      thing = thing_of(doing)
+      place = place_of(thing)
+      place unless place.nil? || doing.word == :event || (crud_of(doing) == :creates && thing == place)
+    end
+
+    def permits(action)
+      header = Vademecum.list(action.opts[:by])
+      (header.any? ? [action] : inner(action, :allow)).map do |line|
+        Permit.new(who: header.any? ? header : line.args, ifs: Vademecum.list(line.opts[:if]),
+                   unlesses: Vademecum.list(line.opts[:unless]), also_outside: line.opts[:also_outside] == true, line:)
+      end
+    end
+
+    def nevers(action)
+      inner(action, :never).map do |line|
+        Permit.new(who: [], ifs: Vademecum.list(line.opts[:if]), unlesses: Vademecum.list(line.opts[:unless]),
+                   also_outside: false, line:)
+      end
+    end
+
+    def check!
+      problems = (twice + said.flat_map { check(it) }).uniq
+      raise Error, problems.join("\n") if problems.any?
+
+      self
+    end
+
+    private
+      def locals_in(line)
+        found =
+          case line.word
+          when :kinds then line.args.map { [it, :kind] }
+          when :states
+            named = line.args[1].is_a?(String)
+            values = line.args.drop(named ? 2 : 0).map { [it, named ? :value : :state] }
+            named ? [[line.args[0], :feature], *values] : values
+          when :flag then [[line.name, :flag]]
+          when :one, :many then line.text ? [[line.name, line.opts[:is] ? :link : :info]] : []
+          else []
+          end
+        found.select { |name, _| name.is_a?(Symbol) }
+          .map { |name, sort| Local.new(owner: line.within.name, name:, sort:, line:) }
+      end
+
+      # A name introduced twice; a local name repeated in its entity or named like something outside it.
+      def twice
+        global = @intro.flat_map do |name, all|
+          all.drop(1).map { "#{it.at}: :#{name} was already introduced at #{all.first.at}" }
+        end
+        products = lines(:product)
+        global << "product is missing: a spec has exactly one product statement" if products.empty?
+        global += products.drop(1).map { "#{it.at}: product stands once in the whole spec (#{products.first.at})" }
+        global += rooted(products.first) if products.any?
+        global += (@intro.keys & FIXED).map do
+          "#{intro(it).at}: :#{it} is a condition word (if: :#{it}); pick another name"
+        end
+        local = @local.group_by { [it.owner, it.name] }.flat_map do |(owner, name), all|
+          taken = intro(name) || FIXED.include?(name)
+          (taken ? ["#{all.first.line.at}: :#{name} is already a name in the spec; in :#{owner} pick another"] : []) +
+            all.drop(1).map { "#{it.line.at}: :#{name} was already introduced in :#{owner} (#{all.first.line.at})" }
+        end
+        once = said.select { it.within && (it.word == :kinds || life?(it)) }.group_by { [it.within, it.word] }
+        global + local + once.values.flat_map do |all|
+          all.drop(1).map do
+            "#{it.at}: #{it.word == :kinds ? "kinds" : "states (the life of the entity)"} stands once in an entity"
+          end
+        end
+      end
+
+      def life?(line) = line.word == :states && !line.args[1].is_a?(String)
+
+      # The product opens the spec: the first statement of its file, and of main.rb when there are several files.
+      def rooted(product)
+        return ["#{product.at}: product stands in the file #{MAIN}: that file describes the product roughly"] if
+          files.size > 1 && File.basename(product.file) != MAIN
+        return [] if said.find { it.file == product.file } == product
+
+        ["#{product.at}: product is the first statement of the file"]
+      end
+
+      # Does each name point at something introduced, of the right sort?
+      def ref(line, value, sort)
+        words, what = SORTS.fetch(sort)
+        Vademecum.list(value).flat_map do |name|
+          next ["#{line.at}: #{name.inspect} is not a name; a symbol goes here"] unless name.is_a?(Symbol)
+
+          among = names(*words)
+          among.include?(name) ? [] : ["#{line.at}: :#{name} is not #{what}.#{Vademecum.hint(name, among)}"]
+        end
+      end
+
+      # Is each a value of the entity, of one of these sorts? Silent when the entity is unknown: reported already.
+      def value(line, values, entity, sorts)
+        return [] unless intro(entity)
+
+        among, what = values(entity, sorts), Vademecum.either(sorts.map { LOCAL.fetch(it) })
+        (Vademecum.list(values) - among).map do
+          "#{line.at}: #{Vademecum.literal(it)} is not #{what} in :#{entity}.#{Vademecum.hint(it, among)}"
+        end
+      end
+
+      def check(line)
+        about = FREE.include?(line.word) ? [] : Vademecum.list(line.opts[:about]).reject { known?(it) }
+        all = @intro.keys + locals.map(&:name)
+        about.map do
+          next "#{line.at}: about: #{it.inspect} is not a name; a symbol goes here" unless it.is_a?(Symbol)
+
+          "#{line.at}: :#{it} is not a name in the spec.#{Vademecum.hint(it, all)}"
+        end +
+          case line.word
+          when :role        then role(line)
+          when :place       then home(line) + door(line)
+          when :define      then home(line) + ref(line, line.opts[:of], :actor)
+          when :accessed_by then accessed(line)
+          when :one, :many  then link(line)
+          when :flag        then worded(line)
+          when :kinds, :states then feature(line)
+          when :starts_as   then value(line, line.args, line.within.name, %i[state value]) +
+                                 conditions(line, line.within.name)
+          when :action      then doing(line) + deciders(line)
+          when :event       then doing(line)
+          when :allow       then ref(line, line.args, :who) + conditions(line, thing_of(line.within)) +
+                                 also_outside(line, line.within)
+          when :never       then never(line)
+          when :effect      then effect(line)
+          when :scenario    then ref(line, line.args[1], :who) + steps?(line)
+          when :step        then step(line)
+          when :journey     then journey(line)
+          when :limit       then limit(line)
+          when :setting     then ref(line, line.opts[:by], :who)
+          when :formula     then line.args.first.is_a?(Proc) ? [] :
+                                   ["#{line.at}: formula takes a formula written as code: ->(a:, b:) { … }"]
+          when :example     then wrong(line)
+          when :question    then line.text.to_s.empty? ? ["#{line.at}: question takes a question in quotes"] : []
+          else []
+          end
+      end
+
+      def steps?(line) = inner(line, :step).empty? ? ["#{line.at}: scenario :#{line.name} has no steps"] : []
+
+      def role(line)
+        return [] unless line.opts.key?(:is)
+        return ["#{line.at}: is: #{line.opts[:is].inspect} is not a name; a symbol goes here"] unless
+          line.opts[:is].is_a?(Symbol)
+
+        among = roles(line.within.name) - [line.name]
+        among.include?(line.opts[:is]) ? [] : ["#{line.at}: :#{line.opts[:is]} is not another role of the actor " \
+                                               ":#{line.within.name}.#{Vademecum.hint(line.opts[:is], among)}"]
+      end
+
+      # in: names a place or a thing, another one.
+      def home(line)
+        return ["#{line.at}: :#{line.name} does not live in itself (in:)"] if
+          Vademecum.list(line.opts[:in]).include?(line.name)
+
+        ref(line, line.opts[:in], :home)
+      end
+
+      def door(place)
+        return [] if inner(place, :accessed_by).size == 1
+
+        ["#{place.at}: place :#{place.name} needs one accessed_by line"]
+      end
+
+      # Who may belong, and through which thing: one that lives in this place and is somebody's.
+      def accessed(line)
+        found = ref(line, line.args, :who)
+        via = line.opts[:through] or return found
+        found += ref(line, via, :thing)
+        return found if found.any?
+        return [] if Vademecum.list(intro(via).opts[:in]) == [line.within.name] && intro(via).opts[:of]
+
+        found + ["#{line.at}: :#{via} must stand in: :#{line.within.name} and be somebody's (of:) for anyone to " \
+                 "belong through it"]
+      end
+
+      # A bare name is a thing or an actor; a name with a sentence is information, or with is: a link in a role.
+      def link(line)
+        found = worded(line)
+        return found if found.any?
+        return ["#{line.at}: optional: takes only true: one or none"] if
+          line.opts.key?(:optional) && line.opts[:optional] != true
+        return ["#{line.at}: is: goes with a name and its sentence: #{line.word} :name, \"sentence\", is: :thing"] if
+          !line.text && line.opts.key?(:is)
+
+        ref(line, line.text ? line.opts[:is] : line.name, :entity)
+      end
+
+      # A name inside an entity is a symbol; the sentence after it is a quoted one that says something.
+      def worded(line)
+        name, sentence = line.args
+        return [] if name.is_a?(Symbol) && (line.args.size == 1 || (sentence.is_a?(String) && !sentence.empty?))
+
+        ["#{line.at}: #{line.word}: the name is a symbol (:name), and the sentence after it is a quoted string that " \
+         "is not empty"]
+      end
+
+      # kinds and states: values as names, a sentence after each (name: "sentence") or none; a named feature
+      # opens with its name and sentence.
+      def feature(line)
+        named = line.word == :states && line.args[1].is_a?(String)
+        values = line.args.drop(named ? 2 : 0)
+        return [] if values.size >= 2 && values.all?(Symbol) && line.opts.values.all? { it.is_a?(String) && !it.empty? }
+
+        ["#{line.at}: #{line.word} lists at least two values as names; a sentence stands after the name of a value " \
+         "(name: \"sentence\"), and a feature starts with its name and sentence"]
+      end
+
+      # An action or event names exactly one thing and what it does to it; from: and to: are states of that thing.
+      def doing(line)
+        named = line.opts.slice(*CRUD)
+        return ["#{line.at}: #{line.word} :#{line.name} says what it does to a thing with exactly one of: " \
+                "#{CRUD.map { "#{it}:" }.join(" ")}"] unless named.size == 1
+
+        found = ref(line, named.values.first, :entity) + ref(line, line.opts[:via], :external)
+        return found if found.any?
+
+        moves = Vademecum.list(line.opts[:from]) + Vademecum.list(line.opts[:to])
+        return found + ["#{line.at}: from: and to: go only with changes:"] unless named.key?(:changes) || moves.empty?
+
+        thing = named.values.first
+        soft = moves & values(thing, %i[value])
+        return soft.map do
+          "#{line.at}: :#{it} is a value of a feature of :#{thing}, not a state of its life; from: and to: in " \
+            "a header move a thing through its life. Write it in the block: " \
+            "effect \"…\", changes: :#{thing}, to: :#{it}"
+        end if soft.any?
+
+        found + value(line, moves, thing, %i[state])
+      end
+
+      # One possibility in the header (by:), several in the block (allow), never both.
+      def deciders(line)
+        header, block = Vademecum.list(line.opts[:by]), inner(line, :allow)
+        return ["#{line.at}: action :#{line.name} does not say who may: no by: in the header, no allow in the block"] if
+          header.empty? && block.empty?
+        return ["#{line.at}: action :#{line.name} has by: in the header and allow in the block; " \
+                "write several possibilities in the block"] if header.any? && block.any?
+        return ["#{line.at}: if:, unless: and also_outside: in the header go together with by:; " \
+                "with allow lines in the block, write the condition on each allow line"] if
+          header.empty? && line.opts.slice(:if, :unless, :also_outside).any?
+        return [] if header.empty?
+
+        ref(line, header, :who) + conditions(line, thing_of(line)) + also_outside(line, line)
+      end
+
+      def also_outside(line, action)
+        return ["#{line.at}: also_outside: takes only true"] if
+          line.opts.key?(:also_outside) && line.opts[:also_outside] != true
+        return [] unless line.opts[:also_outside] && intro(thing_of(action)) && gate(action).nil?
+
+        ["#{line.at}: also_outside: means nothing: :#{thing_of(action)} does not live in any place"]
+      end
+
+      def never(line)
+        return ["#{line.at}: never needs if: or unless:"] unless line.opts.key?(:if) || line.opts.key?(:unless)
+
+        conditions(line, thing_of(line.within))
+      end
+
+      # if: and unless: take a value of the thing (kind, state, flag, role), a setting, :creator, :own,
+      # { other: :value } or a sentence.
+      def conditions(line, entity)
+        [line.opts[:if], line.opts[:unless]].flat_map { Vademecum.list(it) }.flat_map { condition(line, it, entity) }
+      end
+
+      def condition(line, condition, entity)
+        case condition
+        in "" then ["#{line.at}: a condition is a name or a sentence that is not empty"]
+        in String then []
+        in Hash
+          condition.flat_map do |other, is|
+            ref(line, other, :entity).then { it.empty? ? value(line, is, other, VALUES) : it }
+          end
+        in Symbol unless intro(entity) then []
+        in :creator
+          creator?(entity) ? [] : ["#{line.at}: :creator means nothing for :#{entity}: no action with creates: " \
+                                   "creates it"]
+        in :own
+          ownable?(entity) ? [] : ["#{line.at}: :own means nothing for :#{entity}: it is not somebody's (of:) and " \
+                                   "is not an actor"]
+        in Symbol if names(:setting).include?(condition) || values(entity).include?(condition) then []
+        in Symbol
+          among = values(entity) + names(:setting)
+          ["#{line.at}: :#{condition} is not a state, a kind, a flag or a role in :#{entity}, nor a setting, " \
+           "nor the word :creator or :own.#{Vademecum.hint(condition, among)}"]
+        else ["#{line.at}: the condition #{condition.inspect} is neither a name nor a sentence"]
+        end
+      end
+
+      # In a block the effect belongs to that action or event; outside, its first word names one from another file.
+      def effect(line)
+        subject = line.within || intro(line.name)
+        found   = line.within ? [] : ref(line, line.name, :doing)
+        return found + ["#{line.at}: effect needs a sentence"] if line.text.to_s.empty?
+        return found if found.any?
+        return ["#{line.at}: effect in a block does not repeat the name of the action"] if line.within && line.name
+        return ["#{line.at}: write an effect of an action or event from the same file in its block (:#{line.name}, " \
+                "#{subject.at})"] if !line.within && subject.file == line.file
+
+        touched = line.opts.slice(:creates, :changes, :deletes)
+        return ["#{line.at}: effect names at most one thing: creates:, changes: or deletes:"] if touched.size > 1
+
+        found = ref(line, touched.values.first, :entity) + ref(line, line.opts[:via], :external)
+        marks = line.opts.slice(:to, :sets, :clears)
+        changed = touched[:changes]
+        found << "#{line.at}: to:, sets: and clears: go with an effect that has changes:" if marks.any? && !changed
+        if found.empty? && changed
+          flags = [*Vademecum.list(line.opts[:sets]), *Vademecum.list(line.opts[:clears])]
+          found += value(line, line.opts[:to], changed, %i[state value]) + value(line, flags, changed, %i[flag])
+        end
+        thing = thing_of(subject)
+        found + conditions(line, thing) + value(line, line.opts[:only], thing, %i[kind state value])
+      end
+
+      # A step is somebody and an action they may perform, or somebody and a sentence (a step outside the system).
+      def step(line)
+        who, action = line.args
+        found = ref(line, who, :who)
+        return found + (line.text.to_s.empty? ? ["#{line.at}: a step needs an action or a sentence"] : []) unless
+          action.is_a?(Symbol)
+
+        found += ref(line, action, :action)
+        return found if found.any?
+
+        allowed = permits(intro(action)).flat_map(&:who).uniq
+        found << "#{line.at}: :#{who} may not :#{action}; these may: #{allowed.map { ":#{it}" }.join(", ")}" if
+          (lineage(who) & allowed).empty?
+        found + value(line, line.opts[:if], thing_of(intro(action)), VALUES)
+      end
+
+      def journey(line)
+        through = Vademecum.list(line.opts[:through])
+        ref(line, line.args[1], :who) + ref(line, through, :scenario) +
+          (through.empty? ? ["#{line.at}: journey :#{line.name} needs through: [scenarios in order]"] : [])
+      end
+
+      def limit(line)
+        amount, unit = line.args[2..]
+        per = Vademecum.list(line.opts[:per])
+        (amount.is_a?(Numeric) ? [] : ["#{line.at}: limit needs a number, not #{amount.inspect}"]) +
+          (UNITS.include?(unit) ? [] : ["#{line.at}: #{unit.inspect} is not a unit.#{Vademecum.hint(unit, UNITS)}"]) +
+          (per.empty? || (per.size == 2 && per[0].is_a?(Numeric) && TIME.include?(per[1])) ? [] :
+            ["#{line.at}: per: takes [number, unit of time], not #{per.inspect}.#{Vademecum.hint(per.last, TIME)}"])
+      end
+
+      # An example that disagrees with its rule's formula, or that the formula cannot take.
+      def wrong(example)
+        rule    = example.within
+        formula = inner(rule, :formula).first&.args&.first or return ["#{example.at}: example without formula"]
+        return [] unless formula.is_a?(Proc)   # said at the line of the formula
+        return ["#{example.at}: example needs gives:"] unless example.opts.key?(:gives)
+
+        floats = example.opts.select { _2.is_a?(Float) }.keys
+        return ["#{example.at}: #{floats.join(", ")}: decimal fraction; write exact numbers, for example 0.23r"] if
+          floats.any?
+
+        got, gives = formula.call(**example.opts.except(:gives, :because, :about)), example.opts[:gives]
+        return [] if got == gives
+
+        ["#{example.at}: the formula of :#{rule.name} gives #{Vademecum.literal(got)}, but the example says " \
+         "#{Vademecum.literal(gives)}"]
+      rescue ArgumentError => error
+        ["#{example.at}: the formula of :#{rule.name} does not take these inputs: #{error.message}"]
+      rescue StandardError => error   # a formula is code: whatever it raises is said at the example
+        ["#{example.at}: the formula of :#{rule.name} could not calculate this example " \
+         "(#{error.class}: #{error.message.lines.first&.strip})"]
+      end
+  end
+end

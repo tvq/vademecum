@@ -1,0 +1,199 @@
+# frozen_string_literal: true
+
+require "did_you_mean"
+
+# Loads a spec written in the words of docs/words.md. A spec file is Ruby made of bare words: Kernel#load runs
+# it wrapped in Vocabulary, so no word needs a receiver. Every word is a plain method that records one immutable
+# Statement with its file and line: nothing is evaluated from a string, there is no method_missing and no method is
+# made up at run time. Where a word stands is checked as it is said; what it points at, once every file is in.
+module Vademecum
+  Error   = Class.new(StandardError)
+  Unknown = Class.new(Error)   # a name the spec does not know: whoever asked must not guess
+
+  WORDS   = %i[product area actor role external place accessed_by define one many kinds states starts_as flag action
+               allow never effect event scenario step journey rule formula example limit setting question].freeze
+  CRUD    = %i[creates reads changes deletes on].freeze
+  NAMING  = %i[product area actor role external place define action event scenario journey rule limit setting].freeze
+  ENTITY  = %i[actor place define].freeze
+  BEING   = %i[one many states starts_as flag].freeze
+  TOP     = %i[product area actor external place define action event effect scenario journey rule limit setting
+               question].freeze
+  INSIDE  = { actor: [:role, *BEING], place: [:accessed_by, :kinds, *BEING], define: [:kinds, *BEING],
+              action: %i[allow never effect], event: %i[effect], scenario: %i[step], rule: %i[formula example] }.freeze
+  # What each word takes besides because: and about:, which every word takes.
+  OPTIONS = { role: %i[is], place: %i[in], define: %i[in of], accessed_by: %i[through], one: %i[is optional],
+              many: %i[is], starts_as: %i[if unless], action: CRUD + %i[from to by if unless also_outside via],
+              event: CRUD + %i[from to via], allow: %i[if unless also_outside], never: %i[if unless],
+              effect: %i[creates changes deletes to sets clears via if unless only], step: %i[if],
+              journey: %i[through], rule: %i[source], limit: %i[per], setting: %i[by default] }.freeze
+  FREE    = %i[kinds states example].freeze   # their keywords are values or inputs, not options
+  FIXED   = %i[creator own].freeze            # condition words that are not names of the spec
+  MAIN    = "main.rb"                         # in a spec of several files: the one that describes the product
+  TIME    = %i[seconds minutes hours days].freeze
+  UNITS   = (TIME + %i[characters kilobytes attempts requests queries]).freeze
+
+  Statement = Data.define(:word, :args, :opts, :within, :area, :file, :line) do
+    def name = args.first.is_a?(Symbol) ? args.first : nil
+    def text = args.find { it.is_a?(String) }
+    def at   = "#{File.basename(file)}:#{line}"
+    def to_s = "#{source}   (#{at})"
+
+    # The statement as it reads in the spec. A formula is code, so it is quoted from the file.
+    def source
+      return File.readlines(file)[line - 1].strip if word == :formula
+
+      plain = FREE.include?(word) ? args - opts.keys : args
+      "#{word} #{[*plain.map { Vademecum.literal(it) }, *opts.map { "#{_1}: #{Vademecum.literal(_2)}" }].join(", ")}"
+    end
+  end
+
+  # The 28 words. Each records one statement; whether it makes sense is checked once every file is in.
+  # Every word hands its block on: say refuses a block after a word that opens none, instead of dropping it.
+  module Vocabulary
+    def product(name, text, **, &)             = Vademecum.say(:product, [name, text], **, &)
+    def area(name, text, **, &)                = Vademecum.say(:area, [name, text], **, &)
+    def actor(name, text, **, &)               = Vademecum.say(:actor, [name, text], **, &)
+    def role(name, text, **, &)                = Vademecum.say(:role, [name, text], **, &)
+    def external(name, text, **, &)            = Vademecum.say(:external, [name, text], **, &)
+    def place(name, text, **, &)               = Vademecum.say(:place, [name, text], **, &)
+    def accessed_by(*who, **, &)               = Vademecum.say(:accessed_by, who, **, &)
+    def define(name, text, **, &)              = Vademecum.say(:define, [name, text], **, &)
+    def one(name, text = nil, **, &)           = Vademecum.say(:one, [name, text].compact, **, &)
+    def many(name, text = nil, **, &)          = Vademecum.say(:many, [name, text].compact, **, &)
+    def kinds(*names, **defined, &)            = Vademecum.say(:kinds, names + defined.keys, **defined, &)
+    def states(*names, **defined, &)           = Vademecum.say(:states, names + defined.keys, **defined, &)
+    def starts_as(value, **, &)                = Vademecum.say(:starts_as, [value], **, &)
+    def flag(name, text, **, &)                = Vademecum.say(:flag, [name, text], **, &)
+    def action(name, text, **, &)              = Vademecum.say(:action, [name, text], **, &)
+    def allow(*who, **, &)                     = Vademecum.say(:allow, who, **, &)
+    def never(**, &)                           = Vademecum.say(:never, [], **, &)
+    def effect(*args, **, &)                   = Vademecum.say(:effect, args, **, &)
+    def event(name, text, **, &)               = Vademecum.say(:event, [name, text], **, &)
+    def scenario(name, hero, text, **, &)      = Vademecum.say(:scenario, [name, hero, text], **, &)
+    def step(*args, **, &)                     = Vademecum.say(:step, args, **, &)
+    def journey(name, hero, text, **, &)       = Vademecum.say(:journey, [name, hero, text], **, &)
+    def rule(name, text, **, &)                = Vademecum.say(:rule, [name, text], **, &)
+    def formula(rule, &)                       = Vademecum.say(:formula, [rule], &)
+    def example(**, &)                         = Vademecum.say(:example, [], **, &)
+    def limit(name, text, amount, unit, **, &) = Vademecum.say(:limit, [name, text, amount, unit], **, &)
+    def setting(name, text, **, &)             = Vademecum.say(:setting, [name, text], **, &)
+    def question(text, **, &)                  = Vademecum.say(:question, [text], **, &)
+  end
+
+  class << self
+    # Loads one spec, a file or every .rb file under a directory in name order, and checks the whole. Returns a Book.
+    def load(path)
+      path  = File.expand_path(path)
+      files = File.directory?(path) ? Dir[File.join(path, "**", "*.rb")].sort_by { [File.basename(it) == MAIN ? 0 : 1, it] } :
+                                      [path].select { File.file?(it) }
+      raise Error, "#{path}: there are no spec files here" if files.empty?
+
+      @said, @open = [], []
+      files.each { read(it) }
+      Book.new(@said.freeze, files.freeze).check!
+    ensure
+      @said = @open = @file = @area = nil
+    end
+
+    def say(word, args, **opts, &block)
+      raise Error, "the words of a spec work only inside Vademecum.load" unless @said
+
+      line = caller_locations.find { it.path == @file }&.lineno
+      here = "#{File.basename(@file)}:#{line}"
+      placed!(word, args, opts, here)
+      raise Error, "#{here}: #{word} does not open a block (do … end); these do: #{INSIDE.keys.join(", ")}" if
+        block && !INSIDE.key?(word)
+
+      @area, @first = (word == :area ? args.first : @area), false
+      statement = Statement.new(word:, args: args.freeze, opts: opts.freeze, within: @open.last, area: @area,
+                                file: @file, line:)
+      @said << (statement = word == :formula ? statement : Ractor.make_shareable(statement))   # a formula is code
+      return statement unless block
+
+      @open.push(statement)
+      block.call
+      @open.pop
+      statement
+    end
+
+    def list(value)  = value.nil? ? [] : (value.is_a?(Array) ? value : [value])
+    def atoms(value) = [value].flatten.flat_map { it.is_a?(Hash) ? atoms(it.to_a) : [it] }
+    def either(them) = [*them[..-3], them.last(2).join(" or ")].join(", ")   # "a, b or c"
+
+    # A likely meant name: a near spelling, or else a longer name it starts (:admin, :administrator).
+    def hint(word, among)
+      words, word = among.map(&:to_s).uniq, word.to_s
+      match = DidYouMean::SpellChecker.new(dictionary: words).correct(word).first ||
+              (words.find { it.start_with?(word) } if word.size >= 3)
+      match ? " Did you mean :#{match}?" : ""
+    end
+
+    def unknown(value, among, what)
+      Unknown.new(":#{value} is not #{what}.#{hint(value, among)}\n" \
+                  "The spec does not know it. Do not guess and do not add it yourself: ask the owner of the spec.")
+    end
+
+    def literal(value)
+      case value
+      when Rational then "#{value.denominator == 1 ? value.numerator : value.to_f}r"
+      when Proc     then "->(…) { … }"
+      else value.inspect
+      end
+    end
+
+    private
+      def read(file)
+        @file, @area, @first = file, nil, true
+        Kernel.load(file, Vocabulary)
+      rescue Error
+        raise
+      rescue NameError, ArgumentError, TypeError => error   # a misspelt word, a missing or extra argument
+        line = error.backtrace_locations&.find { it.path == file }&.lineno
+        message =
+          if error.is_a?(NameError) && !Vocabulary.method_defined?(error.name)
+            "there is no word #{error.name}.#{hint(error.name, Vocabulary.instance_methods).delete(":")}"
+          elsif error.is_a?(ArgumentError)
+            "a name, a sentence or a number is missing, or there is something extra (#{error.message})"
+          else error.message
+          end
+        raise Error, "#{File.basename(file)}:#{line}: #{message}"
+      rescue SyntaxError => error
+        raise Error, error.message
+      rescue StandardError, ScriptError, SystemStackError, SystemExit => error   # Ruby that is no sentence of a spec
+        line = error.backtrace_locations&.find { it.path == file }&.lineno
+        raise Error, "#{File.basename(file)}:#{line}: this line cannot be read as a statement of a spec " \
+                     "(#{error.class}: #{error.message.lines.first&.strip})"
+      end
+
+      # Is the word where it may stand, with a name, a sentence and options it knows?
+      def placed!(word, args, opts, here)
+        outer   = @open.last&.word
+        allowed = outer ? INSIDE.fetch(outer, []) : TOP
+        where   = outer ? "inside #{outer}" : "at the top level"
+        raise Error, "#{here}: #{word} does not stand #{where}; these do: #{allowed.join(", ")}" unless
+          allowed.include?(word)
+        raise Error, "#{here}: area stands once, as the first statement of the file" if word == :area && !@first
+
+        named = %i[scenario journey].include?(word) ? [args[0], args[1]] : [args[0]]
+        sentence = %i[scenario journey].include?(word) ? args[2] : args[1]
+        if NAMING.include?(word) && !(named.all?(Symbol) && sentence.is_a?(String) && !sentence.empty?)
+          raise Error, "#{here}: #{word}: the name is a symbol (:name), and the sentence is a quoted string that " \
+                       "is not empty"
+        end
+
+        reason = opts[:because] unless FREE.include?(word)
+        raise Error, "#{here}: because: takes a quoted sentence that is not empty" unless
+          reason.nil? || (reason.is_a?(String) && !reason.empty?)
+        known = OPTIONS.fetch(word, []) + %i[because about]
+        (FREE.include?(word) ? [] : opts.keys - known).each do |key|
+          raise Error, "#{here}: #{word} does not take #{key}:.#{hint(key, known).sub(/:(\w+)\?/, '\1:?')} " \
+                       "It takes: #{known.map { "#{it}:" }.join(", ")}"
+        end
+      end
+  end
+end
+
+require_relative "vademecum/book"
+require_relative "vademecum/gaps"
+require_relative "vademecum/answers"
+require_relative "vademecum/draw"

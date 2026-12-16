@@ -1,0 +1,17 @@
+name: test
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        ruby: ["3.4", "4.0"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+      - name: Tests
+        run: for test in test/*_test.rb; do ruby "$test" || exit 1; done
+      - name: The examples load
+        run: for spec in examples/*/; do bin/vademecum check "$spec" || exit 1; done
