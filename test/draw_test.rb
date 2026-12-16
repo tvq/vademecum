@@ -84,6 +84,27 @@ class DrawTest < Minitest::Test
     refute_includes drawn, "nothing leads here"
   end
 
+  # An effect on another thing has no from:. Its condition on that thing's state says where the move starts.
+  def test_a_condition_on_another_things_state_says_where_its_move_starts
+    drawn = tiny(<<~SPEC).draw(:states, :invoice)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      define :invoice, "what the buyer owes" do
+        states :draft, :issued, :void
+      end
+      define :order, "what was bought" do
+        states :open, :paid
+      end
+      action :pay, "to pay", changes: :order, from: :open, to: :paid, by: :buyer do
+        effect "the invoice is issued", changes: :invoice, to: :issued, if: { invoice: :draft }
+        effect "a payment that comes too late voids the invoice", changes: :invoice, to: :void
+      end
+    SPEC
+    assert_includes drawn, "s_draft --> s_issued: pay"
+    assert_includes drawn, "any --> s_void: pay"
+    refute_includes drawn, "any --> s_issued"
+  end
+
   def test_the_map_puts_things_into_their_place_and_places_into_their_area
     whole = CAMPFIRE.draw(:map)
     assert_match(/subgraph a_rooms\["rooms"\]\n\s+subgraph n_room\["room"\]\n\s+n_message\["message"\]/, whole)
