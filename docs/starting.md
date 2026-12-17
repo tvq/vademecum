@@ -18,12 +18,16 @@ the tool says there is no spec: start one by writing that file, do not point the
 
 1. **The person is the only source.** In an existing project the code keeps you from inventing; here only the person
    does. What they said goes in as a sentence, in their words; what they did not say is not written as a statement.
-   Where the next piece of work needs what they have not said, write a `question` with `about:` and ask it. If they
-   say "you decide", propose a sentence and write it once they accept it.
+   Where the next piece of work needs what they have not said, write a `question` with `about:`, ask it and wait for
+   the answer; what follows "you decide" and "I don't know yet" is in
+   [When the spec has no answer](building.md#when-the-spec-has-no-answer).
 2. **Nothing comes from what such products usually do.** Your knowledge of similar systems is not a source. A tidy,
    complete spec the person never dictated is a wrong result; a short one with open questions is a right one. This is
    "never invent, never smooth over" from [`extracting.md`](extracting.md), with no code behind it to catch you.
 3. **Ask only what the slice in hand needs**, a few questions at a time, not everything the vocabulary could hold.
+   When they tell you more, even the whole system at once: what they add about a thing the slice in hand already has
+   goes in now, with a `question` for what is missing (`called_off` in the worked example); what belongs to another
+   slice stays in their words as a comment in `vademecum/main.rb` until its slice comes.
 4. **Business level only**, as in [`building.md`](building.md#what-the-spec-does-not-tell-you): no screens, data
    types, storage or technology in the spec. The person will bring up technology early: it goes into the project's
    own documents (its README, `CLAUDE.md` or `AGENTS.md`).
@@ -36,7 +40,8 @@ the tool says there is no spec: start one by writing that file, do not point the
 Ask what the system is, in one sentence; who uses it, in which roles; what stands outside it, if anything; and the one
 scenario they want first. Not the whole system. Write `vademecum/main.rb`: `product`, the actors with their roles, any
 `external` they named, and a `question` for each thing the first scenario needs that they have not said. **Show the
-person the product sentence and the actors before you go on**: it is the cheapest place to be corrected.
+person the product sentence and the actors, and wait for their answer before you go on**: it is the cheapest place
+to be corrected.
 
 Then offer the note under "## Business spec" from [step 7 of `extracting.md`](extracting.md#7-hand-over) for the
 project's `CLAUDE.md` or `AGENTS.md`. There it comes last; in a new project offer it now, so that every later session
@@ -44,13 +49,16 @@ asks the tool. Write it only when the person says yes.
 
 ## 2. One slice at a time
 
-1. A slice is one scenario. The person describes it: who comes, what for, by which steps, what follows.
+1. A slice is one scenario. The person describes it: who comes, what for, by which steps, what follows. When they do
+   not say what for, ask; do not compose the goal yourself. Until they give it, the scenario is not written.
 2. You write the things it touches, the actions with who may and what follows, and the scenario. An action's
    definition is an infinitive with "to", a thing's a noun phrase, so that the tool's sentences read well.
 3. Run `vademecum check`, `vademecum gaps` and `vademecum scenario NAME` (and `vademecum draw scenario NAME` where
    a picture helps). Show the person the story as the tool tells it: reading it back is how they confirm it.
-4. Their answers become sentences, and the questions they answered are removed.
-5. Build the slice as [`building.md`](building.md) says, with the scenario's name on its end-to-end test, so that
+4. Their answers become sentences, and the questions they answered are removed; one they cannot answer yet stays.
+5. **Build nothing before they have confirmed the story and been asked the questions that
+   [`building.md`](building.md#when-the-spec-has-no-answer) puts before any code.** Then build the slice as that
+   guide says. The scenario's name goes on its end-to-end test once nothing of it waits for an answer, so that
    `vademecum covered NAME…` tells which slices are built. Then ask which scenario comes next.
 
 `vademecum gaps` reports silence around what is written: a thing nobody creates, a state nothing leads to, an action
@@ -105,6 +113,16 @@ Reminders, a deadline, voices: choir apps often have them; the conductor said no
 
 ## How far this has been tested
 
-This route has not been tried end to end: the guide was written before any project was started with it. The building
-half was tried on one chapter of one product, from a spec written beforehand (see [`building.md`](building.md)).
-The two specs above load, and `test/docs_test.rb` keeps them loading. Nothing more is claimed.
+This route was run once, on an invented system (a tool-lending library), under the earlier version of this guide.
+The person was simulated by a written description given all at once, so no real conversation was tested, and nobody
+confirmed anything. One agent wrote the spec from it: it loaded with no gaps and 12 questions. A second agent got only
+the spec and built the program (about 450 lines, 28 tests that pass) with nobody to answer. It made 21 business
+decisions on its own; 14 of them had a `question` in the spec that nobody had answered, and `vademecum gaps` pointed
+at none. Six of those decisions and four of those questions came from one feature that the builder wrote into the
+spec itself ([`building.md`](building.md#how-far-this-has-been-tested)). That led to the rule this guide and
+[`building.md`](building.md#when-the-spec-has-no-answer) now give: ask, and wait for the answer. The guides as they
+are now have not been tried.
+
+The building half was also tried on one chapter of one product, from a spec written beforehand (see
+[`building.md`](building.md#how-far-this-has-been-tested)). The two specs above load, and `test/docs_test.rb` keeps
+them loading. Nothing more is claimed.

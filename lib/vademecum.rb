@@ -146,6 +146,7 @@ module Vademecum
       case value
       when Rational then "#{value.denominator == 1 ? value.numerator : value.to_f}r"
       when Proc     then "->(…) { … }"
+      when Array    then "[#{value.map { literal(it) }.join(", ")}]"   # per: [1r, :days], not [(1/1), :days]
       else value.inspect
       end
     end

@@ -19,7 +19,8 @@ vademecum about NAME       everything about a name: its definition, who creates,
                            the rules, limits and questions about it, and every statement that mentions it
 vademecum who ACTION       who may do it and under which conditions
 vademecum may ACTOR        everything this actor or role may do
-vademecum scenario NAME    a scenario as a story: each step with what it means, when it is allowed, what follows
+vademecum scenario NAME    a scenario or a journey as a story: each step with what it means, when it is allowed,
+                           when never and what follows; the events, rules, limits and questions along the way
 vademecum gaps             where the spec is silent
 ```
 
@@ -37,17 +38,29 @@ around in the spec, and nothing has been read yet.
 
 ## When the spec has no answer
 
-Never guess silently. Where the spec does not answer something you need, or reads two ways:
+What exists and what it carries, who may do what, what follows, how a rule or a limit applies and what a sentence of
+the spec means are business questions. The owner answers them, never you: do not fill a hole with what seems
+sensible. The choices that are yours are those in [What the spec does not tell you](#what-the-spec-does-not-tell-you).
+When you cannot tell which kind a choice is, it is the owner's.
+
+Before you write code for a scenario, ask the owner every question that `vademecum scenario NAME` lists along the way,
+and those about the whole product, which `vademecum about PRODUCT` lists (when there are any, the story's last line
+points there). While you build, where the spec does not answer something you need, or reads two ways:
 
 1. Look for a `question` about the same name: `vademecum about NAME` lists them. The owner may already know it is
    open.
-2. If you can ask the owner, ask, and stop that piece of work until they answer.
-3. If you cannot, take the reading that adds the least behaviour of your own, and write the case down where the
-   owner will see it: what you needed to know, what the spec says (file and line), the readings you saw and the one
-   you built.
+2. Ask the owner, and stop that piece of work until they answer.
+3. If nobody can be asked now, take no reading of your own. Write the point into the spec as a `question` with
+   `about:` the name it concerns; a question claims nothing. Leave unbuilt what depends on it, go on only with what
+   does not, and when you hand the work back, say what waits for the owner.
 
-An answer from the owner goes into the spec as a sentence, and the question is removed. The code follows the spec,
-never the other way round: to change what the system does, change the spec first.
+What depends on a question is everything its answer could change. An action is not built without the condition, the
+`never` or the effect that a question is about: it is left unbuilt whole.
+
+An answer from the owner goes into the spec as a sentence, and the question is removed. If they say "you decide",
+propose a sentence and write it once they accept it. "I don't know yet" is an answer too: the question stays, and you
+go on as in step 3. The code follows the spec, never the other way round: to change what the system does, change the
+spec first.
 
 ## A new feature, written now and built later
 
@@ -87,7 +100,8 @@ number in a `limit`, can only be carried that way, since a name is introduced on
 ## Names you can rely on
 
 - The name of a **scenario** is stable. Use it for issues and for end-to-end tests, one test per scenario, so that
-  `vademecum covered NAME…` can say which scenarios and journeys are tested.
+  `vademecum covered NAME…` can say which scenarios and journeys are tested. The name goes on the test once nothing
+  of the scenario waits for an answer; until then `vademecum covered` lists it as not covered, which is true.
 - The name of an **action** is one business verb for the whole product. One action is often one operation of your
   interface, and it does not have to be.
 - **Limits** carry numbers and units. Take the number from the spec, not from a constant in older code.
@@ -108,8 +122,13 @@ same on both and came from a check that disagreed with the spec. In 300 random r
 one point, and that point is a `question` the spec itself lists as open: whether the creator of a closed room
 belongs to it. Without that case they behaved identically over 600 runs.
 
-This covers one chapter of one product, and both builders had the instruction given above ("the reading that adds
-the least behaviour"). Permissions are structured, so two builders agree on them; effects are sentences, so they
-agree on effects only as far as the sentences are unambiguous.
+This covers one chapter of one product. Both builders had an earlier instruction for a point the spec left open,
+"take the reading that adds the least behaviour of your own", which this guide no longer gives. Permissions are
+structured, so two builders agree on them; effects are sentences, so they agree on effects only as far as the
+sentences are unambiguous.
 
-Writing a new feature into the spec with a person, as described above, has not been tried.
+The trial described in [`starting.md`](starting.md#how-far-this-has-been-tested) built from a spec alone under that
+same instruction; what it found is why the instruction was dropped. Writing a new feature into a spec was tried once
+in that run: the builder wrote one feature into the spec from one sentence of the simulated person and built it
+itself. Nobody confirmed it, two of the builder's own readings went into the spec as statements, and it accounts for
+6 of the 21 business decisions and 4 of the 14 open questions. The hand-over to a later builder has not been tried.

@@ -15,7 +15,7 @@ module Vademecum
         about NAME [DIR]           all about a name: definition; who creates, reads, changes, deletes; rules, limits, questions
         who ACTION [DIR]           who may and under what condition, also the gate of the place
         may WHO [DIR]              what this actor or this role may do
-        scenario NAME [DIR]        story of a scenario or journey: steps with definitions and effects, questions along the way
+        scenario NAME [DIR]        story of a scenario or journey: steps with when, never, then; what stands along the way
         gaps [DIR]                 gaps, grouped by kind; questions about the same name stand next to them
         covered SCENARIO… [DIR]    name the scenarios you have covered (say, by tests): their share, and what is missing
         stats [DIR]                statements per word and file

@@ -162,11 +162,13 @@ With no code to read, the spec is written with you, and the system is built from
 
 2. The agent asks what the system is, who uses it and which scenario you want first, and shows you the product
    sentence and the actors before it goes on. It writes down only what you said; what it needs and you have not
-   said becomes a question for you, not a guess.
-3. For each scenario it writes the spec, reads the story back to you through the tool, and builds it once you have
-   confirmed it, as [`docs/building.md`](docs/building.md) says. Later changes start in the spec too.
+   said becomes a question for you, not a guess, and the agent waits for your answer
+   ([`docs/building.md`](docs/building.md#when-the-spec-has-no-answer) says what follows "I don't know yet").
+3. For each scenario it writes the spec, reads the story back to you through the tool, asks you the questions along
+   the way, and builds it once you have confirmed it, as [`docs/building.md`](docs/building.md) says. Later changes
+   start in the spec too.
 
-This route has not been tried end to end yet; see [Status](#status).
+This route has been tried once, on an invented system; see [Status](#status).
 
 ## Commands
 
@@ -181,10 +183,10 @@ and `..`); otherwise it is a name. So `vademecum covered share` names the scenar
 | Command | Answer |
 |---|---|
 | `vademecum check [DIR]` | Does the spec load and is it consistent; how many gaps |
-| `vademecum about NAME [DIR]` | Everything about a name: its definition, who creates, reads, changes and deletes it, rules, limits and questions about it, every statement that mentions it. `about PRODUCT` is the overview |
+| `vademecum about NAME [DIR]` | Everything about a name: its definition and the rest of its statement (a limit's amount, a rule's source, `about:`, `because:`), who creates, reads, changes and deletes it, rules, limits and questions about it, every statement that mentions it. `about PRODUCT` is the overview, with what is said and asked about the product and the questions without `about:` |
 | `vademecum who ACTION [DIR]` | Who may do it and under which conditions, with the gate of the place |
 | `vademecum may ACTOR [DIR]` | What this actor or role may do |
-| `vademecum scenario NAME [DIR]` | A scenario or journey as a story: steps with definitions, conditions and effects, rules and questions along the way |
+| `vademecum scenario NAME [DIR]` | A scenario or journey as a story: steps with definitions, conditions, `never` lines and effects; events, rules, limits and questions along the way |
 | `vademecum gaps [DIR]` | Where the spec is silent, grouped by kind |
 | `vademecum covered SCENARIO… [DIR]` | Name the scenarios you have covered (say, by tests): their share of all scenarios, and which journeys are complete |
 | `vademecum stats [DIR]` | Statements per word and file |
@@ -236,10 +238,17 @@ What has been tested:
   things the code does that the spec left out. The guide was changed after that (every place that does the same
   thing, one area checked again by another agent, what the hand-over report must say). The changed guide is
   untried.
-- **Starting a new system spec first:** not tried end to end. [`docs/starting.md`](docs/starting.md) was written
-  from the other two guides, and a test keeps its worked example loading. For building it hands over to
-  [`docs/building.md`](docs/building.md), tried as above on one chapter of one product.
-- **Writing a new feature into a spec before it is built** (a section of `docs/building.md`): not tried.
+- **Starting a new system spec first:** tried once, on an invented system, with a simulated person who gave
+  a written description all at once, so no real conversation was tested. One agent wrote the spec: it loaded with
+  no gaps and 12 questions. A second agent built the program from the spec alone, with nobody to answer: its 28
+  tests pass, and it made 21 business decisions on its own. For 14 of them the spec had a `question` nobody had
+  answered; `vademecum gaps` pointed at none. The guides now say: ask, and wait for the answer. The guides as they
+  are now are untried; details in [`docs/starting.md`](docs/starting.md#how-far-this-has-been-tested). A test keeps
+  its worked example loading.
+- **Writing a new feature into a spec before it is built** (a section of `docs/building.md`): tried once, in the
+  same run. The second agent wrote one feature into the spec and built it itself. Nobody confirmed it, two of the
+  builder's own readings went into the spec as statements, and it accounts for 6 of the 21 decisions and 4 of the
+  14 open questions. The hand-over to a later builder was not tried.
 
 Known weaknesses:
 
