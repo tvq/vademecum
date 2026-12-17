@@ -162,18 +162,18 @@ module Vademecum
           "default: #{setting.opts.key?(:default) ? Vademecum.literal(setting.opts[:default]) : "not stated"}"
       end
 
-      # Where an entity starts: the first state, the first value of each feature, every starts_as, and what an action
-      # that creates it says the new one is. A start that only repeats the first of its list is said once.
+      # Where an entity starts: the initial state and the initial value of each feature (the first one listed, or the
+      # one that a starts_as without a condition names), every starts_as with a condition, and what an action that
+      # creates it says the new one is, where that is not the initial one.
       def starts(entity)
-        lists  = inner(entity, :states)
-        firsts = lists.map { listed(it).first }
-        later  = lists.flat_map { listed(it) } - firsts
-        shown  = lists.map { life?(it) ? ":#{listed(it).first}" : ":#{listed(it).first} (feature :#{it.name})" }
+        lists = inner(entity, :states)
+        later = lists.flat_map { listed(it) } - lists.map { initial(it) }
+        shown = lists.map { life?(it) ? ":#{initial(it)}" : ":#{initial(it)} (feature :#{it.name})" }
         said = ->(condition) { condition.is_a?(Symbol) ? "if :#{entity.name} is :#{condition}" : condition_text(condition, entity) }
-        other = inner(entity, :starts_as).reject { bare?(it) && firsts.include?(it.name) }.map do |line|
+        other = inner(entity, :starts_as).reject { bare?(it) }.map do |line|
           found = [*Vademecum.list(line.opts[:if]).map(&said),
                    *Vademecum.list(line.opts[:unless]).map { "unless #{said.(it).delete_prefix("if ")}" }]
-          ":#{line.name}#{" (#{found.join(", ")})" if found.any?}"
+          ":#{line.name} (#{found.join(", ")})"
         end
         made = creating(entity.name).flat_map do |maker|
           (given(maker) & later).map { ":#{it} (:#{maker.name} may create it so)" }

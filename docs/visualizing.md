@@ -56,17 +56,17 @@ goals. This is the backbone of a user story map, and it is a good first page for
 ### States: the life of a thing
 
 One box per state, an arrow per action or event that moves the thing, labelled with its name; events are marked.
-The diagram starts at the first state listed, at every `starts_as` and at every state that an action creates the
-thing in (`creates:` with `if:`). A move that names no `from:` starts where its condition says the thing is:
-`if: :draft` when the action is about this thing, `if: { invoice: :draft }` in an effect on another one. With no
-such condition it may start anywhere, so it is drawn once, from a box called "any state", instead of once from
-every state.
+The diagram starts at the initial state (the one that a `starts_as` without a condition names, or else the first
+one listed), at every `starts_as` with a condition and at every state that an action creates the thing in
+(`creates:` with `if:`). A move that names no `from:` starts where its condition says the thing is: `if: :draft`
+when the action is about this thing, `if: { invoice: :draft }` in an effect on another one. With no such condition
+it may start anywhere, so it is drawn once, from a box called "any state", instead of once from every state.
 
 This picture checks the spec as much as it explains it. A state with the note "nothing leads here" is a gap. A
 state with no arrow out is either final or forgotten. An "any state" arrow into a state such as `failed` is worth a
-second look: can a finished import really fail? So is a second start: one that nobody meant comes from the order of
-the list in `states`, from a `starts_as` that should have a condition, or from an `if:` on the action that creates
-the thing.
+second look: can a finished import really fail? So is a second start that nobody meant. It comes from a `starts_as`
+with a condition or from `if:` on the action that creates the thing; where the thing never starts in the first
+state listed, a `starts_as` without a condition says where it does start.
 
 ### The map
 
