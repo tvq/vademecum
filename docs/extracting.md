@@ -29,8 +29,8 @@ a directory it reads `vademecum/` there, so the commands below leave the directo
 ## What you deliver
 
 1. A directory of spec files that loads: `vademecum check` prints no error.
-2. A hand-over report for the owner (see [the last step](#7-hand-over)): what you covered, what the code does not say,
-   and which sentences are your proposals rather than facts.
+2. A hand-over report for the owner (see [the last step](#7-hand-over)): what you covered, how much of it was
+   checked again, what the code does not say, and which sentences are your proposals rather than facts.
 
 The spec is not the documentation of the code. It says who uses the system, what exists in it, what can be done, who
 is allowed, what follows and which rules always hold, in words the business owner would use. A reader who has never
@@ -104,9 +104,10 @@ the permission layer, the job schedule, the list of outside services. Then write
 Write `main.rb`: `product`, every `actor` with its roles and states, every `external`. Put a comment at the top
 saying which code this was derived from (repository and revision) and that the owner has not confirmed it yet.
 
-**Stop here and show the owner the product sentence, the actors and the list of areas, if somebody is there to
-answer.** This is the cheapest place to be corrected. If nobody answers, go on and list your assumptions in the
-hand-over report.
+**Stop here: show the owner the product sentence, the actors and the list of areas, and wait for the answer.** This
+is the cheapest place to be corrected. Go on without an answer only when you were told that nobody will give one.
+If another agent started you, hand these three back to it and stop, unless it told you to go on. The hand-over
+report says what was shown and what came back.
 
 ### 2. One area at a time
 
@@ -141,6 +142,15 @@ belong, what they do there, what follows elsewhere. If the action belongs to an 
 not invent it to have something to hang the effect on. Keep a list of effects owed, add each one when its area is
 written, and put what is left into the hand-over report.
 
+**Every place that does the same thing.** The code may perform one business verb in more than one place: a second
+interface, an API beside the pages, an import. They need not do it the same way, and the first one you find is not
+the truth about the others. Search for all of them before you write the action, and note which you read (step 3).
+A difference by who acts or by what the thing is becomes an `allow` line or a condition on an `effect`. Where the
+places differ only by the interface through which the thing is done, write what every one of them does, and for
+each difference add a `question` about the action that tells what happens on each side. The spec has no word for an
+interface, so no statement can carry such a difference; the question carries it until the owner says what is meant
+([`building.md`](building.md#what-the-spec-does-not-tell-you): a choice of interface must not change what follows).
+
 #### States, kinds and features
 
 A column with a fixed list of values is one of three things, and the choice decides what the tool can check:
@@ -155,8 +165,14 @@ A column with a fixed list of values is one of three things, and the choice deci
   everything: "…", nothing: "…"`. A value is set by an effect with `changes:` and `to:`, not by `from:` and `to:`
   in the header of an action.
 
-What a new thing starts as is said by `starts_as`, or by `if:` on the action that creates it
-(`creates: :room, by: :member, if: :direct` means the new room is direct).
+The tool takes the first state listed for the one a thing starts in, and the first value listed for a feature.
+A state named by `starts_as :value, if: …`, or by `if:` on the action that creates the thing, is one more start and
+does not take the first one away. So a `starts_as` that has no condition and names another state than the first
+leaves two starts, and `vademecum gaps` reports it: say when (`if:`, `unless:`), or list that state first and leave
+`starts_as` out; when that cannot be done without losing a sentence, see
+[What the vocabulary cannot say yet](#what-the-vocabulary-cannot-say-yet). On the action that creates a thing,
+`if:` also says of what kind the new one is: `creates: :room, by: :member, if: :direct` means the new room is
+direct.
 
 ### 3. Keep a trail
 
@@ -169,7 +185,8 @@ action :create_room, "to open a room", creates: :room do
 ```
 
 Name files, not line numbers: line numbers are stale after the next commit. For permissions, limits and anything
-surprising the trail is required; for the rest it is welcome.
+surprising the trail is required; for the rest it is welcome. The trail says where you looked, not that the sentence
+is true: name every place you read for the statement, and expect whoever checks it to search the code again.
 
 ### 4. Close what the code can close
 
@@ -190,10 +207,12 @@ Read the spec back through the tool, the way its readers will:
   Compare with the permission code, not with your memory of it.
 - `vademecum who ACTION` for every action that has conditions: the tool also prints the gate of the place
   ("only when they belong to the room"). Is that true in the code?
-- `vademecum about THING` for the main things: who creates, reads, changes and deletes them.
+- `vademecum about THING` for the main things: who creates, reads, changes and deletes them, and what they start as.
 - `vademecum scenario NAME` for every scenario: does the story read as something a person would do?
-
-Then take ten statements at random, permissions and limits first, and verify each against the code again.
+- `vademecum draw states NAME` for every thing that has a life, and `vademecum draw scenario NAME` where a story is
+  hard to follow. Count the starts (`[*] -->`): a start you did not mean is a mistake in the spec, and
+  [`visualizing.md`](visualizing.md#states-the-life-of-a-thing) says where it comes from. A state nobody can leave
+  or a scenario with one step is usually a sign that something is missing.
 
 Mistakes seen most often:
 
@@ -203,21 +222,41 @@ Mistakes seen most often:
 - an `effect` that is really a `rule` (it always holds, whatever the action);
 - a description of the screen instead of the behaviour;
 - one action split into its endpoints, or two different actions folded into one verb;
-- a scenario goal that repeats the action ("to edit the profile") instead of saying what the person wants.
+- a scenario goal that repeats the action ("to edit the profile") instead of saying what the person wants;
+- a sentence true on one path through the code written as general ("always", "nowhere");
+- what a form offers written as a `limit` or a `rule`, when the request itself checks less;
+- an `effect` without the state it depends on: look in the code at what happens to the thing in every other state;
+- `by:` on a `setting` written from a guess: when the code only reads the setting and nothing in it switches it,
+  the code does not say who sets it, and that is a `question`.
 
-### 6. Draw it
+### 6. Have one area checked against the code
 
-`vademecum draw` turns scenarios, journeys, states and the map of things into diagrams as text; see
-[`visualizing.md`](visualizing.md). Write the whole set next to the spec:
-`vademecum draw > vademecum/DIAGRAMS.md`. Reading the drawn scenarios and state diagrams is another check:
-a state nobody can leave or a scenario with one step is usually a sign that something is missing.
+Whoever wrote a sentence reads the code through it, so a second reading by its author finds little. Where you can
+start another agent, give it `words.md`, the ground rules above, `main.rb`, the file of one area and the code, and
+not your notes. Take the area where a mistake would cost the owner most: usually the one that decides who may do
+what, or the one that moves money. The other agent is to refute, not to confirm:
+
+- a verdict for every statement that claims something (confirmed, partly right, refuted, not in the code), with the
+  lines of code that show it, found by its own search and not through the trail;
+- then, from the code side: what the code of the area does and the file does not say.
+
+Each finding is a lead, like a document: read the quoted code, then correct the sentence, add the missing one or
+make it a `question`. Where you cannot start another agent, do the same yourself, from the code to the spec, and
+say in the report that nobody else has.
 
 ### 7. Hand over
 
 Write a short report for the owner, in their language:
 
-- **Covered:** the areas, with the directories of code you read for each; `vademecum stats`.
+- **Shown at the start:** what the owner saw before the areas were written (the product sentence, the actors, the
+  list of areas) and what they changed. If nobody saw them: these three as you assumed them.
+- **Covered:** the areas, with the directories of code you read for each; `vademecum stats`, and for an area above
+  about eighty statements one line on why it is one.
 - **Not covered:** parts of the code you did not read or could not understand.
+- **Checked:** which area was checked against the code again, and by whom (you, or somebody who had not written
+  it); of how many statements, how many were confirmed, partly right, refuted and not in the code, and how many
+  things the code does that the file did not say. The other areas were not checked: offer the owner the same for
+  them.
 - **Open questions:** the `question` lines, the important ones first.
 - **Gaps:** the output of `vademecum gaps`, by kind.
 - **Proposals:** every sentence that is your reading and not a fact from the code, above all scenario goals and
@@ -226,7 +265,8 @@ Write a short report for the owner, in their language:
 - **What the vocabulary could not say:** each place where you wrote the nearest true thing instead (see below),
   and the effects still owed to areas you did not extract.
 
-The spec is confirmed only when the owner has read it. Until then say so in the comment at the top of `main.rb`.
+Write the drawings next to the spec: `vademecum draw > vademecum/DIAGRAMS.md`. The spec is confirmed only when the
+owner has read it. Until then say so in the comment at the top of `main.rb`.
 
 After handing over, offer the owner a short note for the project's agent instructions file (`CLAUDE.md`, `AGENTS.md`
 or whatever the project uses), so that later sessions know the spec is there and ask it. Write the note only when the
@@ -248,10 +288,11 @@ A change of behaviour starts from the spec, as vademecum's `docs/building.md` de
 - Areas can be extracted in parallel by several agents. Give each one `words.md`, this guide, `main.rb` and the
   directories of its area, and one rule: introduce only names of your own area, and point at names of other areas
   without redefining them. The tool reports a name introduced twice and a name nobody introduced, so conflicts show
-  at the first `check` of the whole.
+  at the first `check` of the whole. Each of them starts at step 2 with the `main.rb` it was given, does steps 2 to
+  5 for its area and hands its file back; steps 6 and 7 are done once, for the whole.
 - When an area grows past about eighty statements (as `vademecum stats` counts them, block lines included), ask
-  whether it is two. The largest area of the Campfire example has 70. If you were given the area as one, keep it
-  and say so in the report.
+  whether it is two. The largest area of the Campfire example has 70. An area you keep as one above that size gets
+  a line in the report that says why.
 - Say honestly how far you got. A spec of three areas that are right is worth more than a spec of ten that are
   guessed.
 
@@ -267,4 +308,9 @@ not questions for the owner of the system.
   a sentence: `allow :member, if: "they created the room"`.
 - An action names exactly one thing. When it touches several, name the main one and say the rest in `effect` lines,
   which may name another thing with `creates:`, `changes:` or `deletes:`.
+- The state a thing starts in has a sentence and another state has none. A state without a sentence stands before
+  those that have one, so the list cannot open with the initial state and keep its sentence. List the initial state
+  first, without its sentence, and keep the sentence in a comment above the line. `vademecum gaps` then lists that
+  state among those without a sentence, and `vademecum about` says its meaning is not stated: leave the gap, and
+  give the sentence in the report.
 - There is no word for a screen, a report layout or a data format, on purpose.

@@ -33,17 +33,16 @@ module Vademecum
     def inner(outer, word = nil) = @inner.fetch(outer, []).select { word.nil? || it.word == word }
     def lines(*words)            = said.select { words.include?(it.word) }
     def thing_of(doing)          = doing.opts.slice(*CRUD).values.first
+    def creating(thing)          = lines(:action).select { it.opts[:creates] == thing }
+    # What an action that creates a thing says the new one is: the names under if:, in its header or on an allow line.
+    def given(maker) = [maker, *inner(maker, :allow)].flat_map { Vademecum.list(it.opts[:if]) }.grep(Symbol)
     # What a thing may be from the start: every starts_as, and what an action that creates it says the new thing is.
-    def born(entity)
-      makers = lines(:action).select { it.opts[:creates] == entity.name }
-      inner(entity, :starts_as).flat_map(&:args) +
-        makers.flat_map { [it, *inner(it, :allow)] }.flat_map { Vademecum.list(it.opts[:if]) }.grep(Symbol)
-    end
+    def born(entity) = inner(entity, :starts_as).flat_map(&:args) + creating(entity.name).flat_map { given(it) }
     def crud_of(doing)           = doing.opts.slice(*CRUD).keys.first
     def locals(name = nil)       = @local.select { name.nil? || it.name == name }
     def roles(actor)             = intro(actor) ? inner(intro(actor), :role).map(&:name) : []
     def steps(action)            = lines(:step).select { it.args[1] == action }
-    def creator?(thing)          = lines(:action).any? { it.opts[:creates] == thing }
+    def creator?(thing)          = creating(thing).any?
     def ownable?(thing)          = sort(thing) == :actor || intro(thing)&.opts&.key?(:of)
     def effects(doing)           = inner(doing, :effect) + lines(:effect).select { !it.within && it.name == doing.name }
     def known?(name)             = @intro.key?(name) || @local.any? { it.name == name }
@@ -145,6 +144,12 @@ module Vademecum
       end
 
       def life?(line) = line.word == :states && !line.args[1].is_a?(String)
+
+      # The values that a states line lists: all of it for a life, what follows the name and sentence for a feature.
+      def listed(states) = states.args.drop(states.args[1].is_a?(String) ? 2 : 0)
+
+      # A line that names no condition: neither if: nor unless:, or an empty list of them.
+      def bare?(line) = line.opts.values_at(:if, :unless).all? { Vademecum.list(it).empty? }
 
       # The product opens the spec: the first statement of its file, and of main.rb when there are several files.
       def rooted(product)

@@ -210,6 +210,7 @@ for a person to judge.
 | It is not known what happens to dependents on deletion | An action has `deletes: :customer`, an invoice points at the customer as its buyer, and no effect of that action speaks about the invoice. The same for things that live in the deleted one (`in:`) or are its (`of:`). |
 | A link with no number on the other side | An invoice has `one :buyer, is: :customer`, and the customer does not say how many invoices may point at it. |
 | A state that nothing leads to | No action, event or effect has `to: :paid`. This applies to the states of an entity's life; the first state, a state from `starts_as` and a state that an action creates the thing in (`creates:` with `if:`) are reached from the start. |
+| A second start with no condition | `starts_as :issued` without `if:` or `unless:`, where `:issued` is not the first state listed. The tool takes the first one listed for a start as well, so nothing says when the thing starts as which. The same for the values of a feature. A condition closes the gap, and so does listing the value first without `starts_as`. |
 | A state or a kind without a sentence | `states :draft, :issued, :paid`. |
 | An action outside the scenarios | No `step` uses it. |
 
