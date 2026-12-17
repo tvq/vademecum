@@ -29,7 +29,8 @@ The guides and examples ship with this skill:
 - **A new project with no code and no spec yet** ("start it spec first"): read `words.md`, then follow `starting.md`.
   The person is the only source: write what they said, make a `question` of what the next step needs and they have
   not said, and take nothing from what similar products do. Show them the product sentence and the actors first;
-  then one scenario at a time, read back to them through the tool and built as `building.md` says.
+  then one scenario at a time, read back to them through the tool with its questions, and built only once they have
+  confirmed it, as `building.md` says.
 - **A question about a system that has a spec** (who may do it, what happens when, what is this thing): ask the
   tool, and answer with what it says and the file and line it gives. Do not answer from the code or from memory.
 - **Building or changing software that has a spec:** follow `building.md`.
@@ -69,7 +70,8 @@ mistake in the spec nor a fault to work around in the spec, and the spec has not
 ## Three rules that hold everywhere
 
 1. **Never guess.** "Not stated" means nobody has decided. A name the tool does not know is not in the spec. In
-   both cases say so and ask the person; do not fill the hole yourself.
+   both cases say so, ask the person and wait for the answer; do not fill the hole yourself. What follows when they
+   do not know yet, or nobody can be asked, is in `building.md`, "When the spec has no answer".
 2. **Never invent a sentence.** When writing a spec, what you cannot back with something you read (in a new project,
    something the person said) becomes a `question`, and what the spec leaves open stays a visible gap.
 3. **The spec is at business level.** No tables, classes, endpoints, screens or data types in it.

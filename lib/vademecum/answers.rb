@@ -24,14 +24,18 @@ module Vademecum
       first = known!(name, @intro.keys + locals.map(&:name), "a name in the spec")
       return overview(first) if first.word == :product
 
-      out = [headline(first), *inner(first).reject { %i[allow never].include?(it.word) }.map { "    #{it}" }]
+      out = [headline(first, *hero_and_scenarios(first)),
+             *inner(first).reject { %i[allow never].include?(it.word) }.map { "    #{it}" }]
       out += [*starts(first), *entity_lines(name)] if ENTITY.include?(first.word)
-      out += [*who(name).lines.drop(2).map(&:chomp), *elsewhere(first)] if first.word in :action | :event
+      if first.word in :action | :event
+        out += [*who(name).lines.drop(headline(first).lines.size).map(&:chomp), *elsewhere(first)]
+      end
       out << "  is also: #{syms(lineage(name).drop(1))}" if first.word == :role
       [*out, *said_about(name), *mentions(name, [first, *inner(first)])].join("\n")
     end
 
-    # The product roughly: what it is, who uses it, what stands outside, its areas and the journeys through it.
+    # The product roughly: what it is, who uses it, what stands outside, its areas and the journeys through it; the
+    # rules, limits and questions about the product, and the questions about no name at all.
     def overview(product)
       count = ->(word, area) { lines(word).count { it.area == area } }
       row = ->(line, more = nil) { "    :#{line.name} — #{line.text}#{" (#{more})" if more}" }
@@ -43,9 +47,11 @@ module Vademecum
       trips = lines(:journey).map do
         row.(it, "as :#{it.args[1]}; scenarios: #{syms(Vademecum.list(it.opts[:through]))}")
       end
+      loose = lines(:question).select { Vademecum.list(it.opts[:about]).empty? }
       [headline(product), "Who:", *actors, "From outside:", *lines(:external).map { row.(it) },
        "Areas:", *(areas.empty? ? ["    none: the whole stands in one file"] : areas),
-       "Journeys through the product:", *(trips.empty? ? ["    not stated"] : trips),
+       "Journeys through the product:", *(trips.empty? ? ["    not stated"] : trips), *said_about(product.name),
+       *(["Questions without about:", *loose.map { "    #{it}" }] if loose.any?),
        "In numbers: actions #{lines(:action).size}, scenarios #{lines(:scenario).size}, rules #{lines(:rule).size}, " \
        "limits #{lines(:limit).size}, questions #{lines(:question).size}, gaps #{gaps.size}."].join("\n")
     end
@@ -56,7 +62,9 @@ module Vademecum
       return [*head, "Nobody: this is an event, it happens by itself, without anybody's action."].join("\n") if
         doing.word == :event
 
-      rows = permits(doing).flat_map { |permit| permit.who.map { [label(it), phrase(permit, doing), permit.line] } }
+      rows = permits(doing).flat_map do |permit|
+        permit.who.map { [label(it), conditions_and_reasons(permit, doing), permit.line] }
+      end
       [*head, "Who may:", *table(rows), *nevers_table(never_rows(doing)),
        "Nobody else: whoever by: or allow does not name is not allowed."].join("\n")
     end
@@ -67,8 +75,8 @@ module Vademecum
       doings = lines(:action).select { |doing| permits(doing).any? { (it.who & mine).any? } }
       rows = doings.flat_map do |doing|
         permits(doing).select { (it.who & mine).any? }.map do |permit|
-          as = (permit.who & mine).first
-          [":#{doing.name}", "#{does(doing)}; #{phrase(permit, doing)}#{" (as :#{as})" if as != name}", permit.line]
+          as = (permit.who & mine).first.then { it == name ? "" : " (as :#{it})" }
+          [":#{doing.name}", "#{does(doing)}; #{phrase(permit, doing)}#{as}#{reasons(permit.line)}", permit.line]
         end
       end
       settings = lines(:setting).select { (Vademecum.list(it.opts[:by]) & mine).any? }.map(&:name)
@@ -80,7 +88,8 @@ module Vademecum
        *("Sets: #{syms(settings)}" if settings.any?)].join("\n")
     end
 
-    # A scenario as a story; a journey as its scenarios in order, then what is said and asked along the whole way.
+    # A scenario as a story; a journey as its scenarios in order. Then what happens by itself to what the story touches,
+    # and what is said and asked about any of it along the whole way; last, how many questions are about the whole.
     def scenario(name)
       line = known!(name, names(:scenario, :journey), "a scenario or a journey")
       parts = line.word == :scenario ? [line] : Vademecum.list(line.opts[:through]).map { intro(it) }
@@ -89,17 +98,26 @@ module Vademecum
         line.word == :scenario ? story : ["#{i}. :#{part.name}: #{part.text} (#{part.at})", *story.map { "   #{it}" }]
       end
       doings = parts.flat_map { |part| inner(part, :step).map { it.args[1] }.grep(Symbol).map { intro(it) } }
-      touched = [line.name, *parts.map(&:name), *doings.flat_map { [it.name, thing_of(it)] }]
+      touched = touched_by(line, parts)
+      events = lines(:event).select { touched.include?(thing_of(it)) }
+      touched += events.map(&:name)
       about = ->(word) { lines(*word).select { (Vademecum.list(it.opts[:about]) & touched).any? } }
       rules = about.(%i[rule limit])
       touched += rules.map(&:name)   # a question about a rule on the way is a question on the way
       asked = about.([:question])
+      product = lines(:product).first.name
+      whole = lines(:question).count { Vademecum.list(it.opts[:about]).then { it.empty? || it.include?(product) } }
       areas = [line.area, *parts.map(&:area), *doings.map(&:area)].compact.uniq
       [headline(line), "  areas: #{areas.empty? ? "the whole product" : syms(areas)}",
        "Story: as :#{line.args[1]} (#{intro(line.args[1])&.text}) I want #{line.text}.",
        line.word == :scenario ? "Steps:" : "Scenarios in order:", *steps,
+       "Events along the way (#{events.size}):",
+       *events.flat_map do |event|
+         ["   :#{event.name}: #{event.text}; #{does(event)}", *effects(event).map { then_line(it, event) }]
+       end,
        "Rules and limits along the way (#{rules.size}):", *rules.map { "    #{it}" },
-       "Questions along the way (#{asked.size}):", *asked.map { "    #{it.text}   (#{it.at})" }].join("\n")
+       "Questions along the way (#{asked.size}):", *asked.map { "    #{it.text}   (#{it.at})" },
+       *("Questions about the whole product (#{whole}): vademecum about #{product}" if whole.positive?)].join("\n")
     end
 
     def gaps_report
@@ -149,11 +167,49 @@ module Vademecum
       def either(names) = Vademecum.either(Vademecum.list(names).map { ":#{it}" })   # ":a, :b or :c"
       def makers(thing) = creating(thing).map(&:name)
       def label(who)  = heirs(who).empty? ? ":#{who}" : ":#{who} (also #{syms(heirs(who))})"
-      def headline(line)
+
+      # The name, the word and the sentence, then (more) what the caller adds, then the rest of the header in words: who
+      # sets a setting, how much a limit is, where a rule comes from, what the statement is about and why.
+      def headline(line, *more)
         place = " in the area :#{line.area}" if line.area && line.word != :area
-        ":#{line.name} — #{line.word}#{place} (#{line.at})\n  #{line.text}" \
-          "#{"\n  #{set(line)}" if line.word == :setting}"
+        about = Vademecum.list(line.opts[:about])
+        [":#{line.name} — #{line.word}#{place} (#{line.at})", "  #{line.text}", *more,
+         *("  #{set(line)}" if line.word == :setting), *("  amount: #{amount(line)}" if line.word == :limit),
+         *("  source: #{source(line)}" if line.opts.key?(:source)), *("  about: #{syms(about)}" if about.any?),
+         *("  because: #{line.opts[:because]}" if line.opts[:because])].join("\n")
       end
+
+      # Where a rule comes from: a sentence as it is written, anything else as the spec writes it.
+      def source(rule)
+        Vademecum.list(rule.opts[:source]).map { it.is_a?(String) ? it : Vademecum.literal(it) }.join(", ")
+      end
+
+      # How much a limit is, and per how long, in words: "3 requests per 15 minutes", "0.5 hours per 1 day".
+      def amount(limit)
+        per = Vademecum.list(limit.opts[:per])
+        [quantity(*limit.args[2..]), *("per #{quantity(*per)}" if per.any?)].join(" ")
+      end
+      def quantity(count, unit)
+        number = count.is_a?(Rational) ? (count.denominator == 1 ? count.numerator : count.to_f) : count   # 1r is 1
+        "#{number} #{number == 1 ? unit.to_s.sub(/ies\z/, "y").chomp("s") : unit}"   # 1 day, 1 query, 2 days
+      end
+
+      # The hero of a scenario or a journey, and the scenarios a journey goes through, in the manner of the overview.
+      def hero_and_scenarios(line)
+        return [] unless line.word in :scenario | :journey
+
+        ["  as :#{line.args[1]}#{"; scenarios: #{syms(Vademecum.list(line.opts[:through]))}" if line.word == :journey}"]
+      end
+
+      # Why, and what it is about, for a line without a name of its own (allow, never, effect, step):
+      # "; because X; about :x". A named statement says them under its headline.
+      def reasons(line)
+        return "" if NAMING.include?(line.word)
+
+        about = Vademecum.list(line.opts[:about])
+        "#{"; because #{line.opts[:because]}" if line.opts[:because]}#{"; about #{syms(about)}" if about.any?}"
+      end
+      def conditions_and_reasons(permit, doing) = "#{phrase(permit, doing)}#{reasons(permit.line)}"
 
       # Who sets a setting and what it is before anybody does; "not stated" where the spec does not say.
       def set(setting)
@@ -171,8 +227,7 @@ module Vademecum
         shown = lists.map { life?(it) ? ":#{initial(it)}" : ":#{initial(it)} (feature :#{it.name})" }
         said = ->(condition) { condition.is_a?(Symbol) ? "if :#{entity.name} is :#{condition}" : condition_text(condition, entity) }
         other = inner(entity, :starts_as).reject { bare?(it) }.map do |line|
-          found = [*Vademecum.list(line.opts[:if]).map(&said),
-                   *Vademecum.list(line.opts[:unless]).map { "unless #{said.(it).delete_prefix("if ")}" }]
+          found = [*Vademecum.list(line.opts[:if]).map(&said), *except(Vademecum.list(line.opts[:unless]).map(&said))]
           ":#{line.name} (#{found.join(", ")})"
         end
         made = creating(entity.name).flat_map do |maker|
@@ -199,12 +254,7 @@ module Vademecum
 
       def nevers_table(rows) = rows.empty? ? [] : ["Never (wins over every by: and allow):", *table(rows)]
 
-      def never_rows(doing, label = "never")
-        nevers(doing).map do |never|
-          because = never.line.opts[:because]
-          [label, "#{phrase(never, doing)}#{"; because #{because}" if because}", never.line]
-        end
-      end
+      def never_rows(doing, label = "never") = nevers(doing).map { [label, conditions_and_reasons(it, doing), it.line] }
 
       def does(doing)
         moves = doing.opts.slice(:from, :to).map { |key, state| "#{key} #{either(state)}" }
@@ -214,8 +264,7 @@ module Vademecum
 
       # The conditions of one possibility, spelled out, with the gate of the place where it happens.
       def phrase(permit, doing)
-        parts = permit.ifs.map { condition_text(it, doing) } +
-                permit.unlesses.map { "unless #{condition_text(it, doing).delete_prefix("if ")}" }
+        parts = permit.ifs.map { condition_text(it, doing) } + except(permit.unlesses.map { condition_text(it, doing) })
         place = gate(doing) if permit.who.any?
         if place
           parts << (permit.also_outside ? "also if they do not belong to :#{place}" :
@@ -238,7 +287,7 @@ module Vademecum
         in Symbol if names(:setting).include?(condition) then "if the setting :#{condition} is on"
         in Symbol if crud_of(doing) == :creates then "if the new :#{thing} is :#{condition}"
         in Symbol then "if :#{thing} is :#{condition}"
-        in Hash then condition.map { |other, is| "if :#{other} is #{either(is)}" }.join(", ")
+        in Hash then "if #{condition.map { |other, is| ":#{other} is #{either(is)}" }.join(" and ")}"   # one condition
         end
       end
 
@@ -248,13 +297,16 @@ module Vademecum
 
         who = permits(line).map do |permit|
           [*permit.who.map { ":#{it}" }, *permit.ifs.map { Vademecum.literal(it) },
-           *permit.unlesses.map { "unless #{Vademecum.literal(it)}" }].join(" ")
+           *("unless #{Vademecum.literal(permit.line.opts[:unless])}" if permit.unlesses.any?)].join(" ")
         end
         ":#{line.name} (#{who.join(" | ")})"
       end
 
       def entity_lines(name)
-        out = CRUD.map do |key|
+        home, whose = intro(name).opts.values_at(:in, :of).map { Vademecum.list(it) }
+        out = [*("Where it lives (in:): #{syms(home)}" if home.any?),
+               *("Whose it is (of:): #{either(whose)}" if whose.any?)]
+        out += CRUD.map do |key|
           found = touching(key, name).map { short(it) }
           "#{WHO[key]}: #{found.empty? ? (key == :on ? "-" : "not stated") : found.join("; ")}"
         end
@@ -268,7 +320,7 @@ module Vademecum
 
       def elsewhere(doing)
         others = lines(:effect).select { !it.within && it.name == doing.name }
-        others.map! { "    #{it.text} (:#{it.area}, #{it.at})" }
+        others.map! { "    #{"[area :#{it.area}] " if it.area}#{it}" }
         others.empty? ? [] : ["Effects added in other areas:", *others]
       end
 
@@ -302,36 +354,59 @@ module Vademecum
          *mentions(name, [*locals(name).map(&:line), *leads])].join("\n")
       end
 
-      # Each step with its meaning, who may and when, and what follows.
+      # Each step with its meaning, who may and when, when never, and what follows. Every line says why and what it is
+      # about where its statement does.
       def steps_of(scenario)
         inner(scenario, :step).each.with_index(1).flat_map do |step, i|
           who, action = step.args
-          note = step.text ? " — “#{step.text}”" : ""
+          note = "#{" — “#{step.text}”" if step.text}#{reasons(step)}"
           next ["#{i}. :#{who}, outside the system#{note}"] unless action.is_a?(Symbol)
 
           doing = intro(action)
           kind = step.opts[:if] && " (#{Vademecum.literal(step.opts[:if])})"
           ["#{i}. :#{who} :#{action}#{kind}: #{doing.text}; #{does(doing)}#{note}",
            *permits(doing).select { (it.who & lineage(who)).any? }.reject { beside?(it.ifs, it.unlesses, step, doing) }
-             .map { "     when: #{phrase(it, doing)}" },
-           *effects(doing).reject { beside?(it.opts[:if], it.opts[:unless], step, doing) }
-             .map { |effect| "     then: #{effect.text}#{when_text(effect, doing)}" }]
+             .map { "     when: #{conditions_and_reasons(it, doing)}" },
+           *nevers(doing).reject { beside?(it.ifs, it.unlesses, step, doing) }
+             .map { "     never: #{conditions_and_reasons(it, doing)}" },
+           *effects(doing).reject { beside?(it.opts[:if], it.opts[:unless], step, doing) }.map { then_line(it, doing) }]
         end
       end
 
-      # A step taken for one kind or state (if: :open) leaves out what is said only for another (if: :direct).
+      def then_line(effect, doing) = "     then: #{effect.text}#{when_text(effect, doing)}#{reasons(effect)}"
+
+      # What a scenario or a journey touches: itself and its hero, a journey's scenarios and their heroes, whoever takes
+      # a step, the actions of the steps, the thing each of them acts on, and the names inside those things. Not what
+      # their effects create, change or delete: what stands along the way is about what the steps do.
+      def touched_by(line, parts)
+        steps  = parts.flat_map { inner(it, :step) }
+        doings = steps.map { it.args[1] }.grep(Symbol).map { intro(it) }
+        things = doings.map { thing_of(it) }.uniq
+        [*line.args.first(2), *parts.flat_map { [it.name, it.args[1]] }, *steps.map { it.args[0] }, *doings.map(&:name),
+         *things, *locals.select { things.include?(it.owner) }.map(&:name)].uniq
+      end
+
+      # A step taken for one kind or state (if: :open) leaves out what is said only for another (if: :direct), and
+      # what is said except when (unless:) only where the step chose every condition of it: under unless: a list means
+      # all its conditions at once, and a sentence is never chosen.
       def beside?(ifs, unlesses, step, doing)
         chosen = Vademecum.list(step.opts[:if]).grep(Symbol)
         family = ->(name) { locals(name).find { it.owner == thing_of(doing) }&.line }
+        except = Vademecum.list(unlesses)
         Vademecum.list(ifs).grep(Symbol).any? { |said| chosen.any? { said != it && family.(said) && family.(said) == family.(it) } } ||
-          (Vademecum.list(unlesses).grep(Symbol) & chosen).any?
+          (except.any? && except.all? { chosen.include?(it) })
       end
 
       def when_text(effect, doing)
         found = [*Vademecum.list(effect.opts[:if]).map { condition_text(it, doing) },
-                 *Vademecum.list(effect.opts[:unless])
-                            .map { "unless #{condition_text(it, doing).delete_prefix("if ")}" }]
+                 *except(Vademecum.list(effect.opts[:unless]).map { condition_text(it, doing) })]
         found.empty? ? "" : " (#{found.join(", ")})"
+      end
+
+      # The conditions under unless:, each put into words as after if:, as one exception: a list holds all at once,
+      # so it reads "unless :order is :paid and the till is open". None: nothing.
+      def except(conditions)
+        conditions.empty? ? [] : ["unless #{conditions.map { it.delete_prefix("if ") }.join(" and ")}"]
       end
   end
 end

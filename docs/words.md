@@ -224,7 +224,7 @@ vademecum check                 # whether it loads and is consistent; how many g
 vademecum about NAME            # all about a name: definition; who creates, reads, changes, deletes; rules, limits, questions
 vademecum who ACTION            # who may and under what condition
 vademecum may WHO               # what this actor or this role may do
-vademecum scenario NAME         # the story, steps with definitions and effects, questions along the way
+vademecum scenario NAME         # the story: steps with when, never, then; what stands along the way
 vademecum gaps                  # the gaps from the table above
 vademecum covered SCENARIO…     # name the scenarios you have covered (say, by tests): their share, what is missing
 vademecum stats                 # statements per word and file
