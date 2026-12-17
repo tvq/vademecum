@@ -23,7 +23,9 @@ The guides and examples ship with this skill:
 
 - **"Describe / document this project", and the project has no spec yet:** read `words.md`, then follow
   `extracting.md` step by step. Write the spec into `vademecum/` at the root of the project. Show the person the
-  product sentence, the actors and the list of areas before you extract the areas.
+  product sentence, the actors and the list of areas, and wait for their answer before you extract the areas. Have
+  one area checked against the code as step 6 of the guide says: by an agent that did not write it where you can
+  start one, otherwise by yourself, and say which in the report.
 - **A new project with no code and no spec yet** ("start it spec first"): read `words.md`, then follow `starting.md`.
   The person is the only source: write what they said, make a `question` of what the next step needs and they have
   not said, and take nothing from what similar products do. Show them the product sentence and the actors first;

@@ -116,10 +116,12 @@ what it does. The repository carries the knowledge the agent needs.
    > Read `<path to vademecum>/docs/extracting.md` and follow it to describe this project. Write the spec into
    > `vademecum/`. Show me `main.rb` and the list of areas before you go on.
 
-3. The agent reads the code, writes `vademecum/main.rb` and one file per area, and checks its work with the tool. It
-   never runs your project. What the code does not say becomes a `question`, not a guess.
-4. You get the spec, a hand-over report (what was covered, the open questions, which sentences are the agent's
-   proposals) and, with `vademecum draw > vademecum/DIAGRAMS.md`, the diagrams.
+3. The agent reads the code, writes `vademecum/main.rb` and one file per area, and checks its work with the tool.
+   Where it can start another agent, that one checks one area against the code again, with the aim of refuting it.
+   Neither runs your project. What the code does not say becomes a `question`, not a guess.
+4. You get the spec, a hand-over report (what was covered, how much was checked again and what that found, the open
+   questions, which sentences are the agent's proposals) and, with `vademecum draw > vademecum/DIAGRAMS.md`, the
+   diagrams.
 
 The result is a first pass. It becomes the description of your system when somebody who owns the system has read
 it and answered the questions. [`docs/extracting.md`](docs/extracting.md) is the whole procedure.
@@ -225,10 +227,15 @@ What has been tested:
 - **Whether two builders arrive at the same software:** two AI agents built one chapter of the Campfire example
   independently from the spec and the tool. They agreed on all 76 permission checks and diverged only where the
   spec itself lists an open question. One chapter of one product; details in [`docs/building.md`](docs/building.md).
-- **The extraction guide:** tried once. An agent that had only the guides, the tool and the small example described
+- **The extraction guide:** tried twice. An agent that had only the guides, the tool and the small example described
   two areas of Campfire from its source code: 144 statements that load, with comments naming the files each fact
-  came from. The guide, the vocabulary reference and several error messages were corrected where it stumbled. One
-  trial, on the product the large example describes, and on a Rails codebase; other stacks are untried.
+  came from. The guide, the vocabulary reference and several error messages were corrected where it stumbled. That
+  trial was on the product the large example describes, a Rails codebase. The second time an agent described
+  a whole private codebase. The spec loaded, and was still wrong in places that showed only when an agent that had
+  not written it read the code again: sentences true on one path through the code and written as general, and
+  things the code does that the spec left out. The guide was changed after that (every place that does the same
+  thing, one area checked again by another agent, what the hand-over report must say). The changed guide is
+  untried.
 - **Starting a new system spec first:** not tried end to end. [`docs/starting.md`](docs/starting.md) was written
   from the other two guides, and a test keeps its worked example loading. For building it hands over to
   [`docs/building.md`](docs/building.md), tried as above on one chapter of one product.
@@ -236,6 +243,9 @@ What has been tested:
 
 Known weaknesses:
 
+- A spec that loads may still be wrong: the tool checks that names connect, not that sentences are true. In a spec
+  derived from code such mistakes show when somebody who did not write the spec reads the code; the author's own
+  second reading finds few.
 - Effects and some conditions are sentences. The tool checks the names in them and nothing else.
 - A role used as a condition reads two ways: `by: :administrator, if: :bot` means "when the account the action is
   about is a bot", and looks like "an administrator who is a bot".
