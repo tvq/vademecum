@@ -147,28 +147,38 @@ module Vademecum
     private
       def syms(names) = names.map { ":#{it}" }.join(", ")
       def either(names) = Vademecum.either(Vademecum.list(names).map { ":#{it}" })   # ":a, :b or :c"
-      def makers(thing) = lines(:action).select { it.opts[:creates] == thing }.map(&:name)
+      def makers(thing) = creating(thing).map(&:name)
       def label(who)  = heirs(who).empty? ? ":#{who}" : ":#{who} (also #{syms(heirs(who))})"
       def headline(line)
         place = " in the area :#{line.area}" if line.area && line.word != :area
-        ":#{line.name} — #{line.word}#{place} (#{line.at})\n  #{line.text}" +
-          (line.word == :setting ? "\n  set by: #{syms(Vademecum.list(line.opts[:by]))}; " \
-                                   "default: #{line.opts.key?(:default) ? Vademecum.literal(line.opts[:default]) : "not stated"}" : "")
+        ":#{line.name} — #{line.word}#{place} (#{line.at})\n  #{line.text}" \
+          "#{"\n  #{set(line)}" if line.word == :setting}"
       end
 
-      # Where an entity starts: the first state, the first value of each feature, and every starts_as.
+      # Who sets a setting and what it is before anybody does; "not stated" where the spec does not say.
+      def set(setting)
+        by = Vademecum.list(setting.opts[:by])
+        "set by: #{by.empty? ? "not stated" : syms(by)}; " \
+          "default: #{setting.opts.key?(:default) ? Vademecum.literal(setting.opts[:default]) : "not stated"}"
+      end
+
+      # Where an entity starts: the first state, the first value of each feature, every starts_as, and what an action
+      # that creates it says the new one is. A start that only repeats the first of its list is said once.
       def starts(entity)
-        first = inner(entity, :states).map do |line|
-          named = line.args[1].is_a?(String)
-          named ? ":#{line.args[2]} (feature :#{line.args[0]})" : ":#{line.args[0]}"
-        end
+        lists  = inner(entity, :states)
+        firsts = lists.map { listed(it).first }
+        later  = lists.flat_map { listed(it) } - firsts
+        shown  = lists.map { life?(it) ? ":#{listed(it).first}" : ":#{listed(it).first} (feature :#{it.name})" }
         said = ->(condition) { condition.is_a?(Symbol) ? "if :#{entity.name} is :#{condition}" : condition_text(condition, entity) }
-        other = inner(entity, :starts_as).map do |line|
+        other = inner(entity, :starts_as).reject { bare?(it) && firsts.include?(it.name) }.map do |line|
           found = [*Vademecum.list(line.opts[:if]).map(&said),
                    *Vademecum.list(line.opts[:unless]).map { "unless #{said.(it).delete_prefix("if ")}" }]
           ":#{line.name}#{" (#{found.join(", ")})" if found.any?}"
         end
-        first.empty? ? [] : ["Starts as: #{[*first, *other].join("; ")}"]
+        made = creating(entity.name).flat_map do |maker|
+          (given(maker) & later).map { ":#{it} (:#{maker.name} may create it so)" }
+        end
+        shown.empty? ? [] : ["Starts as: #{[*shown, *other, *made].join("; ")}"]
       end
 
       FIXED_SAID = { creator: "a word of the vocabulary, not a name of the spec: if: :creator means that whoever acts is " \
