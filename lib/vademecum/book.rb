@@ -153,7 +153,9 @@ module Vademecum
 
       # What the entity starts as, of the values that a states line lists: the one that a starts_as without a condition
       # names, or else the first one listed.
-      def chosen(states)  = inner(states.within, :starts_as).find { bare?(it) && listed(states).include?(it.name) }
+      def chosen(states)
+        inner(states.within, :starts_as).find { it.name && bare?(it) && listed(states).include?(it.name) }
+      end
       def initial(states) = chosen(states)&.name || listed(states).first
 
       # The product opens the spec: the first statement of its file, and of main.rb when there are several files.
@@ -230,15 +232,18 @@ module Vademecum
           end
       end
 
-      # A starts_as without a condition names what the entity starts as, so a list of states has one such line.
+      # A starts_as without a condition names what the entity starts as, so a list of states has at most one such line.
       def one_start(line)
-        list  = inner(line.within, :states).find { listed(it).include?(line.name) }
-        first = chosen(list) if list && bare?(line)
-        return [] if first.nil? || first.equal?(line)
+        return [] unless line.name && bare?(line)
 
-        one = life?(list) ? "in one state" : "with one value of :#{list.name}"
-        ["#{line.at}: starts_as :#{line.name} has no condition, and neither has starts_as :#{first.name} " \
-         "(#{first.at}); :#{line.within.name} starts #{one}, so one of the two says when (if:, unless:)"]
+        list  = inner(line.within, :states).find { listed(it).include?(line.name) }
+        named = chosen(list) if list
+        return [] if named.nil? || named.equal?(line)
+
+        one = life?(list) ? "one initial state" : "one initial value of :#{list.name}"
+        ["#{line.at}: starts_as :#{line.name} has no condition, and neither has starts_as :#{named.name} " \
+         "(#{named.at}); :#{line.within.name} has #{one}, so leave one of the two out or say when it holds " \
+         "(if:, unless:)"]
       end
 
       def steps?(line) = inner(line, :step).empty? ? ["#{line.at}: scenario :#{line.name} has no steps"] : []

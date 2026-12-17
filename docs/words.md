@@ -113,7 +113,7 @@ Units of a limit: `seconds`, `minutes`, `hours`, `days`, `characters`, `kilobyte
 | `kinds a: "sentence", b: "sentence"` | `place`, `define` | kinds in this entity | An entity is always of exactly one kind. |
 | `states :a, :b, :c` | anywhere, once | states in this entity | The life of the entity. The first state is the initial one, unless a `starts_as` without a condition names another. Actions and events move the entity through it with `from:` and `to:`; the tool draws it and reports a state that nothing leads to. |
 | `states :n, "sentence", a: "sentence", b: "sentence"` | anywhere | a feature and its values in this entity | A named feature with several values, beside the life or without one. The first is the initial one, unless a `starts_as` without a condition names another. A value is set by an effect (`changes:` with `to:`), not by `from:` and `to:` in a header. |
-| `starts_as :value` | anywhere, once for each `states` line | none | A state or a value of a feature: the initial one, in place of the first one listed. The first one listed is then a state like any other. |
+| `starts_as :value` | anywhere, at most once for each `states` line | none | A state or a value of a feature: the initial one, in place of the first one listed. The first one listed is then like the others: in a life, something has to lead to it, or the tool lists it as a state that nothing leads to. |
 | `starts_as :value, if: …` | anywhere | none | A state or a value of a feature: what the entity starts as under this condition (`if:`, `unless:`), beside the initial one. |
 | `flag :n, "sentence"` | anywhere | a flag in this entity | Yes or no. It starts as “no”. |
 

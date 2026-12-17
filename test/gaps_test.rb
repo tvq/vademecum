@@ -143,7 +143,7 @@ class GapsTest < Minitest::Test
   # A starts_as without a condition names the initial state. The first one listed is then a state like any other:
   # something has to lead to it. With a condition a starts_as adds a start and takes none away.
   def test_the_first_state_is_not_reached_from_the_start_when_another_is_the_initial_one
-    ["", ", if: []", ", unless: []"].each do |no_condition|
+    ["", ", if: []", ", unless: []", %(, because: "notes are copied from a leaflet")].each do |no_condition|
       found = book(["  starts_as :published#{no_condition}\n", ""]).gaps
       assert_equal [%i[unreachable draft]], found.map { [it.kind, it.name] }, no_condition
       assert_includes found.first.detail, "no action, event or effect has to: :draft (a state of :note)"
@@ -158,6 +158,14 @@ class GapsTest < Minitest::Test
     back = %(action :withdraw, "to take a note back", changes: :note, from: :published, to: :draft, by: :writer\n) +
            %(scenario :rethink, :writer, "to think again" do\n  step :writer, :withdraw\nend\n)
     assert_empty book(["  starts_as :published\n", back]).gaps
+
+    # Each entity has its own initial state, also where another one has states of the same names.
+    reply = %(define :reply, "an answer to a note" do\n  states draft: "not sent yet", published: "sent"\n) +
+            %(  starts_as :draft\nend\n)
+    found = book(["  starts_as :published\n", reply]).gaps.select { it.kind == :unreachable }
+    assert_equal [[:draft, "no action, event or effect has to: :draft (a state of :note)"],
+                  [:published, "no action, event or effect has to: :published (a state of :reply)"]],
+                 found.map { [it.name, it.detail] }
   end
 
   def test_a_question_marks_each_gap_asked

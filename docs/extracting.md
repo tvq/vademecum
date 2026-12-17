@@ -165,13 +165,13 @@ A column with a fixed list of values is one of three things, and the choice deci
   everything: "…", nothing: "…"`. A value is set by an effect with `changes:` and `to:`, not by `from:` and `to:`
   in the header of an action.
 
-The tool takes the first state listed for the one a thing starts in, and the first value listed for a feature.
-Where the thing starts elsewhere, say so with `starts_as :value` and no condition (states without a sentence stand
-before those that have one, so the initial state cannot always come first). That state takes the place of the first
-one listed, which is then a state like any other: something has to lead to it. A state named by
-`starts_as :value, if: …`, or by `if:` on the action that creates the thing, is one more start and does not take
-the initial one away. On the action that creates a thing, `if:` also says of what kind the new one is:
-`creates: :room, by: :member, if: :direct` means the new room is direct.
+The tool takes the first state listed for the one a thing starts in, and the first value listed for a feature,
+unless `starts_as :value` without a condition names another. Write that line where the thing starts in another one:
+states without a sentence stand before those that have one, so the initial state cannot always come first. The
+first one listed is then like the others: in a life, something has to lead to it, or `vademecum gaps` reports it.
+A state named by `starts_as :value, if: …`, or by `if:` on the action that creates the thing, is one more start and
+does not take the initial one away. On the action that creates a thing, `if:` also says of what kind the new one
+is: `creates: :room, by: :member, if: :direct` means the new room is direct.
 
 ### 3. Keep a trail
 

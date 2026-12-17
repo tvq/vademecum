@@ -101,6 +101,23 @@ class DrawTest < Minitest::Test
     assert_equal ["  note right of s_lost: nothing leads here"], drawn.lines(chomp: true).grep(/note right/)
   end
 
+  # The first state listed is a start again when an action creates the thing in it, beside the initial one.
+  def test_the_first_state_listed_is_a_start_when_the_thing_is_created_in_it
+    drawn = tiny(<<~SPEC).draw(:states, :order)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      define :order, "what was bought" do
+        states :lost, :returned, open: "placed and not paid yet", paid: "paid"
+        starts_as :open
+      end
+      action :pay, "to pay", changes: :order, from: :open, to: :paid, by: :buyer
+      action :send_back, "to send back", changes: :order, from: :paid, to: :returned, by: :buyer
+      action :record_lost, "to record an order lost in the post", creates: :order, by: :buyer, if: :lost
+    SPEC
+    assert_equal ["  [*] --> s_open", "  [*] --> s_lost"], drawn.lines(chomp: true).grep(/\[\*\]/)
+    refute_includes drawn, "nothing leads here"
+  end
+
   # An effect on another thing has no from:. Its condition on that thing's state says where the move starts.
   def test_a_condition_on_another_things_state_says_where_its_move_starts
     drawn = tiny(<<~SPEC).draw(:states, :invoice)
