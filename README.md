@@ -95,7 +95,7 @@ From a clone:
 ```
 git clone https://github.com/tvq/vademecum
 cd vademecum
-bin/vademecum check examples/campfire          # does the spec load; how many gaps
+bin/vademecum check examples/campfire          # does the spec load; how many gaps; what waits, in numbers
 bin/vademecum about room examples/campfire     # everything about one name
 bin/vademecum may bot examples/campfire        # what a role may do
 bin/vademecum scenario ask_bot examples/campfire
@@ -139,6 +139,10 @@ claude plugin install vademecum@vademecum
 Or for one session, from a clone: `claude --plugin-dir <path to vademecum>`. Then ask in your own words: "describe
 this project as a vademecum spec".
 
+When a session starts in a project that has `vademecum/`, the plugin's hook gives Claude the answer of
+`vademecum status` (the open questions, the scenarios in progress, the drafts), so that it tells you what waits and
+asks you about it. In a project without `vademecum/` the hook prints nothing.
+
 According to Claude Code's documentation, a plugin from a marketplace like this one is not updated automatically
 unless you turn that on, and these commands take a new version:
 
@@ -164,9 +168,10 @@ With no code to read, the spec is written with you, and the system is built from
    sentence and the actors before it goes on. It writes down only what you said; what it needs and you have not
    said becomes a question for you, not a guess, and the agent waits for your answer
    ([`docs/building.md`](docs/building.md#when-the-spec-has-no-answer) says what follows "I don't know yet").
-3. For each scenario it writes the spec, reads the story back to you through the tool, asks you the questions along
-   the way, and builds it once you have confirmed it, as [`docs/building.md`](docs/building.md) says. Later changes
-   start in the spec too.
+3. For each scenario it writes the spec, with the scenario marked as a draft, reads the story back to you through
+   the tool and asks you the questions along the way. Once you have confirmed it and said to build it, the mark
+   becomes "in progress"; the agent builds it as [`docs/building.md`](docs/building.md) says, and takes the mark off
+   in the same change as the code. Later changes start in the spec too.
 
 This route has been tried once, on an invented system; see [Status](#status).
 
@@ -182,11 +187,12 @@ and `..`); otherwise it is a name. So `vademecum covered share` names the scenar
 
 | Command | Answer |
 |---|---|
-| `vademecum check [DIR]` | Does the spec load and is it consistent; how many gaps |
+| `vademecum check [DIR]` | Does the spec load and is it consistent; how many gaps; what waits, in numbers |
+| `vademecum status [DIR]` | What waits: the open questions, the scenarios in progress and the drafts, each with its file and line, and how many gaps there are |
 | `vademecum about NAME [DIR]` | Everything about a name: its definition and the rest of its statement (a limit's amount, a rule's source, `about:`, `because:`), who creates, reads, changes and deletes it, rules, limits and questions about it, every statement that mentions it. `about PRODUCT` is the overview, with what is said and asked about the product and the questions without `about:` |
 | `vademecum who ACTION [DIR]` | Who may do it and under which conditions, with the gate of the place |
 | `vademecum may ACTOR [DIR]` | What this actor or role may do |
-| `vademecum scenario NAME [DIR]` | A scenario or journey as a story: steps with definitions, conditions, `never` lines and effects; events, rules, limits and questions along the way |
+| `vademecum scenario NAME [DIR]` | A scenario or journey as a story: steps with definitions, conditions, `never` lines and effects; events, rules, limits and questions along the way; a scenario's `status:`, if it has one, and the edit that moves it on |
 | `vademecum gaps [DIR]` | Where the spec is silent, grouped by kind |
 | `vademecum covered SCENARIO… [DIR]` | Name the scenarios you have covered (say, by tests): their share of all scenarios, and which journeys are complete |
 | `vademecum stats [DIR]` | Statements per word and file |
@@ -218,7 +224,7 @@ This is an early version. The vocabulary has gone through four rounds and may st
 
 What has been tested:
 
-- **The loader:** 114 deliberate mistakes that cover every word and option; each stops loading at the right line
+- **The loader:** 123 deliberate mistakes that cover every word and option; each stops loading at the right line
   with a message that says what is wrong. A Ruby file that is not a spec file, next to the spec or in place of it,
   stops loading before any file runs; a file that cannot be read is named in one line.
 - **The command line:** the launcher is tested with stand-ins for mise and Ruby on an otherwise empty path: which
@@ -249,6 +255,8 @@ What has been tested:
   same run. The second agent wrote one feature into the spec and built it itself. Nobody confirmed it, two of the
   builder's own readings went into the spec as statements, and it accounts for 6 of the 21 decisions and 4 of the
   14 open questions. The hand-over to a later builder was not tried.
+- **The marks and the status** (`status: :draft` and `status: :in_progress` on a scenario, `vademecum status`, and
+  the plugin's hook that prints it when a session starts): new, and untried in use.
 
 Known weaknesses:
 
@@ -266,10 +274,15 @@ Known weaknesses:
   action creates a membership) has to be a sentence.
 - Two answers print awkwardly: a condition on several other things under `unless:`, and a setting used as
   a condition of `starts_as`.
+- A mark is somebody's word, and nothing checks it. `vademecum covered` says which scenarios are tested, from the
+  names you give it, and does not read the marks.
+- The mark stands on scenarios only. An action, a rule or an event written for a draft carries none and reads as
+  fact: `vademecum who` answers for an action of a draft as if the system did it.
 - The Campfire example was derived from code and never confirmed by its owner. It has 37 gaps and 22 questions.
 
 Not built yet: an export of the spec as data, generators for issues and end-to-end tests, coverage read from real
-tests.
+tests, the marks in the answers of `who`, `may` and `about` an action and in the drawings, and `covered` set against
+the marks.
 
 ## Tests
 

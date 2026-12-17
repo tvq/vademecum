@@ -219,7 +219,7 @@ module Vademecum
                                  also_outside(line, line.within)
           when :never       then never(line)
           when :effect      then effect(line)
-          when :scenario    then ref(line, line.args[1], :who) + steps?(line)
+          when :scenario    then ref(line, line.args[1], :who) + steps?(line) + status?(line)
           when :step        then step(line)
           when :journey     then journey(line)
           when :limit       then limit(line)
@@ -247,6 +247,19 @@ module Vademecum
       end
 
       def steps?(line) = inner(line, :step).empty? ? ["#{line.at}: scenario :#{line.name} has no steps"] : []
+
+      # status: marks a scenario that the system does not do (yet): one of the marks, one symbol. Without it the
+      # scenario is done, so :done is not written.
+      def status?(line)
+        mark = line.opts.fetch(:status) { return [] }
+        return [] if MARKS.key?(mark)
+        return ["#{line.at}: leave status: :done out: a scenario without status: is done (the system does it)"] if
+          mark == :done
+
+        near = mark.is_a?(Symbol) || mark.is_a?(String) ? Vademecum.hint(mark, MARKS.keys) : ""
+        ["#{line.at}: status: takes #{Vademecum.either(MARKS.keys.map { ":#{it}" })}, not " \
+         "#{Vademecum.literal(mark)}.#{near} A scenario without status: is done (the system does it)."]
+      end
 
       def role(line)
         return [] unless line.opts.key?(:is)

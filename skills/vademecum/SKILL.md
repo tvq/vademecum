@@ -1,6 +1,6 @@
 ---
 name: vademecum
-description: Describe what a software system is, at business level, as a vademecum spec, or work from one. Use when asked to document or describe an existing project from its code (who uses it, what exists, who may do what, what follows, which rules hold), to start a new project spec first (no code and no spec yet; the spec is written with the person and the system built from it one scenario at a time), to answer such questions about a system that has a vademecum spec, to build or change software from a spec without guessing, to write a new feature into a spec before it is built, or to draw its scenarios, states and map. Triggers - vademecum, business spec, specification of the system, extract documentation from the code, spec first, spec-driven development, start a new project from a spec, add a feature to the spec, what does this system do, who is allowed to, scenarios and journeys, gaps in the spec.
+description: Describe what a software system is, at business level, as a vademecum spec, or work from one. Use when asked to document or describe an existing project from its code (who uses it, what exists, who may do what, what follows, which rules hold), to start a new project spec first (no code and no spec yet; the spec is written with the person and the system built from it one scenario at a time), to answer such questions about a system that has a vademecum spec, to build or change software from a spec without guessing, to write a new feature into a spec before it is built, to say what waits (open questions, scenarios in progress, drafts), or to draw its scenarios, states and map. Triggers - vademecum, business spec, specification of the system, extract documentation from the code, spec first, spec-driven development, start a new project from a spec, add a feature to the spec, what does this system do, who is allowed to, scenarios and journeys, gaps in the spec, open questions.
 ---
 # vademecum
 
@@ -36,8 +36,22 @@ The guides and examples ship with this skill:
 - **Building or changing software that has a spec:** follow `building.md`.
 - **A system with a spec, and a new feature or initiative to describe before it is built:** follow "A new feature,
   written now and built later" in `building.md`. Ask the tool about the names it touches first; the person and the
-  spec are the only sources. The scenario names you write are what the later builder is handed.
+  spec are the only sources. Each new scenario starts as a draft, and its name is what the later builder is handed.
 - **"Show me / draw":** `vademecum draw`, see `visualizing.md`.
+
+## At the start of a session
+
+In a project that has a spec, the plugin's hook prints `vademecum status` when the session starts; without the hook,
+run it. Put what waits to the person, in this order:
+
+1. the open questions: a few at a time, in the order `vademecum status` lists them; the aim is that none stays open;
+2. the scenarios in progress (`status: :in_progress`): is each one finished?
+3. the drafts (`status: :draft`): do we go on with them?
+
+Do not move a mark on your own: the person says so, or the change that builds the scenario takes it off. A draft
+they want built becomes `:in_progress`. What to do when they say one in progress is finished, and how to drop a draft
+they do not want, is in "A new feature, written now and built later" in `building.md`. What becomes of an answer is
+in "When the spec has no answer" there.
 
 ## The tool
 
@@ -49,7 +63,8 @@ its directory (or one file) as the last argument, `DIR`. In `covered`, and in `d
 is a name.
 
 ```
-vademecum check                     does it load and hold together; how many gaps
+vademecum check                     does it load and hold together; how many gaps; what waits, in numbers
+vademecum status                    what waits: open questions, scenarios in progress, drafts
 vademecum about NAME                everything about a name
 vademecum who ACTION                who may do it and under which conditions
 vademecum may ACTOR                 what this actor or role may do

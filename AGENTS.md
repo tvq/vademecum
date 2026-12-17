@@ -26,15 +26,19 @@ otherwise it is a name. Run it without arguments for help.
 - **The vocabulary is the owner's.** Do not add, rename or redefine a word, an option or a unit on your own. Propose
   it and wait.
 - **A spec file is plain Ruby made of bare words.** The loader has no `method_missing`, evaluates no strings and
-  defines no methods at run time; a test checks this, in `bin/` too, so the launcher does not use the shell's `eval`
-  either. Every word is an ordinary method that records one statement. Before any file runs, every file is parsed
-  with Prism, and only words may stand at its top level.
+  defines no methods at run time; a test checks this, in `bin/` and `hooks/` too, so neither the launcher nor the
+  hook uses the shell's `eval`. Every word is an ordinary method that records one statement. Before any file runs,
+  every file is parsed with Prism, and only words may stand at its top level.
 - **The launcher and the program.** `bin/vademecum` is POSIX `sh` and the only file in `bin/`: every file there
   becomes a command on the user's path. It uses shell builtins (`readlink` only to follow a link), installs nothing,
   tells mise not to install, and leaves out the Ruby settings of the project around it. The program is
   `lib/vademecum/cli.rb`. Ruby parses a whole file before it runs any of it, so the whole of that file is written in
   syntax that old Rubies parse, and a test checks it; the command line itself is `lib/vademecum/command_line.rb`.
   Requiring `vademecum` runs nothing.
+- **The session-start hook.** `hooks/hooks.json` and the script next to it are the plugin's hook: when a session
+  starts in a project that has `vademecum/`, it prints the answer of `vademecum status`, calling the tool by the
+  plugin's own path; elsewhere it prints nothing. It always exits with 0, also when the spec does not load, so it
+  never fails a session. A test runs it in a scratch project, without Claude Code or the real mise.
 - **Errors name the file and the line**, say what is wrong and, where a name is near, which one was meant. A spec
   that does not load exits with 1; a name the spec does not know exits with 2 and tells the reader not to guess;
   vademecum that cannot run here exits with 69, says why, and is never worded as a mistake in the spec.

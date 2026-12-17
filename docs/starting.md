@@ -51,15 +51,21 @@ asks the tool. Write it only when the person says yes.
 
 1. A slice is one scenario. The person describes it: who comes, what for, by which steps, what follows. When they do
    not say what for, ask; do not compose the goal yourself. Until they give it, the scenario is not written.
-2. You write the things it touches, the actions with who may and what follows, and the scenario. An action's
-   definition is an infinitive with "to", a thing's a noun phrase, so that the tool's sentences read well.
+2. You write the things it touches, the actions with who may and what follows, and the scenario with
+   `status: :draft`: not agreed with the person yet; the system does not do it. An action's definition is an
+   infinitive with "to", a thing's a noun phrase, so that the tool's sentences read well.
 3. Run `vademecum check`, `vademecum gaps` and `vademecum scenario NAME` (and `vademecum draw scenario NAME` where
    a picture helps). Show the person the story as the tool tells it: reading it back is how they confirm it.
 4. Their answers become sentences, and the questions they answered are removed; one they cannot answer yet stays.
 5. **Build nothing before they have confirmed the story and been asked the questions that
-   [`building.md`](building.md#when-the-spec-has-no-answer) puts before any code.** Then build the slice as that
-   guide says. The scenario's name goes on its end-to-end test once nothing of it waits for an answer, so that
-   `vademecum covered NAME…` tells which slices are built. Then ask which scenario comes next.
+   [`building.md`](building.md#when-the-spec-has-no-answer) puts before any code.** When they say to build it, the
+   mark becomes `status: :in_progress`: agreed, they said to build it; the system does not do it yet. Then build the
+   slice as that guide says, and take the mark off in the same change as the code
+   ([`building.md`](building.md#a-new-feature-written-now-and-built-later) says when that change is done). Then ask
+   which scenario comes next.
+
+Two things then say that a slice is built, in different ways. A scenario without the mark is somebody's word that the
+system does it. `vademecum covered NAME…`, given the names on the end-to-end tests, says what the tests show.
 
 `vademecum gaps` reports silence around what is written: a thing nobody creates, a state nothing leads to, an action
 no scenario uses. A product with two actors has no gaps at all, so zero gaps says nothing about how much is described.
@@ -107,8 +113,10 @@ end
 question "Who calls a rehearsal off, and what are the singers told?", about: :called_off
 ```
 
-Both answers became sentences, in the product and in the effect, and their questions are gone. `called_off` is there
-because the conductor said it; nothing leads to it yet, so `vademecum gaps` reports it, with the question next to it.
+`know_who_comes` was written with `status: :draft`, became `:in_progress` when the conductor said to build it, and
+lost the mark in the change that built it. Both answers became sentences, in the product and in the effect, and their
+questions are gone. `called_off` is there because the conductor said it; nothing leads to it yet, so `vademecum gaps`
+reports it, with the question next to it.
 Reminders, a deadline, voices: choir apps often have them; the conductor said none of it, so none of it is there.
 
 ## How far this has been tested

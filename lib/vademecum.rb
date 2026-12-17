@@ -27,8 +27,11 @@ module Vademecum
   OPTIONS = { role: %i[is], place: %i[in], define: %i[in of], accessed_by: %i[through], one: %i[is optional],
               many: %i[is], starts_as: %i[if unless], action: CRUD + %i[from to by if unless also_outside via],
               event: CRUD + %i[from to via], allow: %i[if unless also_outside], never: %i[if unless],
-              effect: %i[creates changes deletes to sets clears via if unless only], step: %i[if],
-              journey: %i[through], rule: %i[source], limit: %i[per], setting: %i[by default] }.freeze
+              effect: %i[creates changes deletes to sets clears via if unless only], scenario: %i[status],
+              step: %i[if], journey: %i[through], rule: %i[source], limit: %i[per], setting: %i[by default] }.freeze
+  # The marks of a scenario that the system does not do (yet). A scenario without status: is done: the system does it.
+  MARKS   = { draft: "not agreed with the owner yet; the system does not do it",
+              in_progress: "agreed, the owner said to build it; the system does not do it yet" }.freeze
   FREE    = %i[kinds states example].freeze   # their keywords are values or inputs, not options
   FIXED   = %i[creator own].freeze            # condition words that are not names of the spec
   MAIN    = "main.rb"                         # in a spec of several files: the one that describes the product

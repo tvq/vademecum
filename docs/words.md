@@ -92,7 +92,7 @@ one; the business owner does it”.
 | `action :n, "sentence", changes: :thing` | an action | Exactly one of `creates:` `reads:` `changes:` `deletes:` `on:` → a place, a thing or an actor. `from:`, `to:` → states of that thing. `by:` → actors and roles. `via:` → an outside service. |
 | `event :n, "sentence", changes: :thing` | an event | The same as `action`, only without `by:` and without `allow`. |
 | `effect :action, "sentence"` | none | An action or an event from another file. This is how an area adds its own effect to somebody else's action. |
-| `scenario :n, :hero, "what for" do … end` | a scenario | The hero → an actor or a role. At least one `step`. The name is permanent: tasks and tests find their way here by it. |
+| `scenario :n, :hero, "what for" do … end` | a scenario | The hero → an actor or a role. At least one `step`. `status:` → `:draft` or `:in_progress`; none when the system does it. The name is permanent: tasks and tests find their way here by it. |
 | `journey :n, :hero, "what for", through: [...]` | a journey | The hero → an actor or a role. `through:` → scenarios, in order. |
 | `rule :n, "sentence"` | a rule | `about:` → any name. `source: "…"` is a source from outside, for example an act of law. |
 | `limit :n, "sentence", 10, :attempts` | a limit | A unit from the list. `per: [3, :minutes]`. `about:` → any name. |
@@ -152,6 +152,7 @@ Units of a limit: `seconds`, `minutes`, `hours`, `days`, `characters`, `kilobyte
 | `via: :bank` | It happens through this outside service. One name: with two services, one effect for each. |
 | `only: [...]` | With `effect`: only these values can be chosen. |
 | `also_outside: true` | With `by:` and `allow`: also somebody who does not belong to the place. |
+| `status: :draft`, `status: :in_progress` | With `scenario`. `:draft`: not agreed with the owner yet; the system does not do it. `:in_progress`: agreed, the owner said to build it; the system does not do it yet. No `status:`: the system does it. |
 | `because: "…"`, `about: :name` | Why; what it is about. They go with every word that claims something. `about:` may also point at a name in an entity: a state, a kind, a feature, a flag or a piece of information (`about: :involvement`). |
 
 ## Rules
@@ -171,8 +172,8 @@ Units of a limit: `seconds`, `minutes`, `hours`, `days`, `characters`, `kilobyte
 6. Who may perform an action is said by `by:` in its header or by `allow` lines in its block: one possibility
    stands in the header, several in the block, never both. A condition (`if:`, `unless:`) stands with its
    possibility: in the header next to `by:`, or on each `allow` line. Whoever they do not name is not allowed;
-   `never` wins over every possibility. For everything else a missing statement means “not stated”, not “no”: that is where
-   a `question` goes.
+   `never` wins over every possibility. A missing `status:` is a claim too: a scenario without it is done, the system
+   does it. For everything else a missing statement means “not stated”, not “no”: that is where a `question` goes.
 7. A `place` is an entity that one belongs to. Whoever has the thing from `through:` belongs; without `through:`
    every one of the named actors and roles belongs. Whoever does not belong can do nothing with the place or with
    what lives in it (`in:`), whatever their role. This does not apply to creating the place. `also_outside: true`
@@ -220,7 +221,8 @@ Three kinds of answers: what the spec says; “not stated” (the name is there,
 “the spec does not know it, do not guess, ask the owner” (the name is not there).
 
 ```
-vademecum check                 # whether it loads and is consistent; how many gaps
+vademecum check                 # whether it loads and is consistent; how many gaps; what waits, in numbers
+vademecum status                # what waits: open questions, scenarios in progress, drafts; how many gaps
 vademecum about NAME            # all about a name: definition; who creates, reads, changes, deletes; rules, limits, questions
 vademecum who ACTION            # who may and under what condition
 vademecum may WHO               # what this actor or this role may do

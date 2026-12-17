@@ -9,11 +9,15 @@ module Vademecum
              on: "Other actions on it (on:)" }.freeze
     NOUN = { kind: "kind", state: "state", feature: "feature", value: "value of a feature", flag: "flag",
              info: "information", link: "link" }.freeze
+    # What stands along the way of a scenario or a journey: what happens by itself to what the story touches, and
+    # the rules, limits and questions about any of it.
+    Along = Data.define(:events, :rules, :questions)
 
     def summary
       "The spec loads and is consistent: files #{files.size}, statements #{said.size}, names #{@intro.size}, " \
         "names in entities #{@local.size}.\nGaps: #{gaps.size}; a question about the same name stands next to " \
-        "#{gaps.count { asked(it).any? }} of them. Details: vademecum gaps DIR."
+        "#{gaps.count { asked(it).any? }} of them. Details: vademecum gaps DIR.\n#{waiting} What waits: vademecum " \
+        "status DIR."
     end
 
     # Everything about a name: what it is, its block, who does what to it, what is said about it, who mentions it.
@@ -48,12 +52,15 @@ module Vademecum
         row.(it, "as :#{it.args[1]}; scenarios: #{syms(Vademecum.list(it.opts[:through]))}")
       end
       loose = lines(:question).select { Vademecum.list(it.opts[:about]).empty? }
+      progress, drafts = marked(:in_progress).size, marked(:draft).size
       [headline(product), "Who:", *actors, "From outside:", *lines(:external).map { row.(it) },
        "Areas:", *(areas.empty? ? ["    none: the whole stands in one file"] : areas),
        "Journeys through the product:", *(trips.empty? ? ["    not stated"] : trips), *said_about(product.name),
        *(["Questions without about:", *loose.map { "    #{it}" }] if loose.any?),
-       "In numbers: actions #{lines(:action).size}, scenarios #{lines(:scenario).size}, rules #{lines(:rule).size}, " \
-       "limits #{lines(:limit).size}, questions #{lines(:question).size}, gaps #{gaps.size}."].join("\n")
+       "In numbers: actions #{lines(:action).size}, scenarios #{lines(:scenario).size}" \
+       "#{" (in progress #{progress}, drafts #{drafts})" if (progress + drafts).positive?}, " \
+       "rules #{lines(:rule).size}, limits #{lines(:limit).size}, questions #{lines(:question).size}, " \
+       "gaps #{gaps.size}."].join("\n")
     end
 
     def who(name)
@@ -92,19 +99,15 @@ module Vademecum
     # and what is said and asked about any of it along the whole way; last, how many questions are about the whole.
     def scenario(name)
       line = known!(name, names(:scenario, :journey), "a scenario or a journey")
-      parts = line.word == :scenario ? [line] : Vademecum.list(line.opts[:through]).map { intro(it) }
+      parts = parts_of(line)
       steps = parts.each.with_index(1).flat_map do |part, i|
         story = steps_of(part)
-        line.word == :scenario ? story : ["#{i}. :#{part.name}: #{part.text} (#{part.at})", *story.map { "   #{it}" }]
+        tag = " (status: :#{mark(part)})" if mark(part)
+        line.word == :scenario ? story : ["#{i}. :#{part.name}#{tag}: #{part.text} (#{part.at})",
+                                          *story.map { "   #{it}" }]
       end
       doings = parts.flat_map { |part| inner(part, :step).map { it.args[1] }.grep(Symbol).map { intro(it) } }
-      touched = touched_by(line, parts)
-      events = lines(:event).select { touched.include?(thing_of(it)) }
-      touched += events.map(&:name)
-      about = ->(word) { lines(*word).select { (Vademecum.list(it.opts[:about]) & touched).any? } }
-      rules = about.(%i[rule limit])
-      touched += rules.map(&:name)   # a question about a rule on the way is a question on the way
-      asked = about.([:question])
+      along(line) => { events:, rules:, questions: asked }
       product = lines(:product).first.name
       whole = lines(:question).count { Vademecum.list(it.opts[:about]).then { it.empty? || it.include?(product) } }
       areas = [line.area, *parts.map(&:area), *doings.map(&:area)].compact.uniq
@@ -118,6 +121,41 @@ module Vademecum
        "Rules and limits along the way (#{rules.size}):", *rules.map { "    #{it}" },
        "Questions along the way (#{asked.size}):", *asked.map { "    #{it.text}   (#{it.at})" },
        *("Questions about the whole product (#{whole}): vademecum about #{product}" if whole.positive?)].join("\n")
+    end
+
+    # Where things stand: how many questions are open, and which scenarios the system does not do yet. Every question
+    # once, in the order in which they hold work up: along the way of a scenario in progress, along the way of a draft,
+    # the others; each names the marked scenarios it stands along the way of. Each marked scenario with the number of
+    # questions along its way, as its story counts them. Whether a scenario in progress is finished, the tool cannot
+    # tell: it only reads the spec.
+    def status
+      progress, drafts, questions = marked(:in_progress), marked(:draft), lines(:question)
+      gaps_line = "Gaps: #{gaps.size}. Details: vademecum gaps DIR."
+      if [progress, drafts, questions].all?(&:empty?)
+        return [waiting, "Nothing waits: no question is open, and the system does every scenario.", gaps_line]
+               .join("\n")
+      end
+
+      ways = (progress + drafts).to_h { [it, along(it).questions] }
+      held = (progress + drafts).flat_map { ways[it] }.uniq   # those of the scenarios in progress first
+      tag = lambda do |question|
+        on = { "in progress" => progress, "draft" => drafts }.filter_map do |kind, among|
+          names = among.select { ways[it].include?(question) }.map(&:name)
+          "#{kind} #{syms(names)}" if names.any?
+        end
+        "[#{on.join("; ")}] "
+      end
+      row = ->(line) { "  :#{line.name}, as :#{line.args[1]} — #{line.text}; questions along the way " \
+                       "(#{ways[line].size})   (#{line.at})" }
+      out = [waiting]
+      out += ["", "Questions (#{questions.size}):", *held.map { "  #{tag.(it)}#{asked_line(it)}" },
+              *(questions - held).map { "  #{asked_line(it)}" }] if questions.any?
+      out += ["", "Scenarios in progress (#{progress.size}): #{meaning(:in_progress)}", *progress.map(&row),
+              "Whether one of them is finished, the tool cannot tell: the tracker or the owner can. " \
+              "#{move(:in_progress, "its line")}"] if progress.any?
+      out += ["", "Drafts (#{drafts.size}): #{meaning(:draft)}", *drafts.map(&row),
+              move(:draft, "its line")] if drafts.any?
+      [*out, "", gaps_line].join("\n")
     end
 
     def gaps_report
@@ -173,10 +211,36 @@ module Vademecum
       def headline(line, *more)
         place = " in the area :#{line.area}" if line.area && line.word != :area
         about = Vademecum.list(line.opts[:about])
-        [":#{line.name} — #{line.word}#{place} (#{line.at})", "  #{line.text}", *more,
+        [":#{line.name} — #{line.word}#{place} (#{line.at})", "  #{line.text}", *mark_line(line), *more,
          *("  #{set(line)}" if line.word == :setting), *("  amount: #{amount(line)}" if line.word == :limit),
          *("  source: #{source(line)}" if line.opts.key?(:source)), *("  about: #{syms(about)}" if about.any?),
          *("  because: #{line.opts[:because]}" if line.opts[:because])].join("\n")
+      end
+
+      # The mark of a scenario (status:), nil for one the system does, and the scenarios that carry a given mark.
+      def mark(line)    = (line.opts[:status] if line.word == :scenario)
+      def marked(which) = lines(:scenario).select { it.opts[:status] == which }
+
+      # A mark with what it means; the edit that moves it on, at the line given. Said here only, for the story of one
+      # scenario and for status alike.
+      def meaning(mark) = "status: :#{mark} — #{MARKS.fetch(mark)}."
+      def move(mark, where)
+        mark == :draft ? "Once the owner has agreed to build it, write status: :in_progress at #{where}." :
+                         "Once the system does it, take status: off at #{where}."
+      end
+
+      # Under the sentence of a marked scenario: its mark, what it means and the edit that moves it on. None unmarked.
+      def mark_line(line) = mark(line)&.then { "  #{meaning(it)} #{move(it, line.at)}" }
+
+      # The first line of status, and one line of check.
+      def waiting = "Open questions: #{lines(:question).size}. Scenarios in progress: #{marked(:in_progress).size}. " \
+                    "Drafts: #{marked(:draft).size}."
+
+      # A question in status: the question, what it is about, where it stands.
+      def asked_line(question)
+        product = lines(:product).first.name
+        about = Vademecum.list(question.opts[:about]).map { it == product ? ":#{it} (the product)" : ":#{it}" }
+        "#{question.text}   #{about.empty? ? "without about:" : "about #{about.join(", ")}"}   (#{question.at})"
       end
 
       # Where a rule comes from: a sentence as it is written, anything else as the spec writes it.
@@ -329,10 +393,11 @@ module Vademecum
         found.empty? ? [] : ["Rules, limits and questions about :#{name}:", *found.map { "    #{it}" }]
       end
 
+      # The lines that name it. A mark (status:) is no name of the spec, so it mentions nothing.
       def mentions(name, own)
         found = said.select do |line|
           !own.include?(line) && line.word != :question &&
-            Vademecum.atoms([*line.args.drop(line.word == :step ? 0 : 1), *line.opts.except(:about).values])
+            Vademecum.atoms([*line.args.drop(line.word == :step ? 0 : 1), *line.opts.except(:about, :status).values])
                      .include?(name)
         end
         found.map! { "    #{"[#{it.within.word} :#{it.within.name}] " if it.within}#{it}" }
@@ -374,6 +439,21 @@ module Vademecum
       end
 
       def then_line(effect, doing) = "     then: #{effect.text}#{when_text(effect, doing)}#{reasons(effect)}"
+
+      # A scenario is its own one part; a journey's parts are its scenarios, in order.
+      def parts_of(line) = line.word == :scenario ? [line] : Vademecum.list(line.opts[:through]).map { intro(it) }
+
+      # What stands along the way: the events that act on a thing the story touches, the rules and limits about any of
+      # it or of them, and the questions about any of that. Both the story (scenario) and status count from here.
+      def along(line)
+        touched = touched_by(line, parts_of(line))
+        events = lines(:event).select { touched.include?(thing_of(it)) }
+        touched += events.map(&:name)
+        about = ->(words) { lines(*words).select { (Vademecum.list(it.opts[:about]) & touched).any? } }
+        rules = about.(%i[rule limit])
+        touched += rules.map(&:name)   # a question about a rule on the way is a question on the way
+        Along.new(events:, rules:, questions: about.([:question]))
+      end
 
       # What a scenario or a journey touches: itself and its hero, a journey's scenarios and their heroes, whoever takes
       # a step, the actions of the steps, the thing each of them acts on, and the names inside those things. Not what
