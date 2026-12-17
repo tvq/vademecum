@@ -88,11 +88,12 @@ module Vademecum
             (froms.empty? ? ["any"] : froms).map { "  #{it} --> s_#{to}: #{label}" }
           end
         end
-        other   = (born(entity) & states) - [states.first]
-        reached = [states.first, *other, *moves.flat_map { Vademecum.list(it.opts[:to]) }]
+        first   = initial(inner(entity, :states).find { life?(it) })
+        other   = (born(entity) & states) - [first]
+        reached = [first, *other, *moves.flat_map { Vademecum.list(it.opts[:to]) }]
         ["stateDiagram-v2", *states.map { %(  state "#{it}" as s_#{it}) },
          *(%(  state "any state" as any) if edges.any? { it.start_with?("  any ") }),
-         "  [*] --> s_#{states.first}", *other.map { "  [*] --> s_#{it}" }, *edges.uniq,
+         "  [*] --> s_#{first}", *other.map { "  [*] --> s_#{it}" }, *edges.uniq,
          *(states - reached).map { "  note right of s_#{it}: nothing leads here" }].join("\n")
       end
 

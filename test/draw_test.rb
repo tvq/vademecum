@@ -84,6 +84,23 @@ class DrawTest < Minitest::Test
     refute_includes drawn, "nothing leads here"
   end
 
+  # A starts_as without a condition says where the life starts, in place of the first state listed.
+  def test_a_starts_as_without_a_condition_is_where_the_life_starts
+    drawn = tiny(<<~SPEC).draw(:states, :order)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      define :order, "what was bought" do
+        states :lost, :returned, open: "placed and not paid yet", paid: "paid"
+        starts_as :open
+        starts_as :paid, if: "it is bought at the counter"
+      end
+      action :pay, "to pay", changes: :order, from: :open, to: :paid, by: :buyer
+      action :send_back, "to send back", changes: :order, from: :paid, to: :returned, by: :buyer
+    SPEC
+    assert_equal ["  [*] --> s_open", "  [*] --> s_paid"], drawn.lines(chomp: true).grep(/\[\*\]/)
+    assert_equal ["  note right of s_lost: nothing leads here"], drawn.lines(chomp: true).grep(/note right/)
+  end
+
   # An effect on another thing has no from:. Its condition on that thing's state says where the move starts.
   def test_a_condition_on_another_things_state_says_where_its_move_starts
     drawn = tiny(<<~SPEC).draw(:states, :invoice)

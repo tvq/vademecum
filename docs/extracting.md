@@ -166,13 +166,12 @@ A column with a fixed list of values is one of three things, and the choice deci
   in the header of an action.
 
 The tool takes the first state listed for the one a thing starts in, and the first value listed for a feature.
-A state named by `starts_as :value, if: …`, or by `if:` on the action that creates the thing, is one more start and
-does not take the first one away. So a `starts_as` that has no condition and names another state than the first
-leaves two starts, and `vademecum gaps` reports it: say when (`if:`, `unless:`), or list that state first and leave
-`starts_as` out; when that cannot be done without losing a sentence, see
-[What the vocabulary cannot say yet](#what-the-vocabulary-cannot-say-yet). On the action that creates a thing,
-`if:` also says of what kind the new one is: `creates: :room, by: :member, if: :direct` means the new room is
-direct.
+Where the thing starts elsewhere, say so with `starts_as :value` and no condition (states without a sentence stand
+before those that have one, so the initial state cannot always come first). That state takes the place of the first
+one listed, which is then a state like any other: something has to lead to it. A state named by
+`starts_as :value, if: …`, or by `if:` on the action that creates the thing, is one more start and does not take
+the initial one away. On the action that creates a thing, `if:` also says of what kind the new one is:
+`creates: :room, by: :member, if: :direct` means the new room is direct.
 
 ### 3. Keep a trail
 
@@ -308,9 +307,4 @@ not questions for the owner of the system.
   a sentence: `allow :member, if: "they created the room"`.
 - An action names exactly one thing. When it touches several, name the main one and say the rest in `effect` lines,
   which may name another thing with `creates:`, `changes:` or `deletes:`.
-- The state a thing starts in has a sentence and another state has none. A state without a sentence stands before
-  those that have one, so the list cannot open with the initial state and keep its sentence. List the initial state
-  first, without its sentence, and keep the sentence in a comment above the line. `vademecum gaps` then lists that
-  state among those without a sentence, and `vademecum about` says its meaning is not stated: leave the gap, and
-  give the sentence in the report.
 - There is no word for a screen, a report layout or a data format, on purpose.

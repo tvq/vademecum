@@ -111,9 +111,10 @@ Units of a limit: `seconds`, `minutes`, `hours`, `days`, `characters`, `kilobyte
 | `one :n, "sentence"` | anywhere | a piece of information or a role in a link, in this entity | Without `is:` it is information that the entity carries. With `is:` → the thing or the actor it is linked to in this role. |
 | `many :n …` | anywhere | as `one` | As `one`, only any number of them. |
 | `kinds a: "sentence", b: "sentence"` | `place`, `define` | kinds in this entity | An entity is always of exactly one kind. |
-| `states :a, :b, :c` | anywhere, once | states in this entity | The life of the entity. The first state is the initial one. Actions and events move the entity through it with `from:` and `to:`; the tool draws it and reports a state that nothing leads to. |
-| `states :n, "sentence", a: "sentence", b: "sentence"` | anywhere | a feature and its values in this entity | A named feature with several values, beside the life or without one. The first is the initial one. A value is set by an effect (`changes:` with `to:`), not by `from:` and `to:` in a header. |
-| `starts_as :value, if: …` | anywhere | none | A state or a value of a feature: what the entity starts as under this condition. |
+| `states :a, :b, :c` | anywhere, once | states in this entity | The life of the entity. The first state is the initial one, unless a `starts_as` without a condition names another. Actions and events move the entity through it with `from:` and `to:`; the tool draws it and reports a state that nothing leads to. |
+| `states :n, "sentence", a: "sentence", b: "sentence"` | anywhere | a feature and its values in this entity | A named feature with several values, beside the life or without one. The first is the initial one, unless a `starts_as` without a condition names another. A value is set by an effect (`changes:` with `to:`), not by `from:` and `to:` in a header. |
+| `starts_as :value` | anywhere, once for each `states` line | none | A state or a value of a feature: the initial one, in place of the first one listed. The first one listed is then a state like any other. |
+| `starts_as :value, if: …` | anywhere | none | A state or a value of a feature: what the entity starts as under this condition (`if:`, `unless:`), beside the initial one. |
 | `flag :n, "sentence"` | anywhere | a flag in this entity | Yes or no. It starts as “no”. |
 
 ### In the block of an action and an event, a scenario, a rule
@@ -209,8 +210,7 @@ for a person to judge.
 | Everybody in a given role belongs to the place | `accessed_by` without `through:`. |
 | It is not known what happens to dependents on deletion | An action has `deletes: :customer`, an invoice points at the customer as its buyer, and no effect of that action speaks about the invoice. The same for things that live in the deleted one (`in:`) or are its (`of:`). |
 | A link with no number on the other side | An invoice has `one :buyer, is: :customer`, and the customer does not say how many invoices may point at it. |
-| A state that nothing leads to | No action, event or effect has `to: :paid`. This applies to the states of an entity's life; the first state, a state from `starts_as` and a state that an action creates the thing in (`creates:` with `if:`) are reached from the start. |
-| A second start with no condition | `starts_as :issued` without `if:` or `unless:`, where `:issued` is not the first state listed. The tool takes the first one listed for a start as well, so nothing says when the thing starts as which. The same for the values of a feature. A condition closes the gap, and so does listing the value first without `starts_as`. |
+| A state that nothing leads to | No action, event or effect has `to: :paid`. This applies to the states of an entity's life; the initial state, a state from `starts_as` and a state that an action creates the thing in (`creates:` with `if:`) are reached from the start. |
 | A state or a kind without a sentence | `states :draft, :issued, :paid`. |
 | An action outside the scenarios | No `step` uses it. |
 

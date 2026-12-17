@@ -25,23 +25,29 @@ class AnswersTest < Minitest::Test
     assert_equal FIRST, starts
   end
 
-  def test_a_starts_as_is_a_start_with_its_condition
+  # With a condition a starts_as is one more start, also when it names the first of its list.
+  def test_a_starts_as_with_a_condition_is_one_more_start
     assert_equal "#{FIRST}; :paid (if it is bought at the counter)",
                  starts(%(  starts_as :paid, if: "it is bought at the counter"\n))
     assert_equal "#{FIRST}; :festive (unless it is sent abroad)",
                  starts(%(  starts_as :festive, unless: "it is sent abroad"\n))
-    assert_equal "#{FIRST}; :paid", starts("  starts_as :paid\n")
-  end
-
-  # A starts_as with no condition that names the first of its list adds nothing; with a condition it still says when.
-  def test_the_first_of_a_list_is_said_once
-    assert_equal FIRST, starts("  starts_as :open\n  starts_as :plain\n")
     assert_equal "#{FIRST}; :open (if it is bought at the counter)",
                  starts(%(  starts_as :open, if: "it is bought at the counter"\n))
   end
 
+  # Without a condition a starts_as names the initial one of its list, in place of the first one listed.
+  def test_a_starts_as_without_a_condition_names_the_initial_one
+    assert_equal "Starts as: :paid; :plain (feature :wrapping)", starts("  starts_as :paid\n")
+    assert_equal "Starts as: :open; :festive (feature :wrapping)", starts("  starts_as :festive\n")
+    assert_equal "Starts as: :paid; :plain (feature :wrapping)", starts("  starts_as :paid, if: []\n")
+    assert_equal FIRST, starts("  starts_as :open\n  starts_as :plain\n")
+    assert_equal "Starts as: :gift; :festive (feature :wrapping); :open (if it is bought at the counter)",
+                 starts(%(  starts_as :gift\n  starts_as :open, if: "it is bought at the counter"\n) +
+                        "  starts_as :festive\n")
+  end
+
   # With creates:, if: says what the new thing is, in the header or on one allow line. Only what differs from the
-  # first of a list is another start.
+  # initial one of a list is another start.
   def test_what_an_action_creates_the_thing_as_is_a_start
     give = <<~RUBY
       action :give, "to order as a gift", creates: :order do
@@ -54,6 +60,8 @@ class AnswersTest < Minitest::Test
     RUBY
     assert_equal "#{FIRST}; :gift (:give may create it so); :festive (:order_wrapped may create it so)",
                  starts("", give)
+    assert_equal "Starts as: :gift; :festive (feature :wrapping); :open (:place may create it so); " \
+                 ":plain (:order_boxed may create it so)", starts("  starts_as :gift\n  starts_as :festive\n", give)
   end
 
   # Not a start: what is created is another thing; the condition stands under unless:, on a never or on an effect.
