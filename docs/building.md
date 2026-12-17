@@ -43,6 +43,9 @@ the spec means are business questions. The owner answers them, never you: do not
 sensible. The choices that are yours are those in [What the spec does not tell you](#what-the-spec-does-not-tell-you).
 When you cannot tell which kind a choice is, it is the owner's.
 
+Do not build a scenario marked `status: :draft`: the owner has not agreed to it. Ask them, and write
+`status: :in_progress` once they say to build it.
+
 Before you write code for a scenario, ask the owner every question that `vademecum scenario NAME` lists along the way,
 and those about the whole product, which `vademecum about PRODUCT` lists (when there are any, the story's last line
 points there). While you build, where the spec does not answer something you need, or reads two ways:
@@ -71,31 +74,59 @@ it stands: what they did not say becomes a `question`, and nothing comes from wh
 
 1. Ask the tool what the spec already says about the names the feature touches (`vademecum about NAME`,
    `vademecum who ACTION`), and state the feature in those names; a new name only for what is new.
-2. A feature is one scenario or several, with the things, actions, permissions and effects they need. Where several
-   are one hero's way to a larger goal, a `journey` ties them; a journey is not a batch of work.
+2. A feature is one scenario or several, with the things, actions, permissions and effects they need. Each new
+   scenario is written with `status: :draft`: not agreed with the owner yet; the system does not do it. Where several
+   are one hero's way to a larger goal, a `journey` ties them; a journey is not a batch of work, and takes no
+   `status:`.
 3. Write it and read it back as in steps 2 to 4 of a slice in [`starting.md`](starting.md#2-one-slice-at-a-time):
-   `check`, `gaps`, `scenario NAME`, a drawing where it helps. The person confirms.
+   `check`, `gaps`, `scenario NAME`, a drawing where it helps.
+4. When the owner has confirmed the story and says to build it, the mark becomes `status: :in_progress`: agreed, the
+   owner said to build it; the system does not do it yet. Who works on it, and whether they have started, is the
+   tracker's business.
 
 In the choir of `starting.md`, the conductor answered its open question (they call a rehearsal off, and those who said
-they will come are told), which was then removed. What they did not say is a new question:
+they will come are told), which was then removed. What they did not say is a new question, and they have not said to
+build it yet:
 
 ```ruby
 action :call_off, "to call a rehearsal off", changes: :rehearsal, from: :planned, to: :called_off, by: :conductor do
   effect "every singer who said they will come is told"
 end
-scenario :spare_the_trip, :conductor, "to spare the singers a trip for nothing" do
+scenario :spare_the_trip, :conductor, "to spare the singers a trip for nothing", status: :draft do
   step :conductor, :call_off
 end
 question "Are the singers who have not answered told too?", about: :call_off
 ```
 
-The builder is handed the scenario's name: "build `spare_the_trip`" starts at `vademecum scenario spare_the_trip` and
-goes on as this guide says. `vademecum covered` with the names of the scenarios already built lists those that wait.
+Once they say to build it and the mark is `:in_progress`, the builder is handed the scenario's name: "build
+`spare_the_trip`" starts at `vademecum scenario spare_the_trip` and goes on as this guide says. `vademecum status`
+lists the scenarios in progress and the drafts, with the open questions.
 
-Until it is built, the spec is ahead of the system, and the tool answers from the spec: `vademecum who call_off` says
-the conductor may, though nobody can yet. Where readers must not take the feature for one that exists, the change to
-the spec stays on a branch until the code lands with it. A planned change to a statement that exists, such as a new
-number in a `limit`, can only be carried that way, since a name is introduced once.
+The mark comes off in the same change as the code. That change is done when:
+
+- the end-to-end test that carries the scenario's name passes (the name goes on it once nothing of the scenario
+  waits for an answer: [Names you can rely on](#names-you-can-rely-on));
+- every answer given along the way, wherever it was given (in the conversation, in an issue), is in the spec as
+  a sentence, and its question is removed;
+- `status:` is off the scenario;
+- `vademecum check` loads the spec.
+
+A scenario built except for what waits for an answer keeps `status: :in_progress`. When the code is already in (built
+elsewhere, say) and the owner says the scenario is finished, check the rest of this list: when it holds, take
+`status:` off in a change of its own; when it does not, tell the owner what does not hold and leave the mark until
+they say.
+
+A draft goes on the main branch, so that `vademecum status` shows it to everyone: the scenario and every new name it
+needs (a thing, an action, a rule, a limit, an event), as `call_off` above. The mark stands on the scenario only. The
+tool states those new names as fact: `vademecum who call_off` says the conductor may, though nobody can yet, and
+a reader takes them for built unless they look at the scenario that uses them. What the feature changes in
+a statement that is already there (an `allow`, a `never` or an effect added to an action that exists; a new number in
+a `limit`) cannot be told apart from what the system does today. That part stays on a branch with its code until the
+code lands; since a name is introduced once, a new number in a `limit` can only be carried that way.
+
+To drop a draft, take the scenario out. `vademecum gaps` then shows what it leaves behind, such as an action that no
+scenario uses. What is left in the spec is stated as something the system does, so ask the owner whether each of
+those goes too.
 
 ## Names you can rely on
 

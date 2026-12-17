@@ -218,6 +218,25 @@ class NegativeControlsTest < Minitest::Test
      ["a step names one actor or role and one action, not a list; write one step for each"]],
     ["journey through: with a typo", :campfire, "scenarios.rb", ":find_message]", ":find_mesage]",
      [":find_mesage is not a scenario", "Did you mean :find_message?"], 8],
+    # status: marks a scenario the system does not do (yet); without it a scenario is done
+    ["scenario status: an unknown mark", :accounting, "accounting.rb", "for the work done\" do",
+     "for the work done\", status: :drafted do",
+     ["status: takes :draft or :in_progress, not :drafted. Did you mean :draft? A scenario without status: is done"]],
+    ["scenario status: :done", :campfire, "search.rb", "said in a conversation\" do",
+     "said in a conversation\", status: :done do",
+     ["leave status: :done out: a scenario without status: is done (the system does it)"]],
+    ["scenario status: a list", :campfire, "conversation.rb", "to the people in a room\" do",
+     "to the people in a room\", status: [:draft, :in_progress] do",
+     ["status: takes :draft or :in_progress, not [:draft, :in_progress]. A scenario without status: is done"]],
+    ["scenario status: a string", :accounting, "accounting.rb", "to another office\" do",
+     "to another office\", status: \"in_progress\" do",
+     ["status: takes :draft or :in_progress, not \"in_progress\". Did you mean :in_progress? A scenario without"]],
+    ["scenario status: true", :campfire, "bots.rb", "about something from another system\" do",
+     "about something from another system\", status: true do",
+     ["status: takes :draft or :in_progress, not true. A scenario without status: is done"]],
+    ["journey with status:", :campfire, "scenarios.rb", "through: [:first_run, :invite_people, :post_message]",
+     "through: [:first_run, :invite_people, :post_message], status: :draft",
+     ["journey does not take status:.", "It takes: through:, because:, about:"], 4],
     # rule, about:, source:, because:, formula, example
     ["rule about: an unknown name", :campfire, "setup.rb", "about: :outgoing_mail\n", "about: :outgoing_male\n",
      [":outgoing_male is not a name in the spec", "Did you mean :outgoing_mail?"]],
@@ -434,7 +453,7 @@ class NegativeControlsTest < Minitest::Test
 
   # Plain methods only, and what the spec says cannot change after loading (a formula is code, so it is not frozen).
   def test_no_magic_and_nothing_mutable
-    code = Dir[File.join(ROOT, "{lib,bin}", "**", "*")].select { File.file?(it) }.flat_map { File.readlines(it) }
+    code = Dir[File.join(ROOT, "{lib,bin,hooks}", "**", "*")].select { File.file?(it) }.flat_map { File.readlines(it) }
     assert_empty code.grep_v(/\A\s*#/).grep(/method_missing|define_method|\beval\b|instance_eval|class_eval|send\(/)
     said = Vademecum.load(File.join(ROOT, SPECS.fetch(:campfire))).said
     assert said.all? { Ractor.shareable?(it) }

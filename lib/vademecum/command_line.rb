@@ -11,12 +11,13 @@ module Vademecum
       DIR is the directory of the spec, or one file; without it, vademecum/ in the current directory. In covered, and
       in draw map with one argument after map, the last argument is DIR only when it is written as a path (with a /,
       as in ./spec, or . or ..); otherwise it is a name. After draw, scenario, states and map name the kind of drawing.
-        check [DIR]                whether it loads and is consistent; how many gaps
+        check [DIR]                whether it loads and is consistent; how many gaps; what waits, in numbers
         about NAME [DIR]           all about a name: definition; who creates, reads, changes, deletes; rules, limits, questions
         who ACTION [DIR]           who may and under what condition, also the gate of the place
         may WHO [DIR]              what this actor or this role may do
         scenario NAME [DIR]        story of a scenario or journey: steps with when, never, then; what stands along the way
         gaps [DIR]                 gaps, grouped by kind; questions about the same name stand next to them
+        status [DIR]               what waits: the open questions, the scenarios in progress, the drafts
         covered SCENARIO… [DIR]    name the scenarios you have covered (say, by tests): their share, and what is missing
         stats [DIR]                statements per word and file
         draw [DIR]                 every diagram of the spec as one Markdown document (Mermaid)
@@ -60,6 +61,7 @@ module Vademecum
                  when "may"      then book.may(names.first)
                  when "scenario" then book.scenario(names.first)
                  when "gaps"     then book.gaps_report
+                 when "status"   then book.status
                  when "covered"  then book.covered(*names)
                  when "stats"    then book.stats
                  when "draw"     then book.draw(*names)
@@ -83,7 +85,7 @@ module Vademecum
       split = ->(given) { given ? [rest[...-1], rest.last] : [rest, nil] }    # [names, DIR]
       names, dir =
         case [command, rest.size]
-        in ["check" | "gaps" | "stats", 0 | 1]                   then split.(rest.size == 1)
+        in ["check" | "gaps" | "status" | "stats", 0 | 1]        then split.(rest.size == 1)
         in ["about" | "who" | "may" | "scenario", 1 | 2]         then split.(rest.size == 2)
         in ["covered", _]                                        then split.(path)
         in ["draw", 0]                                           then split.(false)

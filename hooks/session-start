@@ -1,0 +1,57 @@
+#!/bin/sh
+# When a Claude Code session starts, resumes or is cleared (hooks.json, next to this file; not after compaction, in the
+# middle of a task): what waits in the business spec of the project, for the agent to put to the person. Claude Code
+# adds what this prints to what the agent sees.
+# A project without vademecum/ gets nothing. Whatever happens, this ends with 0: a spec that does not load, or
+# vademecum that cannot run here, is said in the tool's own words, and the session goes on.
+# Plain POSIX sh and shell builtins, as bin/vademecum. Not in bin/: every file there becomes a command on the path.
+
+unset CDPATH   # so that cd takes the paths below as they are written
+
+# The project: Claude Code names it; run by hand, the current directory. The tool: this plugin's own bin/vademecum,
+# not whatever vademecum is on the path.
+project=${CLAUDE_PROJECT_DIR:-.}
+root=${CLAUDE_PLUGIN_ROOT:-}
+if [ -z "$root" ]; then
+  case $0 in */*) here=${0%/*} ;; *) here=. ;; esac
+  root=$(cd -P "$here/.." 2>/dev/null && pwd) || root=$here/..
+fi
+
+[ -d "$project/vademecum" ] || exit 0
+
+heading="What follows is the status of this project's business spec, in vademecum/ (vademecum status):"
+answer=$(cd "$project" && "$root/bin/vademecum" status 2>&1)
+code=$?
+nl='
+'
+first=${answer%%"$nl"*}
+
+# Nothing waits: nothing to ask about.
+if [ "$code" -eq 0 ] && [ "$first" = 'Open questions: 0. Scenarios in progress: 0. Drafts: 0.' ]; then
+  printf '%s\n' "$heading" "$answer"
+  exit 0
+fi
+
+# What the agent is to do with it comes first, before the answer it speaks of.
+if [ "$code" -eq 0 ]; then
+  ask='Below is what waits. Tell the person, and ask about it in this order: first put the open questions to them, a'\
+' few at a time, in the order they are listed (the aim is that none stays open); then ask whether each scenario in'\
+' progress is finished; then whether to go on with the drafts.'
+else
+  ask='Tell the person that vademecum could not say what waits, and why (below).'
+fi
+
+# Claude Code gives the agent only a short preview of what a hook prints beyond 10,000 characters, so a long answer
+# is cut down to its first line (the numbers) or, when the tool failed, its first two (what went wrong, and where).
+if [ "${#answer}" -gt 8000 ]; then
+  if [ "$code" -eq 0 ]; then
+    answer="$first${nl}The whole list is too long to show here: it is in vademecum status, run in the project."
+  else
+    rest=${answer#*"$nl"}
+    answer="$first$nl${rest%%"$nl"*}${nl}The rest is too long to show here: it is in vademecum check, run in the"\
+" project."
+  fi
+fi
+
+printf '%s\n' "$heading" "$ask" "$answer"
+exit 0

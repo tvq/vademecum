@@ -95,6 +95,38 @@ class AnswersTest < Minitest::Test
     effect :wrap, "the paper is counted", changes: :order, to: :festive, because: "paper costs money"
     effect :refund, "the receipt is voided", deletes: :receipt
   RUBY
+  # Scenarios the system does not do yet: one in progress, one draft, and a journey through the draft. The questions
+  # stand in the spec in the opposite order of the one in which they hold work up: one about nothing named, one about
+  # the product, one along the way of a scenario that is done, one along the way of the draft, one about two names
+  # along both ways, one about a rule along the way of the scenario in progress, one about its action.
+  MARKED = <<~RUBY
+    define :voucher, "a voucher for a buyer who comes back" do
+      states :draft, :issued, :spent
+    end
+    action :wrap, "to wrap an order", changes: :order, by: :clerk
+    action :give_voucher, "to give a voucher", creates: :voucher, by: :clerk
+    rule :one_paper, "one order is wrapped in one paper", about: :wrap
+    scenario :buy, :buyer, "to get what they chose" do
+      step :buyer, :pay
+    end
+    scenario :get_it_wrapped, :buyer, "to have an order wrapped", status: :in_progress do
+      step :clerk, :wrap
+    end
+    scenario :hand_out_vouchers, :clerk, "to thank buyers who come back", status: :draft do
+      step :clerk, :give_voucher
+    end
+    journey :visit, :buyer, "to shop and take a voucher home", through: %i[buy hand_out_vouchers]
+    setting :new_vouchers, "what a new voucher is", by: :clerk, default: :draft
+    question "Who are our buyers?"
+    question "Do we deliver?", about: :shop
+    question "Do buyers pay ahead?", about: :pay
+    question "How long is a voucher good for?", about: :voucher
+    question "May a clerk wrap an order or give a voucher to themselves?", about: %i[wrap give_voucher]
+    question "Is the paper recycled?", about: :one_paper
+    question "Which paper do we use?", about: :wrap
+  RUBY
+  IN_PROGRESS = "status: :in_progress — agreed, the owner said to build it; the system does not do it yet."
+  DRAFT = "status: :draft — not agreed with the owner yet; the system does not do it."
 
   def test_an_entity_starts_as_the_first_of_each_list
     assert_equal FIRST, starts
@@ -378,10 +410,108 @@ class AnswersTest < Minitest::Test
                                          "(#{at "the paper is in stock"})"
   end
 
+  # status: what waits. Every question once, in the order in which it holds work up, with the marked scenarios along
+  # whose way it stands; the scenarios in progress and the drafts, each with the meaning of its mark.
+  def test_status_says_what_waits_in_the_order_in_which_it_holds_work_up
+    spec = marked
+    here = ->(fragment) { "   (#{at fragment, MARKED})" }
+    assert_equal ["Open questions: 7. Scenarios in progress: 1. Drafts: 1.", "",
+                  "Questions (7):",
+                  "  [in progress :get_it_wrapped; draft :hand_out_vouchers] May a clerk wrap an order or give a " \
+                  "voucher to themselves?   about :wrap, :give_voucher#{here.("to themselves")}",
+                  "  [in progress :get_it_wrapped] Is the paper recycled?   about :one_paper#{here.("recycled")}",
+                  "  [in progress :get_it_wrapped] Which paper do we use?   about :wrap#{here.("Which paper")}",
+                  "  [draft :hand_out_vouchers] How long is a voucher good for?   about :voucher#{here.("good for")}",
+                  "  Who are our buyers?   without about:#{here.("Who are our buyers")}",
+                  "  Do we deliver?   about :shop (the product)#{here.("Do we deliver")}",
+                  "  Do buyers pay ahead?   about :pay#{here.("pay ahead")}", "",
+                  "Scenarios in progress (1): #{IN_PROGRESS}",
+                  "  :get_it_wrapped, as :buyer — to have an order wrapped; questions along the way (3)" \
+                  "#{here.("scenario :get_it")}",
+                  "Whether one of them is finished, the tool cannot tell: the tracker or the owner can. Once the " \
+                  "system does it, take status: off at its line.", "",
+                  "Drafts (1): #{DRAFT}",
+                  "  :hand_out_vouchers, as :clerk — to thank buyers who come back; questions along the way (2)" \
+                  "#{here.("scenario :hand_out")}",
+                  "Once the owner has agreed to build it, write status: :in_progress at its line.", "",
+                  "Gaps: #{spec.gaps.size}. Details: vademecum gaps DIR."].join("\n"), spec.status
+    # The number of a scenario is the one its story gives, counted the same way.
+    %i[get_it_wrapped hand_out_vouchers].each do |name|
+      along = spec.scenario(name)[/^Questions along the way \((\d+)\):$/, 1]
+      assert_includes spec.status, "  :#{name}, as :#{spec.intro(name).args[1]} — #{spec.intro(name).text}; " \
+                                   "questions along the way (#{along})   "
+    end
+  end
+
+  # A spec that marks no scenario, as one drawn from a system that exists: only its questions wait. One where nothing
+  # waits says so in one line, and how many gaps there are.
+  def test_status_without_marks_and_without_questions
+    assert wrapped.status.start_with?("Open questions: 9. Scenarios in progress: 0. Drafts: 0.\n\nQuestions (9):\n" \
+                                      "  Which paper do we use?   about :wrap   (#{at "Which paper"})\n")
+    refute_match(/Scenarios in progress \(|Drafts \(|\[in progress|\[draft/, wrapped.status)
+    calm = book("", %(scenario :pay_up, :buyer, "to pay" do\n  step :buyer, :pay\nend\n))
+    assert_equal "Open questions: 0. Scenarios in progress: 0. Drafts: 0.\n" \
+                 "Nothing waits: no question is open, and the system does every scenario.\n" \
+                 "Gaps: #{calm.gaps.size}. Details: vademecum gaps DIR.", calm.status
+  end
+
+  # Marks without a single question: the scenarios wait, and there is no part for questions.
+  def test_status_with_marks_and_without_questions
+    pay_up = %(scenario :pay_up, :buyer, "to pay", status: :draft do\n  step :buyer, :pay\nend\n)
+    spec = book("", pay_up)
+    assert_equal ["Open questions: 0. Scenarios in progress: 0. Drafts: 1.", "", "Drafts (1): #{DRAFT}",
+                  "  :pay_up, as :buyer — to pay; questions along the way (0)   (#{at "scenario :pay_up", pay_up})",
+                  "Once the owner has agreed to build it, write status: :in_progress at its line.", "",
+                  "Gaps: #{spec.gaps.size}. Details: vademecum gaps DIR."].join("\n"), spec.status
+  end
+
+  # A marked scenario says, under its sentence, what its mark means and the edit that moves it on, at its line; a
+  # journey shows the mark next to each of its scenarios that carries one. A scenario that is done says nothing more.
+  def test_a_marked_scenario_says_what_its_mark_means_and_how_it_moves_on
+    spec = marked
+    wrap, vouchers = at("scenario :get_it", MARKED), at("scenario :hand_out", MARKED)
+    assert_includes spec.scenario(:get_it_wrapped), "  to have an order wrapped\n  #{IN_PROGRESS} Once the system " \
+                                                    "does it, take status: off at #{wrap}.\n  areas: "
+    assert_includes spec.about(:get_it_wrapped), "  to have an order wrapped\n  #{IN_PROGRESS} Once the system " \
+                                                 "does it, take status: off at #{wrap}.\n  as :buyer\n"
+    assert_includes spec.scenario(:hand_out_vouchers), "  to thank buyers who come back\n  #{DRAFT} Once the owner " \
+                                                       "has agreed to build it, write status: :in_progress at " \
+                                                       "#{vouchers}.\n  areas: "
+    assert_includes spec.about(:hand_out_vouchers), "  to thank buyers who come back\n  #{DRAFT} Once the owner has " \
+                                                    "agreed to build it, write status: :in_progress at " \
+                                                    "#{vouchers}.\n  as :clerk\n"
+    [spec.scenario(:buy), spec.about(:buy), spec.about(:visit), wrapped.scenario(:buy)].each do
+      refute_includes it, "status:"
+    end
+    trip = spec.scenario(:visit)
+    assert_includes trip, "\n1. :buy: to get what they chose (#{at "scenario :buy,", MARKED})\n"
+    assert_includes trip, "\n2. :hand_out_vouchers (status: :draft): to thank buyers who come back (#{vouchers})\n"
+  end
+
+  # check and the product's overview give the numbers; the overview only when a scenario carries a mark.
+  def test_check_and_the_product_count_what_waits
+    assert marked.summary.end_with?("\nOpen questions: 7. Scenarios in progress: 1. Drafts: 1. " \
+                                    "What waits: vademecum status DIR."), marked.summary
+    assert_includes marked.about(:shop), "In numbers: actions 3, scenarios 3 (in progress 1, drafts 1), rules 1, "
+    assert_includes wrapped.about(:shop), "In numbers: actions 3, scenarios 4, rules 3, "
+  end
+
+  # A mark is no name of the spec: :draft, a state of a voucher, is not mentioned by the draft. A setting whose default
+  # is that state does mention it: a default is a value of the spec.
+  def test_a_mark_mentions_no_name_and_a_default_does
+    about = marked.about(:draft)
+    assert_includes about, ":draft — state in :voucher"
+    assert_includes about, "These mention :draft:\n" +
+                           %(    setting :new_vouchers, "what a new voucher is", by: :clerk, default: :draft   ) +
+                           "(#{at "setting :new_vouchers", MARKED})"
+    refute_includes about, "hand_out_vouchers"
+  end
+
   private
     def starts(order = "", after = "") = book(order, after).about(:order).lines(chomp: true).grep(/\AStarts as/).first
 
     def wrapped = @wrapped ||= book("", WRAP, "packing.rb": PACKING)
+    def marked  = @marked ||= book("", MARKED)
 
     # Where a line of SHOP and what follows it (WRAP unless said) stands in main.rb.
     def at(fragment, after = WRAP)

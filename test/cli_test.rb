@@ -212,8 +212,8 @@ class CliTest < Minitest::Test
 
   def test_without_dir_every_command_asks_the_spec_in_vademecum_here
     here = project
-    [%w[check], %w[gaps], %w[stats], %w[about note], %w[who publish], %w[may writer], %w[scenario share], %w[draw],
-     %w[draw scenario share], %w[draw states note], %w[draw map], %w[draw map board], %w[covered share],
+    [%w[check], %w[gaps], %w[stats], %w[status], %w[about note], %w[who publish], %w[may writer], %w[scenario share],
+     %w[draw], %w[draw scenario share], %w[draw states note], %w[draw map], %w[draw map board], %w[covered share],
      %w[covered]].each do |args|
       code, out, err = ask(*args, here:)
       assert_equal [0, ""], [code, err], args.join(" ")
@@ -294,12 +294,13 @@ class CliTest < Minitest::Test
 
   def test_wrong_usage
     here = project
-    [[], %w[check a b], %w[about], %w[who a b c], %w[draw scenario], %w[draw states a b c], %w[draw map a b c],
-     %w[frobnicate]].each do |args|
+    [[], %w[check a b], %w[status a b], %w[about], %w[who a b c], %w[draw scenario], %w[draw states a b c],
+     %w[draw map a b c], %w[frobnicate]].each do |args|
       code, out, err = ask(*args, here:)
       assert_equal [64, ""], [code, out], args.join(" ")
       assert_includes err, "Usage: vademecum COMMAND [NAME…] [DIR]"
     end
+    assert_includes ask(here:)[2], "\n  status [DIR]               what waits: the open questions, the scenarios in "
   end
 
   # The program as its own process

@@ -125,7 +125,8 @@ For each area write one file that opens with `area :name, "sentence"`, in this o
 5. **Scenarios.** Why somebody comes here and in which steps they get it. Each step invokes an action, so every
    action should appear in at least one scenario. The goal of a scenario ("to give the whole team a place for one
    topic") is rarely in the code. Take it from tests, guides or texts in the interface when they state it.
-   Otherwise write your best reading and list the scenario as a proposal in the hand-over report.
+   Otherwise write your best reading and list the scenario as a proposal in the hand-over report. Write no
+   `status:`: the system does it, so a scenario the owner has not confirmed yet is not a draft.
 6. **Questions.** What you looked for in the code and did not find, each with `about:` the name it concerns.
 
 Things that concern the whole product go into files without `area`: journeys and scenarios that cross several areas
@@ -278,6 +279,7 @@ What this system does, who may do what and what follows is described in `vademec
 Ask the tool, not the code or your memory: `vademecum about NAME`, `vademecum who ACTION`, `vademecum may ACTOR`,
 `vademecum scenario NAME`. "Not stated" means nobody has decided yet: ask a person, do not fill it in yourself.
 A change of behaviour starts from the spec, as vademecum's `docs/building.md` describes (the vademecum skill has it).
+At the start of a session run `vademecum status` and tell the person what waits.
 ```
 
 ## Large codebases
