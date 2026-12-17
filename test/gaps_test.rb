@@ -107,6 +107,10 @@ class GapsTest < Minitest::Test
                    %(question "How many notes does one topic have?", about: :topic\n)]],
     unreachable: [:archived, ["", "", ARCHIVED], ["", ARCHIVE, ARCHIVED],
                   ["", %(question "How does a note get to the archive?", about: :archived\n), ARCHIVED]],
+    second_start: [:published, ["  starts_as :published\n", ""],
+                   [%(  starts_as :published, if: "it is copied from a printed leaflet"\n), ""],
+                   ["  starts_as :published\n",
+                    %(question "Is a note ever published from the start?", about: :published\n)]],
     unnamed: [:short, ["  kinds :short, :long\n", ""], [%(  kinds short: "short", long: "long"\n), ""],
               ["  kinds :short, :long\n", %(question "How do short notes differ from long ones?", about: :short\n)]],
     no_scenario: [:read, ["", READ],
@@ -138,6 +142,34 @@ class GapsTest < Minitest::Test
   # With creates:, if: says what the new thing is; a state a thing is created in is reached.
   def test_a_state_given_at_creation_is_reached
     assert_empty book(["", FILE, ARCHIVED]).gaps
+  end
+
+  # Only a starts_as with no condition that names another value than the first of its list is a second start.
+  def test_a_second_start_names_no_condition_and_not_the_first
+    tone = %(  states :tone, "how it sounds", plain: "plain", warm: "warm"\n)
+    ["  starts_as :draft\n", %(  starts_as :published, unless: "it is written here"\n),
+     "#{tone}  starts_as :plain\n", "#{tone}  starts_as :warm, if: :published\n"].each do |quiet|
+      assert_empty book([quiet, ""]).gaps, quiet
+    end
+
+    # The list of another entity is not asked: a comment starts as published, the first of its own.
+    reply = %(define :reply, "an answer to a note" do\n  states :published, :hidden\n  starts_as :published\nend\n)
+    assert_empty book(["", reply]).gaps.select { it.kind == :second_start }
+
+    ["if: []", "unless: []", %(because: "notes are copied from a leaflet")].each do |no_condition|
+      found = book(["  starts_as :published, #{no_condition}\n", ""]).gaps
+      assert_equal [%i[second_start published]], found.map { [it.kind, it.name] }, no_condition
+      assert_includes found.first.detail, ":note starts as :draft, the first state listed (spec.rb:4), and as " \
+                                          ":published, and no if: or unless: says when"
+    end
+
+    warm = book(["#{tone}  starts_as :warm\n", ""]).gaps
+    assert_equal [%i[second_start warm]], warm.map { [it.kind, it.name] }
+    assert_includes warm.first.detail, ":note starts as :plain, the first value of :tone listed (spec.rb:5), and as " \
+                                       ":warm"
+
+    both = book(["  starts_as :published\n  starts_as :archived\n", ARCHIVE, ARCHIVED]).gaps
+    assert_equal [%i[second_start published], %i[second_start archived]], both.map { [it.kind, it.name] }
   end
 
   def test_a_question_marks_each_gap_asked

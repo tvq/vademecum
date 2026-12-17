@@ -8,10 +8,14 @@ module Vademecum
            open_door: "Everybody in a given role belongs to the place",
            orphans: "It is not known what happens to dependents on deletion",
            one_sided: "A link with no number on the other side", unreachable: "A state that nothing leads to",
-           unnamed: "A state or a kind without a sentence", no_scenario: "An action outside the scenarios" }.freeze
+           second_start: "A second start with no condition", unnamed: "A state or a kind without a sentence",
+           no_scenario: "An action outside the scenarios" }.freeze
 
   class Book
-    def gaps  = @gaps ||= [*uncreated, *no_leaving, *open_door, *orphans, *one_sided, *unreachable, *unnamed, *no_scenario]
+    def gaps
+      @gaps ||= [*uncreated, *no_leaving, *open_door, *orphans, *one_sided, *unreachable, *second_start, *unnamed,
+                 *no_scenario]
+    end
     def asked(gap) = lines(:question).select { Vademecum.list(it.opts[:about]).include?(gap.name) }
 
     # The actions and events that do this to the thing, and the effects that say so.
@@ -80,6 +84,20 @@ module Vademecum
           (line.args.drop(1) - reached).map do |state|
             gap(:unreachable, state, line, "no action, event or effect has to: :#{state} (a state of :#{entity})")
           end
+        end
+      end
+
+      # A starts_as with no condition that names another value than the first of its list. The first one listed is
+      # a start too, so the entity has two, and nothing says when it starts as which.
+      def second_start
+        lines(:starts_as).select { bare?(it) }.filter_map do |line|
+          list = inner(line.within, :states).find { listed(it).include?(line.name) }   # there is one: it loaded
+          next if listed(list).first == line.name
+
+          first = life?(list) ? "the first state listed" : "the first value of :#{list.name} listed"
+          gap(:second_start, line.name, line,
+              ":#{line.within.name} starts as :#{listed(list).first}, #{first} (#{list.at}), and as :#{line.name}, " \
+              "and no if: or unless: says when")
         end
       end
 
