@@ -1,288 +1,236 @@
 # vademecum
 
-One description of what a software system is: who uses it, what exists in it, what can be done, who is allowed,
-what follows and which rules always hold. It is written in a small Ruby vocabulary and has no implementation in it.
-A tool loads it, checks that every name connects, shows where it is silent, answers questions about it and draws it.
+vademecum gives your project one spec of what the whole system does, at business level, kept next to the code.
+Your coding agent writes it with you, asks it instead of guessing and builds from it one scenario at a time;
+whoever wants the high level sees it drawn.
 
-A *vademecum* (Latin *vade mecum*, "go with me") is a handbook one keeps at hand and consults instead of guessing.
-A spec in this vocabulary is that for a software system: it travels with the project, and whoever builds or changes
-the system looks things up in it.
+**get_paid**: as owner, to get paid for the work done
 
-## What it looks like
+```mermaid
+sequenceDiagram
+  actor p_accountant as accountant
+  actor p_owner as owner
+  participant p_accounting as accounting
+  p_owner->>p_accounting: draft_invoice: to prepare an invoice
+  p_owner->>p_accounting: issue: to issue an invoice
+  p_owner->>p_accounting: send: to send an invoice to the customer
+  p_accountant->>p_accounting: book: to book an invoice
+  p_owner->>p_accounting: mark_paid: to mark an invoice as paid — when<br/>the bank did not report the payment itself
+```
+
+`bin/vademecum draw scenario get_paid examples/accounting` drew that. A whole team chat product, drawn the same way:
+[Campfire's diagrams](examples/campfire/DIAGRAMS.md).
+
+Here is the spec it was drawn from, shortened from the made-up example
+[`examples/accounting`](examples/accounting/accounting.rb). It is plain Ruby in a vocabulary of 28 words
+([`docs/words.md`](docs/words.md)), with sentences in the language of the business; saved alone, these lines load
+and draw the same picture:
 
 ```ruby
-actor :owner, "a business owner"
+product :accounting, "a business owner issues invoices, and an accountant from an accounting office books them"
+actor :owner,      "a business owner"
 actor :accountant, "an accountant from an accounting office"
 
 place :company, "the business owner's company" do
   accessed_by :owner, :accountant, through: :access
 end
-
+define :access,  "the right to enter a company", in: :company, of: [:owner, :accountant]
 define :invoice, "a sales document issued to a customer", in: :company do
-  one    :buyer, "the buyer", is: :customer
   states :draft, :issued, :paid
 end
 
-action :issue, "to issue an invoice", changes: :invoice, from: :draft, to: :issued, by: :owner
-action :book,  "to book an invoice",  on: :invoice, by: :accountant, if: :issued
+action :draft_invoice, "to prepare an invoice",              creates: :invoice, by: :owner
+action :issue,         "to issue an invoice",                changes: :invoice, from: :draft,  to: :issued, by: :owner
+action :send,          "to send an invoice to the customer", on:      :invoice, by: :owner
+action :book,          "to book an invoice",                 on:      :invoice, by: :accountant, if: :issued
+action :mark_paid,     "to mark an invoice as paid",         changes: :invoice, from: :issued, to: :paid,   by: :owner
 
 scenario :get_paid, :owner, "to get paid for the work done" do
+  step :owner,      :draft_invoice
   step :owner,      :issue
+  step :owner,      :send
   step :accountant, :book
+  step :owner,      :mark_paid, "when the bank did not report the payment itself"
 end
 
 question "May the accountant book an invoice that is already paid?", about: :book
 ```
 
-That is shortened from [`examples/accounting`](examples/accounting/accounting.rb), which is 70 lines and loads as
-it stands. Names are symbols and are introduced once; sentences are in the language of the people who own the
-system. Then you ask:
+Asked, the full example answers with the file and line of each fact:
 
 ```
-$ bin/vademecum who book examples/accounting
-:book — action (accounting.rb:42)
-  to book an invoice
-  acts on :invoice
-Who may:
-  :accountant  if :invoice is :issued; only if they belong to :company: they have :access   (accounting.rb:42)
-Nobody else: whoever by: or allow does not name is not allowed.
+$ bin/vademecum may accountant examples/accounting
+:accountant — actor (accounting.rb:6)
+  an accountant from an accounting office
+May (what is not here is not allowed):
+  :book  acts on :invoice; if :invoice is :issued; only if they belong to :company: they have :access   (accounting.rb:42)
 
 $ bin/vademecum about vat_rate examples/accounting
 :vat_rate is not a name in the spec.
 The spec does not know it. Do not guess and do not add it yourself: ask the owner of the spec.
+$ echo $?
+2
+
+$ bin/vademecum status examples/accounting
+Open questions: 1. Scenarios in progress: 0. Drafts: 0.
+
+Questions (1):
+  May the accountant book an invoice that is already paid?   about :book   (accounting.rb:70)
+
+Gaps: 0. Details: vademecum gaps DIR.
 ```
 
-The second answer exits with code 2. It is the point of the whole thing: a reader, human or not, learns that the
-spec has no answer instead of making one up.
+The second answer is the point of the whole thing: the agent learns that the spec has no answer instead of making
+one up, and is told to ask you.
 
-## Who reads a spec
+## Why
 
-- **A person who opens a project** and wants to know what it is in an hour, not in a month.
-- **AI agents that build or change the software.** They ask the tool, build what the spec says, and stop to ask
-  a person where it says nothing.
-- **Tools.** Diagrams are drawn from the spec today. User stories, end-to-end tests and coverage can be derived
-  from scenarios, whose names are stable; those generators are not built yet.
+Coding agents guess where nothing is written down. Documentation written once goes stale. A plan written for each
+change piles up, and nobody keeps the whole.
 
-## Install
+vademecum is spec-driven development with one spec for the whole system instead, at business level: its names
+checked by a tool, its diagrams redrawn with one command. The guides have every change start in it. *Vade mecum* is
+Latin for "go with me": a handbook kept at hand and consulted instead of guessing.
 
-The tool needs Ruby 3.4 or newer and no gems. We recommend [mise](https://mise.jdx.dev) for Ruby:
+## What you get
 
-```
-mise install ruby@4.0
-```
+- **One spec of the whole system** in `vademecum/`: who uses it, what exists in it, who may do what, what follows and
+  which rules always hold. No implementation in it.
+- **Questions, not guesses.** For a name the spec does not know the tool says "Do not guess and do not add it
+  yourself: ask the owner of the spec."; what nobody has decided is written as a `question`, and `vademecum status`
+  lists what waits.
+- **Work by scenario.** A scenario is what somebody comes for and the steps by which they get it, under a name that
+  does not change: one task in your tracker and one end-to-end test, which you make; vademecum writes neither. A new
+  one is a draft until the owner agrees, then in progress, and the mark comes off in the same change as the code.
+  `vademecum scenario NAME` prints the story a builder starts from.
+- **Diagrams for the high level.** `vademecum draw` writes the map of the product, who may do what, the states and
+  every scenario as one Markdown document that GitHub renders: the diagrams as pictures, who may do what as a table
+  ([Campfire's](examples/campfire/DIAGRAMS.md)).
+- **Names that connect.** The tool stops at the file and line of a name nobody introduced, and `vademecum gaps` lists
+  what is missing around what is written: a thing nobody creates, a state nothing leads to.
 
-This installs Ruby 4.0 next to the Rubies you have and changes no default: not the global Ruby, not the Ruby of any
-project. According to mise's documentation, it takes a precompiled Ruby where one exists for your system and compiles
-one otherwise.
+## Start
 
-`bin/vademecum` is a short `sh` script that picks its own Ruby, so a project that pins another Ruby does not get in
-the way. It takes the Ruby 4.0 that mise has installed (it asks `mise where ruby@4.0` from `/`, so the project's own
-mise configuration plays no part), and otherwise `ruby` on the path, which must be 3.4 or newer. It never installs
-anything, and it tells mise not to install anything either. It also leaves out the Ruby settings of the project
-around it (`RUBYOPT`, `RUBYLIB`, `GEM_HOME`, `GEM_PATH` and Bundler's), so `bundle exec` or a Gemfile that pins
-another Ruby does not reach the tool. At the least you need one of the two: mise with Ruby 4.0 installed, or any
-Ruby 3.4 or newer on the path.
-
-When the tool cannot run, it exits with code 69 and the message says why: no Ruby 3.4 or newer, a `ruby` on the path
-that does not start (a version manager's stand-in for a Ruby that is not installed, say), a Ruby without Prism, or its
-own files not found. It is neither a mistake in the spec nor a fault to work around in the spec; it is a setup step:
-run `mise install ruby@4.0` once, or put a Ruby 3.4 or newer on the path.
-
-## Try it
-
-From a clone:
-
-```
-git clone https://github.com/tvq/vademecum
-cd vademecum
-bin/vademecum check examples/campfire          # does the spec load; how many gaps; what waits, in numbers
-bin/vademecum about room examples/campfire     # everything about one name
-bin/vademecum may bot examples/campfire        # what a role may do
-bin/vademecum scenario ask_bot examples/campfire
-bin/vademecum gaps examples/campfire           # where the spec is silent
-```
-
-[`examples/campfire`](examples/campfire/main.rb) describes a whole team chat product in 10 files and 322
-statements. Its diagrams are in [`examples/campfire/DIAGRAMS.md`](examples/campfire/DIAGRAMS.md).
-
-## Describe a project you already have
-
-This is the first thing most people will want: point an AI coding agent at an existing codebase and get a spec of
-what it does. The repository carries the knowledge the agent needs.
-
-1. Clone `vademecum` next to your project.
-2. In your project, give your agent this instruction:
-
-   > Read `<path to vademecum>/docs/extracting.md` and follow it to describe this project. Write the spec into
-   > `vademecum/`. Show me `main.rb` and the list of areas before you go on.
-
-3. The agent reads the code, writes `vademecum/main.rb` and one file per area, and checks its work with the tool.
-   Where it can start another agent, that one checks one area against the code again, with the aim of refuting it.
-   Neither runs your project. What the code does not say becomes a `question`, not a guess.
-4. You get the spec, a hand-over report (what was covered, how much was checked again and what that found, the open
-   questions, which sentences are the agent's proposals) and, with `vademecum draw > vademecum/DIAGRAMS.md`, the
-   diagrams.
-
-The result is a first pass. It becomes the description of your system when somebody who owns the system has read
-it and answered the questions. [`docs/extracting.md`](docs/extracting.md) is the whole procedure.
-
-### In Claude Code
-
-The repository is also a plugin with one skill. Installed, it puts `vademecum` on the path and Claude knows the
-guides without being told where they are:
+In Claude Code, install the plugin. The tool needs Ruby 3.4 or newer ([Install](#install)). The plugin puts
+`vademecum` on the path, gives Claude the guides as a skill and adds a hook that runs when a session starts.
 
 ```
 claude plugin marketplace add tvq/vademecum
 claude plugin install vademecum@vademecum
 ```
 
-Or for one session, from a clone: `claude --plugin-dir <path to vademecum>`. Then ask in your own words: "describe
-this project as a vademecum spec".
+Then say what you want, in your own words:
 
-When a session starts in a project that has `vademecum/`, the plugin's hook gives Claude the answer of
-`vademecum status` (the open questions, the scenarios in progress, the drafts), so that it tells you what waits and
-asks you about it. In a project without `vademecum/` the hook prints nothing.
+| You have | Say to Claude | The guide it follows |
+|---|---|---|
+| Code, and no spec | "describe this project as a vademecum spec" | [`docs/extracting.md`](docs/extracting.md) |
+| Nothing yet | "let's start this project spec first with vademecum" | [`docs/starting.md`](docs/starting.md) |
+| A spec, and a new feature | "let's write this feature into the vademecum spec first" | [`docs/building.md`](docs/building.md#a-new-feature-written-now-and-built-later) |
 
-According to Claude Code's documentation, a plugin from a marketplace like this one is not updated automatically
-unless you turn that on, and these commands take a new version:
+The sentences are examples and have not been tried as written; say it in your own words.
+
+Described from code, the spec is a first pass: the agent reads the code and runs none of it, has one area checked
+again, and hands you a report with the open questions. It becomes the description of your system once somebody who
+owns it has read it and answered them.
+
+To build a scenario, hand over its name: "build `NAME`" ([`docs/building.md`](docs/building.md)). With another
+coding agent, clone this repository and tell it: "Read `<path to vademecum>/docs/extracting.md` and follow it", or
+the guide for your case. For one Claude Code session from a clone: `claude --plugin-dir <path to vademecum>`.
+
+When a session starts in a project that has `vademecum/`, the hook gives Claude what waits. With one scenario in
+progress and one draft, it prints (shortened):
 
 ```
-claude plugin marketplace update vademecum
-claude plugin update vademecum@vademecum
+What follows is the status of this project's business spec, in vademecum/ (vademecum status):
+Below is what waits. Tell the person, and ask about it in this order: first put the open questions to them, …
+Open questions: 1. Scenarios in progress: 1. Drafts: 1.
+…
+Scenarios in progress (1): status: :in_progress — agreed, the owner said to build it; the system does not do it yet.
+  :open_the_books, as :owner — to run the company together with an accounting office; …   (accounting.rb:45)
+Whether one of them is finished, the tool cannot tell: the tracker or the owner can. …
+
+Drafts (1): status: :draft — not agreed with the owner yet; the system does not do it.
+  :change_accountant, as :owner — to move the bookkeeping to another office; …   (accounting.rb:59)
+…
 ```
 
-followed by `/reload-plugins` or a new session.
+In a project without `vademecum/` the hook prints nothing. Claude Code does not update a plugin from a marketplace
+unless you turn that on (so its documentation says): `claude plugin marketplace update vademecum`, then
+`claude plugin update vademecum@vademecum` and `/reload-plugins`.
 
-## Start a project that does not exist yet
+## Status
 
-With no code to read, the spec is written with you, and the system is built from it one scenario at a time.
+- vademecum has no AI of its own and is not a service: guides your coding agent follows, a tool that runs on your
+  machine, a Claude Code plugin. It talks to no tracker and writes no tasks or tests; you cut the tasks.
+- An early version: the vocabulary may still change. A spec that loads may still be wrong: the tool checks that
+  names connect, not that sentences are true.
+- Describing an existing codebase was tried twice, and the guide was changed after each; the changed guide is
+  untried. Spec first was tried once, on an invented system with a simulated person; the agent that then built
+  from that spec, with nobody to answer, made 21 business decisions on its own, 14 where the spec had an open
+  question. The guides now say to ask and wait; untried since. A feature was written into a spec once, by the agent
+  that then built it, and never handed to another builder.
+- Two agents built one chapter of the Campfire example independently, from the spec and the tool: they agreed on
+  all 76 permission checks and diverged only where the spec lists an open question.
+- New and untried in use: the draft and in-progress marks, `vademecum status` and the session-start hook.
 
-1. In the empty project, give your agent this instruction:
+The full record, with every known weakness and what is not built yet: [`docs/status.md`](docs/status.md).
 
-   > Read `<path to vademecum>/docs/starting.md` and follow it: we start this project spec first. Write the spec
-   > into `vademecum/` with me, one scenario at a time, and build each one when I have confirmed it.
+## Install
 
-   With the plugin your own words are enough: "let's start this project spec first with vademecum".
+The tool runs on Ruby 3.4 or newer and needs no gems. Its launcher, `bin/vademecum`, is POSIX `sh`: it takes the
+Ruby 4.0 that [mise](https://mise.jdx.dev) has installed, or else `ruby` on the path. It installs nothing, tells
+mise not to install anything, and leaves out the Ruby settings of the project around it (`RUBYOPT`, `RUBYLIB`,
+`GEM_HOME`, `GEM_PATH` and Bundler's). Without a new enough Ruby, `mise install ruby@4.0` adds one next to the
+Rubies you have and changes no default. When the tool cannot run, it exits with code 69 and the message says why;
+that is a setup step, not a mistake in the spec.
 
-2. The agent asks what the system is, who uses it and which scenario you want first, and shows you the product
-   sentence and the actors before it goes on. It writes down only what you said; what it needs and you have not
-   said becomes a question for you, not a guess, and the agent waits for your answer
-   ([`docs/building.md`](docs/building.md#when-the-spec-has-no-answer) says what follows "I don't know yet").
-3. For each scenario it writes the spec, with the scenario marked as a draft, reads the story back to you through
-   the tool and asks you the questions along the way. Once you have confirmed it and said to build it, the mark
-   becomes "in progress"; the agent builds it as [`docs/building.md`](docs/building.md) says, and takes the mark off
-   in the same change as the code. Later changes start in the spec too.
+Without the plugin, the tool is `bin/vademecum` in a clone:
 
-This route has been tried once, on an invented system; see [Status](#status).
+```
+git clone https://github.com/tvq/vademecum
+```
+
+This repository's CI runs the tests, and a check that the examples load, on Ubuntu with Ruby 3.4 and 4.0; that is
+the only system it records the tool running on. Windows is untried and would need an environment with `sh`, such as
+WSL.
+
+A spec file is code: it runs when the tool loads it, and only its top level is checked beforehand. Load only a spec
+you trust, as you would run only code you trust. With the plugin, the spec of the project is loaded when a session
+starts.
 
 ## Commands
 
-`DIR` is the directory of the spec, or one file. It is optional: without it the tool reads `vademecum/` in the
-current directory, so at the root of a project `vademecum check` is enough. Mostly the number of arguments tells a
-name from `DIR`. Where it cannot, a slash decides: in `covered`, and in `draw map` with one argument after `map`, the
-last argument is `DIR` only when it is written as a path (`./spec`, `spec/`, `examples/campfire`, `/abs/spec`, or `.`
-and `..`); otherwise it is a name. So `vademecum covered share` names the scenario `share` even where a directory
-`share/` exists, and a spec in `vademecum/` is given as `vademecum covered share ./vademecum`. After `draw`, the words
-`scenario`, `states` and `map` always name the kind of drawing; a directory of that name is given as `./map`.
+In a project the tool reads the spec in `vademecum/`; a spec elsewhere goes last, as `DIR`.
 
 | Command | Answer |
 |---|---|
-| `vademecum check [DIR]` | Does the spec load and is it consistent; how many gaps; what waits, in numbers |
-| `vademecum status [DIR]` | What waits: the open questions, the scenarios in progress and the drafts, each with its file and line, and how many gaps there are |
-| `vademecum about NAME [DIR]` | Everything about a name: its definition and the rest of its statement (a limit's amount, a rule's source, `about:`, `because:`), who creates, reads, changes and deletes it, rules, limits and questions about it, every statement that mentions it. `about PRODUCT` is the overview, with what is said and asked about the product and the questions without `about:` |
-| `vademecum who ACTION [DIR]` | Who may do it and under which conditions, with the gate of the place |
-| `vademecum may ACTOR [DIR]` | What this actor or role may do |
-| `vademecum scenario NAME [DIR]` | A scenario or journey as a story: steps with definitions, conditions, `never` lines and effects; events, rules, limits and questions along the way; a scenario's `status:`, if it has one, and the edit that moves it on |
-| `vademecum gaps [DIR]` | Where the spec is silent, grouped by kind |
-| `vademecum covered SCENARIO… [DIR]` | Name the scenarios you have covered (say, by tests): their share of all scenarios, and which journeys are complete |
-| `vademecum stats [DIR]` | Statements per word and file |
-| `vademecum draw [DIR]` | Every diagram of the spec as one Markdown document (Mermaid) |
-| `vademecum draw scenario\|states\|map [NAME] [DIR]` | One diagram |
+| `vademecum check` | Does the spec load and hold together; how many gaps; what waits, in numbers |
+| `vademecum status` | What waits: the open questions, the scenarios in progress, the drafts |
+| `vademecum about NAME` | Everything about a name |
+| `vademecum who ACTION` | Who may do it, under which conditions |
+| `vademecum may ACTOR` | What this actor or role may do |
+| `vademecum scenario NAME` | A scenario or a journey as a story |
+| `vademecum gaps` | The gaps, by kind |
+| `vademecum covered SCENARIO…` | Given the scenarios you have covered (say, by tests): their share, what is missing |
+| `vademecum draw` | Every diagram as one Markdown document; `draw scenario\|states\|map` draws one |
 
-The tool reads every `.rb` file under `DIR`, and it parses them all before it runs any. A file that is not a spec
-file (a class, a `require`, an assignment) stops loading with its file and line, and nothing is run.
+The rest, and how a name is told from `DIR`: [`docs/words.md`](docs/words.md#what-the-tool-answers), or `vademecum`
+with no arguments. Exit codes: 0 answered (also "not stated"), 1 the spec does not load, 2 the spec does not know
+the name, 64 wrong usage, 69 vademecum cannot run here.
 
-Exit codes: 0 answered (also when the answer is "not stated"), 1 the spec does not load (the message names the
-file and the line), 2 the spec does not know the name, 64 wrong usage, 69 vademecum cannot run here and the message
-says why (see [Install](#install); neither a mistake in the spec nor a fault to work around in the spec).
+From a clone, try them on the [examples](examples/README.md): `bin/vademecum status examples/campfire` shows the
+22 open questions in the spec of a whole team chat product, 10 files and 322 statements, derived from its code and
+never confirmed by its owner.
 
 ## Documentation
 
 - [`docs/words.md`](docs/words.md): the vocabulary, 28 words with their options and rules. Binding.
 - [`docs/extracting.md`](docs/extracting.md): from an existing codebase to a spec.
-- [`docs/starting.md`](docs/starting.md): a new system, spec first: written with the person, built one scenario at
-  a time.
-- [`docs/building.md`](docs/building.md): building or changing software from a spec, and writing a new feature into
-  the spec now so that it can be built later.
+- [`docs/starting.md`](docs/starting.md): a new system, spec first, written with the person.
+- [`docs/building.md`](docs/building.md): building from a spec, and writing a new feature into it first.
 - [`docs/visualizing.md`](docs/visualizing.md): which diagram answers which question.
-- [`examples/`](examples/README.md): a small invented example and a full-size one, the Campfire team chat.
+- [`docs/status.md`](docs/status.md): what has been tried, the known weaknesses, what is not built.
 - [`AGENTS.md`](AGENTS.md): for agents sent to this repository.
-
-## Status
-
-This is an early version. The vocabulary has gone through four rounds and may still change.
-
-What has been tested:
-
-- **The loader:** 123 deliberate mistakes that cover every word and option; each stops loading at the right line
-  with a message that says what is wrong. A Ruby file that is not a spec file, next to the spec or in place of it,
-  stops loading before any file runs; a file that cannot be read is named in one line.
-- **The command line:** the launcher is tested with stand-ins for mise and Ruby on an otherwise empty path: which
-  Ruby it takes, that it tells mise not to install, that the project's Ruby settings and `CDPATH` stay out, that it
-  reaches the program through links, and that arguments and exit codes pass through. Whether a `ruby` on the path
-  that does not start, or a missing file of the tool, gives code 69 with its own message is tested too.
-- **The gaps:** every kind is found on a small spec, closed by a statement, and shown next to a question.
-- **Whether two builders arrive at the same software:** two AI agents built one chapter of the Campfire example
-  independently from the spec and the tool. They agreed on all 76 permission checks and diverged only where the
-  spec itself lists an open question. One chapter of one product; details in [`docs/building.md`](docs/building.md).
-- **The extraction guide:** tried twice. An agent that had only the guides, the tool and the small example described
-  two areas of Campfire from its source code: 144 statements that load, with comments naming the files each fact
-  came from. The guide, the vocabulary reference and several error messages were corrected where it stumbled. That
-  trial was on the product the large example describes, a Rails codebase. The second time an agent described
-  a whole private codebase. The spec loaded, and was still wrong in places that showed only when an agent that had
-  not written it read the code again: sentences true on one path through the code and written as general, and
-  things the code does that the spec left out. The guide was changed after that (every place that does the same
-  thing, one area checked again by another agent, what the hand-over report must say). The changed guide is
-  untried.
-- **Starting a new system spec first:** tried once, on an invented system, with a simulated person who gave
-  a written description all at once, so no real conversation was tested. One agent wrote the spec: it loaded with
-  no gaps and 12 questions. A second agent built the program from the spec alone, with nobody to answer: its 28
-  tests pass, and it made 21 business decisions on its own. For 14 of them the spec had a `question` nobody had
-  answered; `vademecum gaps` pointed at none. The guides now say: ask, and wait for the answer. The guides as they
-  are now are untried; details in [`docs/starting.md`](docs/starting.md#how-far-this-has-been-tested). A test keeps
-  its worked example loading.
-- **Writing a new feature into a spec before it is built** (a section of `docs/building.md`): tried once, in the
-  same run. The second agent wrote one feature into the spec and built it itself. Nobody confirmed it, two of the
-  builder's own readings went into the spec as statements, and it accounts for 6 of the 21 decisions and 4 of the
-  14 open questions. The hand-over to a later builder was not tried.
-- **The marks and the status** (`status: :draft` and `status: :in_progress` on a scenario, `vademecum status`, and
-  the plugin's hook that prints it when a session starts): new, and untried in use.
-
-Known weaknesses:
-
-- A spec that loads may still be wrong: the tool checks that names connect, not that sentences are true. In a spec
-  derived from code such mistakes show when somebody who did not write the spec reads the code; the author's own
-  second reading finds few.
-- Effects and some conditions are sentences. The tool checks the names in them and nothing else.
-- A role used as a condition reads two ways: `by: :administrator, if: :bot` means "when the account the action is
-  about is a bot", and looks like "an administrator who is a bot".
-- The tool does not notice a flag or a feature that nothing ever changes.
-- The gate of a place ("only those who belong to the room") is not written at the action. It follows from
-  `accessed_by … through:`; `vademecum who` states it.
-- A limit counts only in a fixed list of units.
-- `if: :creator` speaks about the thing of the action. "The creator of the room may add people to it" (where the
-  action creates a membership) has to be a sentence.
-- Two answers print awkwardly: a condition on several other things under `unless:`, and a setting used as
-  a condition of `starts_as`.
-- A mark is somebody's word, and nothing checks it. `vademecum covered` says which scenarios are tested, from the
-  names you give it, and does not read the marks.
-- The mark stands on scenarios only. An action, a rule or an event written for a draft carries none and reads as
-  fact: `vademecum who` answers for an action of a draft as if the system did it.
-- The Campfire example was derived from code and never confirmed by its owner. It has 37 gaps and 22 questions.
-
-Not built yet: an export of the spec as data, generators for issues and end-to-end tests, coverage read from real
-tests, the marks in the answers of `who`, `may` and `about` an action and in the drawings, and `covered` set against
-the marks.
 
 ## Tests
 
