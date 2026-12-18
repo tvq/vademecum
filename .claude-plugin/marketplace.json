@@ -5,7 +5,7 @@
     {
       "name": "vademecum",
       "source": "./",
-      "description": "Describe a software system at business level in a small Ruby vocabulary, check it, ask it and draw it."
+      "description": "One business-level spec of what your whole system does, kept next to the code: your coding agent writes it with you, asks it instead of guessing, builds from it by scenario and draws it as diagrams."
     }
   ]
 }

@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
-# The spec code the guides show. Every fenced ruby block in docs/starting.md that is a whole spec (its first statement
-# is product) loads on its own and holds together; every fenced ruby block in docs/building.md is a new feature for
-# the choir of starting.md and loads on top of its second spec. So no guide shows code the tool would refuse.
+# The spec code the guides and the README show. Every fenced ruby block in docs/starting.md that is a whole spec (its
+# first statement is product) loads on its own and holds together; every fenced ruby block in docs/building.md is a new
+# feature for the choir of starting.md and loads on top of its second spec; the ruby block of README.md, which it says
+# loads when saved alone, does. So no guide shows code the tool would refuse.
 # Run: ruby test/docs_test.rb   (TMPDIR decides where the copies go)
 
 require "minitest/autorun"
@@ -12,6 +13,7 @@ require_relative "../lib/vademecum"
 class DocsTest < Minitest::Test
   STARTING = File.expand_path("../docs/starting.md", __dir__)
   BUILDING = File.expand_path("../docs/building.md", __dir__)
+  README   = File.expand_path("../README.md", __dir__)
 
   def test_starting_shows_the_spec_before_and_after_the_first_slice
     assert_path_exists STARTING
@@ -31,6 +33,12 @@ class DocsTest < Minitest::Test
       assert_loads({ "main.rb" => specs.fetch(1), "feature.rb" => source },
                    "example #{number} in docs/building.md, on top of the second whole spec of docs/starting.md")
     end
+  end
+
+  def test_the_spec_in_the_readme_loads_on_its_own
+    readme = blocks(README)
+    assert_equal 1, readme.size, "the shortened spec of examples/accounting in README.md"
+    assert_loads({ "main.rb" => readme.first }, "the spec in README.md")
   end
 
   private

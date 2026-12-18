@@ -1,0 +1,72 @@
+# Status
+
+How far vademecum has been tried, what is weak in it and what is not built. The [README](../README.md#status) gives
+the short version.
+
+This is an early version. The vocabulary has gone through four rounds and may still change.
+
+## What has been tested
+
+- **The loader:** 123 deliberate mistakes that cover every word and option; each stops loading at the right line
+  with a message that says what is wrong. A Ruby file that is not a spec file, next to the spec or in place of it,
+  stops loading before any file runs; a file that cannot be read is named in one line.
+- **The command line:** the launcher is tested with stand-ins for mise and Ruby on an otherwise empty path: which
+  Ruby it takes, that it tells mise not to install, that the project's Ruby settings and `CDPATH` stay out, that it
+  reaches the program through links, and that arguments and exit codes pass through. Whether a `ruby` on the path
+  that does not start, or a missing file of the tool, gives code 69 with its own message is tested too.
+- **The gaps:** every kind is found on a small spec, closed by a statement, and shown next to a question.
+- **Whether two builders arrive at the same software:** two AI agents built one chapter of the Campfire example
+  independently from the spec and the tool. They agreed on all 76 permission checks and diverged only where the
+  spec itself lists an open question. One chapter of one product; details in [`building.md`](building.md).
+- **The extraction guide:** tried twice. An agent that had only the guides, the tool and the small example described
+  two areas of Campfire from its source code: 144 statements that load, with comments naming the files each fact
+  came from. The guide, the vocabulary reference and several error messages were corrected where it stumbled. That
+  trial was on the product the large example describes, a Rails codebase. The second time an agent described
+  a whole private codebase. The spec loaded, and was still wrong in places that showed only when an agent that had
+  not written it read the code again: sentences true on one path through the code and written as general, and
+  things the code does that the spec left out. The guide was changed after that (every place that does the same
+  thing, one area checked again by another agent, what the hand-over report must say). The changed guide is
+  untried.
+- **Starting a new system spec first:** tried once, on an invented system, with a simulated person who gave
+  a written description all at once, so no real conversation was tested. One agent wrote the spec: it loaded with
+  no gaps and 12 questions. A second agent built the program from the spec alone, with nobody to answer: its 28
+  tests pass, and it made 21 business decisions on its own. For 14 of them the spec had a `question` nobody had
+  answered; `vademecum gaps` pointed at none. The guides now say: ask, and wait for the answer. The guides as they
+  are now are untried; details in [`starting.md`](starting.md#how-far-this-has-been-tested). A test keeps its worked
+  example loading.
+- **Writing a new feature into a spec before it is built** (a section of [`building.md`](building.md)): tried once,
+  in the same run. The second agent wrote one feature into the spec and built it itself. Nobody confirmed it, two of
+  the builder's own readings went into the spec as statements, and it accounts for 6 of the 21 decisions and 4 of
+  the 14 open questions. The hand-over to a later builder was not tried.
+- **The marks and the status** (`status: :draft` and `status: :in_progress` on a scenario, `vademecum status`, and
+  the plugin's hook that prints it when a session starts): new, and untried in use.
+
+## Known weaknesses
+
+- A spec file is Ruby, and it runs when it is loaded. Only its top level is checked beforehand; Ruby written inside
+  a sentence or inside a block runs as it stands. Load only a spec you trust, as you would run only code you trust.
+  The plugin's hook loads the spec of the project when a session starts.
+- A spec that loads may still be wrong: the tool checks that names connect, not that sentences are true. In a spec
+  derived from code such mistakes show when somebody who did not write the spec reads the code; the author's own
+  second reading finds few.
+- Effects and some conditions are sentences. The tool checks the names in them and nothing else.
+- A role used as a condition reads two ways: `by: :administrator, if: :bot` means "when the account the action is
+  about is a bot", and looks like "an administrator who is a bot".
+- The tool does not notice a flag or a feature that nothing ever changes.
+- The gate of a place ("only those who belong to the room") is not written at the action. It follows from
+  `accessed_by … through:`; `vademecum who` states it.
+- A limit counts only in a fixed list of units.
+- `if: :creator` speaks about the thing of the action. "The creator of the room may add people to it" (where the
+  action creates a membership) has to be a sentence.
+- Two answers print awkwardly: a condition on several other things under `unless:`, and a setting used as
+  a condition of `starts_as`.
+- A mark is somebody's word, and nothing checks it. `vademecum covered` says which scenarios are tested, from the
+  names you give it, and does not read the marks.
+- The mark stands on scenarios only. An action, a rule or an event written for a draft carries none and reads as
+  fact: `vademecum who` answers for an action of a draft as if the system did it.
+- The Campfire example was derived from code and never confirmed by its owner. It has 37 gaps and 22 questions.
+
+## Not built yet
+
+An export of the spec as data, generators for issues and end-to-end tests, coverage read from real tests, the marks
+in the answers of `who`, `may` and `about` an action and in the drawings, and `covered` set against the marks.

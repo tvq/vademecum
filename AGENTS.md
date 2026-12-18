@@ -48,7 +48,8 @@ otherwise it is a name. Run it without arguments for help.
   `test/negative_controls_test.rb` must stop loading at the right line; every kind of gap in `test/gaps_test.rb`
   must be found, closed by a statement and shown next to a question. `test/cli_test.rb` runs the launcher with stub
   `mise` and `ruby` on an otherwise empty path and never calls the real mise. `test/docs_test.rb` loads the spec code
-  the guides show: the whole specs in `docs/starting.md`, and the feature in `docs/building.md` on top of the second.
+  the guides and the README show: the whole specs in `docs/starting.md`, the feature in `docs/building.md` on top of
+  the second, and the spec in `README.md` on its own.
 - **The drawn documents of the examples** (`examples/*/DIAGRAMS.md`) are generated. After changing a spec or the
   drawings, write them again: `bin/vademecum draw examples/campfire > examples/campfire/DIAGRAMS.md`, and the same for
   the other examples.

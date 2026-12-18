@@ -1,4 +1,4 @@
 {
   "name": "vademecum",
-  "description": "Describe a software system at business level in a small Ruby vocabulary, check it, ask it and draw it. Extract a spec from an existing codebase, or build from one without guessing."
+  "description": "Spec-driven development with your coding agent: one business-level spec of what your whole system does, from its code or written with you, to build from scenario by scenario and draw as diagrams. A local tool checks it, answers questions about it and, for a name the spec does not know, tells the agent to ask instead of guessing."
 }
