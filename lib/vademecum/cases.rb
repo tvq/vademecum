@@ -28,8 +28,9 @@ module Vademecum
       def +(other) = with(cases: cases + other.cases, readings: readings + other.readings)
     end
     # One who at one action: the lines that name them, the nevers made of names and those written as sentences, the
-    # place whose gate holds and the accessed_by line of it.
-    Turn = Data.define(:doing, :who, :mine, :nevers, :sentences, :place, :door)
+    # place whose gate holds and the accessed_by line of it; and spend, called for each world a search looks at, which
+    # throws :too_many once the worlds left to this who are spent.
+    Turn = Data.define(:doing, :who, :mine, :nevers, :sentences, :place, :door, :spend)
     # One possibility of one who: its conditions, the lines that say it, and those of them with also_outside: true.
     Way = Data.define(:conditions, :lines, :outside)
     # One action: its cases, what is left to a reading, the cases set aside because a name of the spec cannot stand in
@@ -140,15 +141,16 @@ module Vademecum
         return result([], [reading(doing, who, tangled.what, [doing, tangled.line])]) if tangled
 
         place = gate(doing)
-        turn  = Turn.new(doing:, who:, mine:, nevers:, sentences:, place:, door: place && entry(place))
+        left  = TRIES   # the worlds the searches of this who may still look at: spent only through turn.spend
+        turn  = Turn.new(doing:, who:, mine:, nevers:, sentences:, place:, door: place && entry(place),
+                         spend: -> { throw :too_many if (left -= 1).negative? })
         return never_belongs(turn) if turn.door && (turn.door.args & lineage(who)).empty?
 
         ways = mine.group_by { literals(it.line).sort_by(&:inspect) }.values.map do |all|
           Way.new(conditions: literals(all.first.line), lines: all.map(&:line),
                   outside: all.select(&:also_outside).map(&:line))
         end
-        worked = catch(:too_many) do
-          @worlds = TRIES   # what the searches of this one who may still look at, spent by possible?
+        worked = catch(:too_many) do   # every search of this who runs inside, so spend throws only to here
           free    = ways.find { it.conditions.empty? }
           granted = (free ? [free] : ways).map { possibility(turn, it, false) }.reduce(result, :+)
           gated   = if !turn.door&.opts&.[](:through) then result
@@ -193,19 +195,19 @@ module Vademecum
         doing, conditions = turn.doing, way.conditions
         why = unread(conditions, doing)
         return "#{why}: #{conditions_of(way.lines.first)}" if why
-        return "its conditions cannot all hold at once: #{moves(doing, way.lines.first)}" unless can?(doing, conditions)
+        return "its conditions cannot all hold at once: #{moves(doing, way.lines.first)}" unless can?(turn, conditions)
 
-        never = turn.nevers.find { against(doing, conditions, it.last) == :always }
+        never = turn.nevers.find { against(turn, conditions, it.last) == :always }
         return "the never at #{never.first.at} holds whenever this possibility does" if never
         return unless never_wins?(turn, conditions)
 
-        ats = turn.nevers.reject { against(doing, conditions, it.last) == :never }.map { it.first.at }
+        ats = turn.nevers.reject { against(turn, conditions, it.last) == :never }.map { it.first.at }
         "the nevers at #{together(ats)} together hold whenever this possibility does"
       end
 
       # Whether the nevers, one or several together, hold wherever these conditions do.
       def never_wins?(turn, conditions)
-        !can?(turn.doing, conditions, turn.nevers.map { |_, never| never.map { variable(flip(it), turn.doing) } })
+        !can?(turn, conditions, turn.nevers.map { |_, never| never.map { variable(flip(it), turn.doing) } })
       end
 
       def allowed_case(turn, way, outside)
@@ -228,7 +230,7 @@ module Vademecum
       def unless_never(turn, way)
         doing = turn.doing
         rest = turn.nevers.filter_map do |_, never|
-          (never - way.conditions).sort_by(&:inspect) if against(doing, way.conditions, never) == :sometimes
+          (never - way.conditions).sort_by(&:inspect) if against(turn, way.conditions, never) == :sometimes
         end.uniq
         rest.reject { |more| rest.any? { it != more && (it - more).empty? } }.map do |more|
           next spelled_out(flip(more[0]), doing) if more.one?
@@ -242,11 +244,11 @@ module Vademecum
       def failed(turn, ways)
         doing, way = turn.doing, ways.first
         decided = readable(way.conditions, doing)
-        return result unless ways.one? && way.conditions.any? && can?(doing, decided) && !never_wins?(turn, decided)
+        return result unless ways.one? && way.conditions.any? && can?(turn, decided) && !never_wins?(turn, decided)
 
         result(decided.filter_map do |condition|
           other = flip(condition)
-          next unless can?(doing, [other])
+          next unless can?(turn, [other])
 
           refused(doing, turn.who, [[token(other), other]], [other], :condition, way.lines,
                   ":#{turn.who}#{unlike(doing, turn.who)} may not when #{spelled_out(other, doing)}")
@@ -261,7 +263,7 @@ module Vademecum
           return result([], [reading(doing, turn.who, "#{Case::OTHERWISE}: one of its possibilities is left to " \
                                                       "a reading", lines)])
         end
-        return result unless can?(doing, [], ways.map { |way| way.conditions.map { variable(flip(it), doing) } })
+        return result unless can?(turn, [], ways.map { |way| way.conditions.map { variable(flip(it), doing) } })
 
         none = ways.map { |way| way.conditions.map { spelled_out(it, doing) }.uniq.join(" and ") }.join("; ")
         result([refused(doing, turn.who, [[Case::OTHERWISE, :otherwise]], [], :otherwise, lines,
@@ -294,7 +296,7 @@ module Vademecum
         doing = turn.doing
         result(granted.flat_map do |kase|
           turn.nevers.filter_map do |line, never|
-            next unless against(doing, kase.conditions, never) == :sometimes
+            next unless against(turn, kase.conditions, never) == :sometimes
 
             more = never - kase.conditions
             all  = kase.conditions + more
@@ -465,34 +467,42 @@ module Vademecum
       def singles(conditions, doing) = conditions.map { [variable(it, doing)] }
       def moved_from(doing) = Vademecum.list(doing.opts[:from])
 
-      # Whether these conditions, the clauses and from: can all hold at once.
-      def can?(doing, conditions, clauses = [])
-        from = moved_from(doing)
-        possible?([*([from.map { variable([it, true], doing) }] if from.any?), *singles(conditions, doing), *clauses])
+      # Whether these conditions, the clauses and from: can all hold at once, for the who of the turn and on its budget.
+      def can?(turn, conditions, clauses = [])
+        doing, from = turn.doing, moved_from(turn.doing)
+        possible?([*([from.map { variable([it, true], doing) }] if from.any?), *singles(conditions, doing), *clauses],
+                  turn.spend)
       end
 
       # How a never made of names stands to a situation: it cannot hold there, it holds there always, or sometimes.
-      def against(doing, situation, never)
-        return :never unless can?(doing, situation + never)
+      def against(turn, situation, never)
+        return :never unless can?(turn, situation + never)
 
-        can?(doing, situation, [never.map { variable(flip(it), doing) }]) ? :sometimes : :always
+        can?(turn, situation, [never.map { variable(flip(it), turn.doing) }]) ? :sometimes : :always
       end
 
       # Whether some world makes every clause true; a clause holds when one of its [key, value, holds] does. A thing
-      # that has a role has every role it is (is:). Worlds are tried one key at a time, the keys of fewest values
-      # first, and given up as soon as a clause that names the key cannot hold any more. Each world spends one of the
-      # worlds left to this who (cases_of); when none is left, the search throws :too_many. Keys are numbered once, so
-      # that a world is an array of their values, nil while a key is open.
-      def possible?(clauses)
+      # that has a role has every role it is (is:). Worlds are tried one key at a time, the keys with the fewest values
+      # left by the clauses that name them alone first (a key that no value of fits fails at once), and given up as
+      # soon as a clause that names the key cannot hold any more. The order changes how many worlds are looked at, never
+      # the answer. Each world is paid for with spend, which throws :too_many once the worlds of this who are spent
+      # (cases_of). Keys are numbered once, so that a world is an array of their values, nil while a key is open.
+      def possible?(clauses, spend)
         return false if clauses.any?(&:empty?)
 
         keys   = clauses.flatten(1).map(&:first).uniq
+        range  = keys.map { it.is_a?(Statement) ? listed(it) : [true, false] }   # the values each key may take
         number = keys.each_with_index.to_h
         rules  = clauses.map { |clause| clause.map { |key, value, holds| [number.fetch(key), value, holds] } }
         naming = keys.each_index.map { |i| rules.select { |rule| rule.any? { it.first == i } } }
         up     = keys.map { |key| roles_above(key).filter_map { number[it] } }   # the roles this one is
         down   = keys.each_index.map { |i| keys.each_index.select { up[it].include?(i) } }
-        order  = keys.each_index.sort_by { [keys[it].is_a?(Statement) ? listed(keys[it]).size : 2, it] }
+        alone  = rules.select { |rule| rule.all? { it.first == rule.first.first } }.group_by { it.first.first }
+        left   = keys.each_index.map do |i|   # how many of its values the clauses that name the key alone leave
+          lone = alone.fetch(i, [])
+          range[i].count { |value| lone.all? { |rule| rule.any? { |_, named, holds| (value == named) == holds } } }
+        end
+        order  = keys.each_index.sort_by { [left[it], it] }
         world  = Array.new(keys.size)
         fits   = lambda do |i|
           naming[i].all? { |rule| rule.any? { |j, value, holds| world[j].nil? || (world[j] == value) == holds } } &&
@@ -502,8 +512,8 @@ module Vademecum
           next true if depth == order.size
 
           i = order[depth]
-          (keys[i].is_a?(Statement) ? listed(keys[i]) : [true, false]).any? do |value|
-            throw :too_many if (@worlds -= 1).negative?
+          range[i].any? do |value|
+            spend.()
             world[i] = value
             fits.(i) && search.(depth + 1)
           end || (world[i] = nil)
@@ -629,16 +639,16 @@ module Vademecum
       # The questions about the action, in full; how many are about what it acts on, its conditions and who acts, with
       # the commands that list them, one for each name, on rows of their own.
       def asked_near(doing)
-        about = ->(question) { Vademecum.list(question.opts[:about]) }
-        own   = lines(:question).select { about.(it).include?(doing.name) }
+        own   = questions_about(doing.name)
         names = [*reached([doing]), *permits(doing).flat_map(&:who),
                  *Vademecum.atoms([*permits(doing), *nevers(doing)].map { [it.ifs, it.unlesses] }).grep(Symbol)].uniq
-        more  = lines(:question).select { (about.(it) & names).any? } - own
-        hit   = names.select { |name| more.any? { about.(it).include?(name) } }
+        near  = names.to_h { |name| [name, questions_about(name).reject { |asked| own.any? { it.equal?(asked) } }] }
+        more  = near.values.flatten(1).uniq(&:object_id)   # each question once
+        hit   = names.select { near[it].any? }
         asked = count(more.size, "question")
         tally = if hit.one? then fit("    ", "#{asked} about :#{hit[0]} (what it acts on, a condition or who acts):", 6)
                 else
-                  tallies = hit.map { |name| "#{more.count { about.(it).include?(name) }} about :#{name}" }
+                  tallies = hit.map { |name| "#{near[name].size} about :#{name}" }
                   packed("    ", [*"#{asked} about what it acts on, its conditions or who acts".split,
                                   *items(tallies, "(", "):")], 6)
                 end

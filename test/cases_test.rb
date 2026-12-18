@@ -1,10 +1,11 @@
 # frozen_string_literal: true
 
-# The permission cases. The hand-written lists of the choir and of the accounting example, by name and in order, with
-# their words as printed; the counts of Campfire and ten of its actions by name; one small spec for every rule of what
-# gives a case and of what is left to a reading, each compared whole; how far each action stands; the names that
-# cannot be used; the shape and width of the lines; the same output twice; what the command answers for a name that
-# is not a scenario, a journey or an action.
+# The permission cases. The hand-written lists of the choir and of the accounting example, by name and in order; of
+# accounting, the words as printed compared for four actions (every case of issue and of book, the allowed case of
+# mark_paid and of let_out_accountant); the counts of Campfire and ten of its actions by name; one small spec for every
+# rule of what gives a case and of what is left to a reading, each compared whole; how far each action stands; the
+# names that cannot be used; the shape and width of the lines; the same output twice; what the command answers for a
+# name that is not a scenario, a journey or an action.
 # Run: ruby test/cases_test.rb   (TMPDIR decides where the files go)
 
 require "minitest/autorun"
@@ -707,6 +708,25 @@ class CasesTest < Minitest::Test
     assert_equal [], all(outside), "from outside the room as well"
     assert_includes flat(outside.cases), ":wave (:member, :administrator) — the nevers at #{at(2)} and #{at(3)} " \
                                          "together hold whenever this possibility does (#{at(1)})"
+    # Nevers that do not together hold everywhere: the clerk may look when the ticket is not held and is :s1 or :s2.
+    # A search that backs out of a value must leave its key open again, or it finds them holding together.
+    reset = tiny(<<~RUBY, "")
+      product :p, "a product"
+      actor :clerk, "a clerk"
+      define :ticket, "a ticket" do
+        states :s1, :s2, :s3
+        flag :held, "held"
+      end
+      action :look, "to look at a ticket", changes: :ticket, by: :clerk do
+        never if: [:held, :s1]
+        never if: [:held, :s2]
+        never if: [:held, :s3]
+        never if: :s3, unless: :held
+      end
+    RUBY
+    assert_equal %w[look.clerk.allowed look.clerk.held.s1.refused look.clerk.held.s2.refused
+                    look.clerk.held.s3.refused look.clerk.s3.not_held.refused], all(reset)
+    refute_includes flat(reset.cases), "together hold"
   end
 
   def test_a_failed_condition_is_judged_on_its_own
@@ -766,26 +786,42 @@ class CasesTest < Minitest::Test
     end
   end
 
-  # The searches for one who at one action look at a fixed number of worlds, the things of fewest values first: past
-  # them, one reading at once.
+  # The searches for one who at one action look at a fixed number of worlds, the things with the fewest values left by
+  # the lines that name them alone first: past them, one reading at once.
   def test_too_many_conditions_are_not_tried_one_by_one
     features = lambda do |count, size|
       (1..count).map { |i| "states :f#{i}, \"feature #{i}\", #{(1..size).map { "f#{i}v#{it}: \"v\"" }.join(", ")}" }
     end
+    # allow if: :p; a never on each of so many pairs of flags; and nevers that lead from :p through :q1 and :q2 back
+    # to not :p, so that the nevers together hold wherever :p does, which only a search through the pairs finds out
+    chained = lambda do |pairs|
+      tiny(<<~RUBY, "")
+        product :shop, "a shop"
+        actor :clerk, "a clerk"
+        define :box, "a box" do
+        #{[:p, *(1..pairs).flat_map { [:"a#{it}", :"b#{it}"] }, :q1, :q2].map { "  flag :#{it}, \"#{it}\"" }.join("\n")}
+        end
+        action :move, "to move a box on", changes: :box do
+          allow :clerk, if: :p
+        #{(1..pairs).map { "  never if: [:a#{it}, :b#{it}]" }.join("\n")}
+          never if: :p, unless: :q1
+          never if: :q1, unless: :q2
+          never if: [:q2, :p]
+        end
+      RUBY
+    end
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    eight = chained.(8).cases   # 92,000 worlds
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 1
+    assert_includes flat(eight), ":move (:clerk) — too many conditions to tell which can hold together"
+    seven = flat(chained.(7).cases)   # 30,750 worlds
+    assert_includes seven, "main.rb:32 and main.rb:33 together hold whenever this possibility does (main.rb:23)",
+                    "seven pairs are still worked out"
+    refute_includes seven, "too many conditions"
     # one allow line for the first value of each feature but the last, and one for every value of the last one
-    covered = lambda do |count|
-      box(features.(count, 5), [*(1..count - 1).map { "if: :f#{it}v1" }, *(1..5).map { "if: :f#{count}v#{it}" }])
-    end
-    { 8 => covered.(8), 9 => covered.(9) }.each do |count, book|
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      text = book.cases
-      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 1, count
-      assert_equal [], all(book), "#{count} features of 5 values"
-      assert_includes flat(text), ":open_box (:clerk) — too many conditions to tell which can hold together", count
-    end
-    seven = covered.(7)
-    assert_equal [*(1..6).map { "open_box.clerk.f#{it}v1.allowed" }, *(1..5).map { "open_box.clerk.f7v#{it}.allowed" }],
-                 all(seven), "7 features of 5 values are still worked out: each value of the last may, so no otherwise"
+    covered = box(features.(9, 5), [*(1..8).map { "if: :f#{it}v1" }, *(1..5).map { "if: :f9v#{it}" }])
+    assert_equal [*(1..8).map { "open_box.clerk.f#{it}v1.allowed" }, *(1..5).map { "open_box.clerk.f9v#{it}.allowed" }],
+                 all(covered), "where none of the lines holds, the last feature is left no value: it is tried first"
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     twenty = TWENTY.then { box(*it) }
     twenty.cases
@@ -800,6 +836,46 @@ class CasesTest < Minitest::Test
     twelve = box((1..12).map { "flag :f#{it}, \"flag #{it}\"" }, ["if: [#{(1..12).map { ":f#{it}" }.join(", ")}]"])
     assert_equal ["open_box.clerk.#{(1..12).map { "f#{it}" }.join(".")}.allowed",
                   *(1..12).map { "open_box.clerk.not_f#{it}.refused" }], all(twelve)
+    pairs = tiny(<<~RUBY, "")
+      product :p, "a product"
+      actor :clerk, "a clerk"
+      define :box, "a box" do
+        states :s1, :s2, :s3
+      #{(1..18).map { "  flag :f#{it}, \"flag #{it}\"" }.join("\n")}
+      end
+      action :move, "to move a box on", changes: :box, from: [:s1, :s2], to: :s3 do
+      #{(1..17).step(2).map { "  allow :clerk, if: [:f#{it}, :f#{it + 1}]" }.join("\n")}
+        allow :clerk, if: :s1
+        allow :clerk, if: :s2
+      end
+    RUBY
+    assert_equal [*(1..17).step(2).map { "move.clerk.f#{it}.f#{it + 1}.allowed" }, "move.clerk.s1.allowed",
+                  "move.clerk.s2.allowed"], all(pairs),
+                 "from: and the lines of :s1 and :s2 leave the state no value where none holds: it goes first, so no " \
+                 "otherwise, at once"
+    # 29 of 30 states under from:, two lines, five pairs of flags and a chain of nevers from :p back to not :p: the
+    # state, of 29 values left, goes last, and the search through the flags ends long before it
+    lost = tiny(<<~RUBY, "")
+      product :shop, "a product"
+      actor :clerk, "a clerk"
+      define :box, "a box" do
+        states #{(1..30).map { ":s#{it}" }.join(", ")}
+      #{%w[p z a1 b1 a2 b2 a3 b3 a4 b4 a5 b5 q1 q2 q3].map { "  flag :#{it}, \"#{it}\"" }.join("\n")}
+      end
+      action :move, "to move a box on", changes: :box, from: [#{(1..29).map { ":s#{it}" }.join(", ")}], to: :s30 do
+        allow :clerk, if: :p
+        allow :clerk, if: :z
+      #{(1..5).map { "  never if: [:a#{it}, :b#{it}]" }.join("\n")}
+        never if: :p, unless: :q1
+        never if: :q1, unless: :q2
+        never if: :q2, unless: :q3
+        never if: [:q3, :p]
+      end
+    RUBY
+    assert_equal ["move.clerk.z.allowed", "move.clerk.otherwise.refused",
+                  *(1..5).map { "move.clerk.z.a#{it}.b#{it}.refused" },
+                  *%w[z.p.not_q1 z.q1.not_q2 z.q2.not_q3 z.q3.p].map { "move.clerk.#{it}.refused" }], all(lost)
+    assert_includes flat(lost.cases), "together hold whenever this possibility does (main.rb:22)"
   end
 
   # How far an action stands, from the scenarios that use it, in every view.

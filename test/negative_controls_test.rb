@@ -265,6 +265,8 @@ class NegativeControlsTest < Minitest::Test
      "example net: 0.99r, rate: \"0.23\",", ["the formula of :vat could not calculate this example (TypeError"]],
     ["about: a string", :campfire, "setup.rb", "about: :outgoing_mail\n", "about: \"outgoing_mail\"\n",
      ["about: \"outgoing_mail\" is not a name; a symbol goes here"]],
+    ["about: nil in a list", :campfire, "setup.rb", "about: :outgoing_mail\n", "about: [:outgoing_mail, nil]\n",
+     ["about: nil is not a name; a symbol goes here"]],
     ["role is: a string", :campfire, "main.rb", "is: :member", "is: \"member\"",
      ["is: \"member\" is not a name; a symbol goes here"]],
     # limit, per:, setting, default:, question
@@ -458,6 +460,29 @@ class NegativeControlsTest < Minitest::Test
     said = Vademecum.load(File.join(ROOT, SPECS.fetch(:campfire))).said
     assert said.all? { Ractor.shareable?(it) }
     assert_raises(FrozenError) { said.first.opts[:about] = :x }
+  end
+
+  # What a Book keeps of its own lookups, once every answer has asked them, is frozen all the way down, so that no
+  # answer can change a later one. A memo fills as it is asked, so only what it holds is looked at; a statement is
+  # the spec's own, frozen by the loader (a formula is code).
+  def test_what_a_book_keeps_is_frozen
+    older = %i[@said @files @intro @inner @gaps @permissions @idle]   # set when it is built, or not memos of lookups
+    frozen = lambda do |value|
+      case value
+      when Vademecum::Statement then true
+      when Hash then value.values.all?(&frozen)
+      when Array then value.frozen? && value.all?(&frozen)
+      when Data then value.frozen? && value.to_h.values.all?(&frozen)
+      else value.frozen?
+      end
+    end
+    SPECS.each_value do |spec|
+      book = Vademecum.load(File.join(ROOT, spec))
+      [book.summary, book.gaps_report, book.status, book.stats, book.draw, book.sketch, book.cases]
+      kept = book.instance_variables - older
+      assert_operator kept.size, :>=, 10, spec
+      assert_empty kept.reject { frozen.(book.instance_variable_get(it)) }, spec
+    end
   end
 
   private

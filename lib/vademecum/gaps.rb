@@ -12,10 +12,12 @@ module Vademecum
 
   class Book
     def gaps  = @gaps ||= [*uncreated, *no_leaving, *open_door, *orphans, *one_sided, *unreachable, *unnamed, *no_scenario]
-    def asked(gap) = lines(:question).select { Vademecum.list(it.opts[:about]).include?(gap.name) }
+    def asked(gap) = questions_about(gap.name)
 
     # The actions and events that do this to the thing, and the effects that say so.
-    def touching(key, thing) = lines(:action, :event, :effect).select { it.opts[key] == thing }
+    def touching(key, thing)
+      ((@touching ||= {})[key] ||= grouped(lines(:action, :event, :effect)) { it.opts[key] }).fetch(thing, [])
+    end
 
     private
       def gap(kind, name, line, detail) = Gap.new(kind:, name:, line:, detail:)

@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "did_you_mean"
 require "rbconfig"
 
 # Loads a spec written in the words of docs/words.md. A spec file is Ruby made of bare words: Kernel#load runs
@@ -35,6 +34,7 @@ module Vademecum
               in_progress: "agreed, the owner said to build it; the system does not do it yet" }.freeze
   FREE    = %i[kinds states example].freeze   # their keywords are values or inputs, not options
   FIXED   = %i[creator own].freeze            # condition words that are not names of the spec
+  GEMS    = %i[gem gem_original_require].freeze   # what RubyGems adds to Ruby's own; bin/vademecum leaves it out
   MAIN    = "main.rb"                         # in a spec of several files: the one that describes the product
   TIME    = %i[seconds minutes hours days].freeze
   UNITS   = (TIME + %i[characters kilobytes attempts requests queries]).freeze
@@ -133,12 +133,17 @@ module Vademecum
     def atoms(value) = [value].flatten.flat_map { it.is_a?(Hash) ? atoms(it.to_a) : [it] }
     def either(them) = [*them[..-3], them.last(2).join(" or ")].join(", ")   # "a, b or c"
 
-    # A likely meant name: a near spelling, or else a longer name it starts (:admin, :administrator).
+    # A likely meant name: a near spelling, or else a longer name it starts (:admin, :administrator). The spelling
+    # checker is required here, where it is used: without RubyGems Ruby does not load it at the start. A Ruby that
+    # cannot load it gives no hint, and nothing else changes.
     def hint(word, among)
+      require "did_you_mean"
       words, word = among.map(&:to_s).uniq, word.to_s
       match = DidYouMean::SpellChecker.new(dictionary: words).correct(word).first ||
               (words.find { it.start_with?(word) } if word.size >= 3)
       match ? " Did you mean :#{match}?" : ""
+    rescue LoadError
+      ""
     end
 
     def unknown(value, among, what)
@@ -182,7 +187,7 @@ module Vademecum
           here = "#{shown}:#{node.location.start_line}"
           case node
           in _ if word?(node) then next
-          in Prism::CallNode[receiver: nil, name:] unless TOPLEVEL_BINDING.receiver.respond_to?(name, true)
+          in Prism::CallNode[receiver: nil, name:] unless ruby?(name)
             raise Error, "#{here}: #{no_word(name)}"   # not Ruby's own: most likely a misspelt word
           else
             raise Error, "#{here}: this is #{code(node)}, not a statement of a spec, and no file was run. " \
@@ -193,9 +198,12 @@ module Vademecum
 
       def word?(node) = node.is_a?(Prism::CallNode) && node.receiver.nil? && Vocabulary.method_defined?(node.name)
 
+      # A method of Ruby's own at the top level of a file, with or without RubyGems: Ruby code, not a misspelt word.
+      def ruby?(name) = TOPLEVEL_BINDING.receiver.respond_to?(name, true) || GEMS.include?(name)
+
       # Not a word and not Ruby's own, but near enough to a word that the message for it would say "Did you mean …?".
       def near_miss?(node)
-        node.is_a?(Prism::CallNode) && node.receiver.nil? && !TOPLEVEL_BINDING.receiver.respond_to?(node.name, true) &&
+        node.is_a?(Prism::CallNode) && node.receiver.nil? && !ruby?(node.name) &&
           !hint(node.name, Vocabulary.instance_methods).empty?
       end
       def stray(remedy) = "Every .rb file under the directory given must be a spec file: #{remedy}, or give the " \

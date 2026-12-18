@@ -6,7 +6,8 @@
 
 # What a project sets up for its own Ruby must not steer the Ruby chosen here: bundle exec, for one, leaves RUBYOPT
 # loading Bundler with a Gemfile that may pin another Ruby. mise, and whatever this script starts, is told not to
-# install a Ruby that is missing.
+# install a Ruby that is missing. Ruby starts without RubyGems (--disable-gems): vademecum needs no gem, so no gem
+# installed here can stand in for the library that comes with Ruby, and the start is faster.
 unset RUBYOPT RUBYLIB GEM_HOME GEM_PATH RUBYGEMS_GEMDEPS BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION
 export MISE_NOT_FOUND_AUTO_INSTALL=false
 unset CDPATH   # so that cd takes the paths below as they are written
@@ -45,7 +46,7 @@ if command -v mise >/dev/null 2>&1; then
   home=$(cd / && mise where ruby@4.0 2>/dev/null </dev/null)
   case $home in /*) [ -x "$home/bin/ruby" ] || home= ;; *) home= ;; esac
   if [ -n "$home" ]; then
-    "$home/bin/ruby" "$program" "$@"
+    "$home/bin/ruby" --disable-gems "$program" "$@"
     code=$?
     case $code in 126|127) ;; *) exit $code ;; esac
     broken="the Ruby 4.0 that mise has installed ($home/bin/ruby) does not start, and "
@@ -58,7 +59,7 @@ fi
 #    and what the shim says, with its exit code, would pass for vademecum's. The program turns away a Ruby older
 #    than 3.4 itself.
 if ruby=$(command -v ruby); then
-  "$ruby" --disable-gems -e exit </dev/null >/dev/null 2>&1 && exec "$ruby" "$program" "$@"
+  "$ruby" --disable-gems -e exit </dev/null >/dev/null 2>&1 && exec "$ruby" --disable-gems "$program" "$@"
   printf '%s\n' >&2 "vademecum cannot run here: ${broken}the ruby on the path ($ruby) does not start; a version"\
 " manager may offer a Ruby that is not installed." "$setup"
   exit 69

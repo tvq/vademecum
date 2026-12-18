@@ -17,6 +17,10 @@ module Vademecum
             scenario: [%i[scenario], "a scenario"] }.freeze
 
   # A loaded spec: what it says, and whether it holds together.
+  #
+  # Once built, what it says does not change. What is looked up again and again (the statements of a word, the names
+  # of a sort, what stands in a block, the roles a role is) is worked out the first time it is asked for and kept:
+  # each memo is written once and frozen, so that an answer does not read the whole spec again for every name it meets.
   class Book
     attr_reader :said, :files
 
@@ -24,24 +28,27 @@ module Vademecum
       @said, @files = said, files
       @intro = said.select { NAMING.include?(it.word) }.group_by(&:name)
       @inner = said.group_by(&:within)
-      @local = said.select { it.within && ENTITY.include?(it.within.word) }.flat_map { locals_in(it) }
+      @local = said.select { it.within && ENTITY.include?(it.within.word) }.flat_map { locals_in(it) }.freeze
     end
 
     def intro(name)              = @intro[name]&.first
     def sort(name)               = intro(name)&.word
-    def names(*words)            = @intro.keys.select { words.include?(sort(it)) }
-    def inner(outer, word = nil) = @inner.fetch(outer, []).select { word.nil? || it.word == word }
-    def lines(*words)            = said.select { words.include?(it.word) }
+    def names(*words)            = (@names ||= {})[words] ||= @intro.keys.select { words.include?(sort(it)) }.freeze
+    def inner(outer, word = nil)
+      ((@inside ||= {}.compare_by_identity)[outer] ||= {})[word] ||=
+        @inner.fetch(outer, []).select { word.nil? || it.word == word }.freeze
+    end
+    def lines(*words)            = (@lines ||= {})[words] ||= said.select { words.include?(it.word) }.freeze
     def thing_of(doing)          = doing.opts.slice(*CRUD).values.first
-    def creating(thing)          = lines(:action).select { it.opts[:creates] == thing }
+    def creating(thing)          = (@creating ||= grouped(lines(:action)) { it.opts[:creates] }).fetch(thing, [])
     # What an action that creates a thing says the new one is: the names under if:, in its header or on an allow line.
     def given(maker) = [maker, *inner(maker, :allow)].flat_map { Vademecum.list(it.opts[:if]) }.grep(Symbol)
     # What a thing may be from the start: every starts_as, and what an action that creates it says the new thing is.
     def born(entity) = inner(entity, :starts_as).flat_map(&:args) + creating(entity.name).flat_map { given(it) }
     def crud_of(doing)           = doing.opts.slice(*CRUD).keys.first
-    def locals(name = nil)       = @local.select { name.nil? || it.name == name }
+    def locals(name = nil)       = name.nil? ? @local : local_names.fetch(name, [])
     def roles(actor)             = intro(actor) ? inner(intro(actor), :role).map(&:name) : []
-    def steps(action)            = lines(:step).select { it.args[1] == action }
+    def steps(action)            = (@steps ||= grouped(lines(:step)) { it.args[1] }).fetch(action, [])
     # How far the scenarios whose steps use an action have come: :done when one of them has no status:, else
     # :in_progress when one is in progress, else :draft; :none when no step uses it (an action outside the scenarios).
     def standing(action)
@@ -58,11 +65,19 @@ module Vademecum
       parts_of(story).flat_map { inner(it, :step) }.map { it.args[1] }.grep(Symbol).uniq.map { intro(it) }
     end
     # Who acts: each actor that has no roles, and each role, in the order of the spec.
-    def acting = lines(:actor).flat_map { roles(it.name).empty? ? [it.name] : roles(it.name) }
+    def acting = @acting ||= lines(:actor).flat_map { roles(it.name).empty? ? [it.name] : roles(it.name) }.freeze
     def creator?(thing)          = creating(thing).any?
     def ownable?(thing)          = sort(thing) == :actor || intro(thing)&.opts&.key?(:of)
-    def effects(doing)           = inner(doing, :effect) + lines(:effect).select { !it.within && it.name == doing.name }
-    def known?(name)             = @intro.key?(name) || @local.any? { it.name == name }
+    def effects(doing)
+      inner(doing, :effect) + (@apart ||= grouped(lines(:effect).reject(&:within), &:name)).fetch(doing.name, [])
+    end
+    def known?(name)             = @intro.key?(name) || local_names.key?(name)   # nil, or no symbol, is no name
+    # The questions whose about: names it, in the order of the spec.
+    def questions_about(name)
+      (@asked ||= lines(:question).each_with_object({}) do |question, found|
+        Vademecum.list(question.opts[:about]).uniq.each { (found[it] ||= []) << question }
+      end.each_value(&:freeze)).fetch(name, [])
+    end
 
     # The statement that says a value of an entity (its kinds or states line, its flag), or nil: two values said on one
     # line are of one family, and the entity has one of them at a time.
@@ -70,20 +85,22 @@ module Vademecum
 
     # Kinds, states, feature values and flags of an entity; for an actor also its roles.
     def values(entity, sorts = VALUES)
-      @local.select { it.owner == entity && sorts.include?(it.sort) }.map(&:name) +
+      (@owned ||= grouped(@local, &:owner)).fetch(entity, []).select { sorts.include?(it.sort) }.map(&:name) +
         (sorts.include?(:role) ? roles(entity) : [])
     end
 
     # The role, then whoever it also is (is:), and last the actor it is a role of.
     def lineage(who)
-      chain = [who]
-      while (line = intro(chain.last))&.word == :role && (up = line.opts[:is]) && !chain.include?(up)
-        chain << up
+      (@lineage ||= {})[who] ||= begin
+        chain = [who]
+        while (line = intro(chain.last))&.word == :role && (up = line.opts[:is]) && !chain.include?(up)
+          chain << up
+        end
+        (intro(who)&.word == :role ? [*chain, intro(who).within.name] : chain).freeze
       end
-      intro(who)&.word == :role ? [*chain, intro(who).within.name] : chain
     end
 
-    def heirs(who) = names(:role).select { it != who && lineage(it).include?(who) }
+    def heirs(who) = (@heirs ||= {})[who] ||= names(:role).select { it != who && lineage(it).include?(who) }.freeze
 
     # The place a thing lives in, following in:. The place itself for a place.
     def place_of(thing, seen = [])
@@ -101,10 +118,13 @@ module Vademecum
     end
 
     def permits(action)
-      header = Vademecum.list(action.opts[:by])
-      (header.any? ? [action] : inner(action, :allow)).map do |line|
-        Permit.new(who: header.any? ? header : line.args, ifs: Vademecum.list(line.opts[:if]),
-                   unlesses: Vademecum.list(line.opts[:unless]), also_outside: line.opts[:also_outside] == true, line:)
+      (@permits ||= {}.compare_by_identity)[action] ||= begin
+        header = Vademecum.list(action.opts[:by])
+        Ractor.make_shareable((header.any? ? [action] : inner(action, :allow)).map do |line|
+          Permit.new(who: header.any? ? header : line.args, ifs: Vademecum.list(line.opts[:if]),
+                     unlesses: Vademecum.list(line.opts[:unless]), also_outside: line.opts[:also_outside] == true,
+                     line:)
+        end)
       end
     end
 
@@ -128,6 +148,11 @@ module Vademecum
     end
 
     private
+      # For a memo: the list grouped by a key, each group in the order of the list, and frozen.
+      def grouped(list, &key) = list.group_by(&key).each_value(&:freeze)
+      # The names in entities, each with the lines that say it.
+      def local_names = @local_names ||= grouped(@local, &:name)
+
       def locals_in(line)
         found =
           case line.word
@@ -198,9 +223,9 @@ module Vademecum
         words, what = SORTS.fetch(sort)
         Vademecum.list(value).flat_map do |name|
           next ["#{line.at}: #{name.inspect} is not a name; a symbol goes here"] unless name.is_a?(Symbol)
+          next [] if words.include?(sort(name))   # one of names(*words), without going through all of them
 
-          among = names(*words)
-          among.include?(name) ? [] : ["#{line.at}: :#{name} is not #{what}.#{Vademecum.hint(name, among)}"]
+          ["#{line.at}: :#{name} is not #{what}.#{Vademecum.hint(name, names(*words))}"]
         end
       end
 
@@ -223,11 +248,10 @@ module Vademecum
 
       def check(line)
         about = FREE.include?(line.word) ? [] : Vademecum.list(line.opts[:about]).reject { known?(it) }
-        all = @intro.keys + locals.map(&:name)
         about.map do
           next "#{line.at}: about: #{it.inspect} is not a name; a symbol goes here" unless it.is_a?(Symbol)
 
-          "#{line.at}: :#{it} is not a name in the spec.#{Vademecum.hint(it, all)}"
+          "#{line.at}: :#{it} is not a name in the spec.#{Vademecum.hint(it, @intro.keys + locals.map(&:name))}"
         end +
           case line.word
           when :role        then role(line)
