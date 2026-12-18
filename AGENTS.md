@@ -17,9 +17,9 @@ The tool is `bin/vademecum`. It needs no gems and finds its own Ruby: the Ruby 4
 `ruby` on the path, 3.4 or newer. Exit code 69 means vademecum cannot run here, and the message says why (no Ruby
 3.4 or newer, a `ruby` on the path that does not start, no Prism, its own files not found); it is neither a mistake
 in the spec nor a fault to work around in the spec (see the [README](README.md#install)). Inside a project `DIR` can
-be left out: the tool reads `vademecum/` in the current directory (`vademecum check`). In `covered`, and in
-`draw map` or `sketch map` with one argument after `map`, the last argument is `DIR` only when written as a path
-(`./vademecum`); otherwise it is a name. Run it without arguments for help.
+be left out: the tool reads `vademecum/` in the current directory (`vademecum check`). In `covered`, in `cases`
+with one argument, and in `draw map` or `sketch map` with one argument after `map`, the last argument is `DIR` only
+when written as a path (`./vademecum`); otherwise it is a name. Run it without arguments for help.
 
 ## If you are changing vademecum itself
 

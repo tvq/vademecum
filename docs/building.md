@@ -11,8 +11,9 @@ about similar products, not from what the existing code happens to do, not from 
 
 Ask the tool before you interpret the files yourself. It resolves every name, follows roles that include other
 roles, and states things no single line states, such as the gate of a place. Run it from the root of the project:
-without a directory it reads the spec in `vademecum/` there (another directory goes last, as `DIR`; after `covered`
-it is written as a path, with a slash, as in `./spec`, because a bare word there is a scenario).
+without a directory it reads the spec in `vademecum/` there (another directory goes last, as `DIR`; after `covered`,
+and after `cases` with one argument, it is written as a path, with a slash, as in `./spec`, because a bare word there
+is a name).
 
 ```
 vademecum about NAME       everything about a name: its definition, who creates, reads, changes and deletes it,
@@ -22,6 +23,7 @@ vademecum may ACTOR        everything this actor or role may do
 vademecum scenario NAME    a scenario or a journey as a story: each step with what it means, when it is allowed,
                            when never and what follows; the events, rules, limits and questions along the way
 vademecum gaps             where the spec is silent
+vademecum cases [NAME]     the permission cases of the spec, or of a scenario, a journey or an action
 ```
 
 The tool needs no gems and finds its own Ruby (the Ruby 4.0 that mise has installed, or else `ruby` on the path, 3.4
@@ -138,6 +140,42 @@ those goes too.
 - **Limits** carry numbers and units. Take the number from the spec, not from a constant in older code.
 - A **rule** with a `formula` comes with examples that the tool has already checked against the formula. They are
   your first unit tests.
+
+## Permission cases, one test each
+
+`vademecum cases` (of the whole spec, or `vademecum cases NAME` for a scenario, a journey or an action) lists, from
+who may do what, the cases the system must pass, each under a name that stays while the statements it comes from stay
+as written: `book.accountant.issued.allowed`, `book.accountant.not_issued.refused`, `book.accountant.outside.refused`,
+`book.owner.refused`. The words after each name say who tries, in which situation, and whether the system carries the
+action out. The head of the list says what to do with them, in these words:
+
+Write one test per case, with its name in the test's title or in a comment. The one named tries the action in the
+situation its words give (the name carries only part of it), and the system carries it out (allowed) or does not
+(refused). A refused case starts from an allowed case of the same action and makes true what its words say; whatever
+they do not name stays as in that allowed case, as far as the spec lets it. Its test counts only next to a passing
+test of that allowed case.
+
+- The one named is that actor, or has that role and the roles it is (`is:`), and no other role. Where a role is also
+  another, the words say whom a refusal is about: "`:member` who is not `:administrator` may not" is a member without
+  the administrator's role.
+- The name stands verbatim, in a title or a comment: a dot cannot stand in an identifier in most languages. An
+  `allowed` test checks that the action is carried out, a `refused` test that nothing was carried out: a refusal
+  alone passes on a system that does nothing.
+- A question about the action, about what it acts on, about a name in its conditions or about who acts holds all the
+  cases of the action until the owner answers: write no test under them yet. The tool prints the questions about the
+  action in full, and counts the others, with `vademecum about NAME` for each name they are about.
+- An action with no standing line under it (none of the three below) is used by a scenario the system does: its
+  cases are built and tested now.
+- The cases of a scenario in progress (`of scenarios in progress`) are built and tested with that scenario.
+- The cases of no scenario (`of no scenario`) are stated as fact, as everything in the spec is: test them, and report
+  the gap to the owner.
+- The cases of a draft (`of drafts only`) are not built and not tested. A draft's change to an action that exists
+  (an `allow` or a `never` added) reads as what the system does today, which is why that change stays on a branch
+  ([A new feature, written now and built later](#a-new-feature-written-now-and-built-later)).
+- A case whose situation the built system cannot produce is reported to the owner, not given an empty test.
+- What is listed under "Left to a reading" (a condition written as a sentence, and the forms the list names) has no
+  case: read it in the spec, and where it is not clear, ask the owner and wait. What follows an action, rules and
+  limits give no cases at all; their tests are yours to write from the spec.
 
 ## What the spec does not tell you
 

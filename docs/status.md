@@ -41,6 +41,13 @@ This is an early version. The vocabulary has gone through four rounds and may st
 - **The marks and the status** (`status: :draft` and `status: :in_progress` on a scenario, `vademecum status`, and
   the plugin's hook that prints it when a session starts): new, and untried in use.
 - **The sketches** (`vademecum sketch`, the drawings as plain text for a terminal): new, and untried in use.
+- **The permission cases** (`vademecum cases`): the cases of the choir in the README and all 27 of the accounting
+  example are tested by name and in order against lists written by hand; of accounting, the words as printed are
+  compared for four actions (every case of `issue` and of `book`, the allowed case of `mark_paid` and of
+  `let_out_accountant`). Campfire's by their counts and by ten of its actions by name. Each form of condition that
+  gives a case, and each form left to a reading, is tested on a small spec, with the whole list of its cases; so are
+  nevers that together hold wherever a possibility does, and conditions too many to work out at once. New, and
+  untried in use: no builder has written tests under them yet.
 
 ## Known weaknesses
 
@@ -65,9 +72,20 @@ This is an early version. The vocabulary has gone through four rounds and may st
   names you give it, and does not read the marks.
 - The mark stands on scenarios only. An action, a rule or an event written for a draft carries none and reads as
   fact: `vademecum who` answers for an action of a draft as if the system did it.
+- The name of a permission case is made of the names of its conditions in the order the line says them: reordering
+  `if: [:closed, :creator]` renames the case, and a test under the old name no longer matches.
+- Permission cases come only from who may do what. A condition written as a sentence, `unless:` with a list, a
+  condition on another thing with a list or several pairs, and a setting whose default is not `true` or `false` are
+  left to a reading; so are some cases of acting from outside a place (the list says which).
+- Where the thing of an action lives inside a place that is itself inside a place, or an `in:` on the way up is
+  a list, the tool does not work out which belonging the action takes: only who is not named gets cases, and the rest
+  is left to a reading.
+- The tool does not always tell whether the situation of a case can arise: a creator, an owner or a member that the
+  names of the spec never allow still gets cases. A builder reports such a case to the owner.
 - The Campfire example was derived from code and never confirmed by its owner. It has 37 gaps and 22 questions.
 
 ## Not built yet
 
-An export of the spec as data, generators for issues and end-to-end tests, coverage read from real tests, the marks
-in the answers of `who`, `may` and `about` an action and in the drawings, and `covered` set against the marks.
+An export of the spec as data, generators for issues and end-to-end tests, coverage read from real tests (the tool
+lists the permission cases and does not read whether a test carries them), the marks in the answers of `who`, `may`
+and `about` an action and in the drawings, and `covered` set against the marks.

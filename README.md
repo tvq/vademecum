@@ -168,8 +168,8 @@ How far that has been tried: under an earlier version of the guide, two agents e
 Campfire example, a team chat product, alone, from the same spec, and agreed on all 76 permission checks; they
 differed only where the spec lists an open question. What follows an action is written as a sentence, and builders
 agree on it only as far as the sentence is unambiguous. An agent is not a library. It does not do the same thing
-every time, and nothing here checks the code against the spec: only your project's end-to-end test of each scenario
-does, and vademecum neither writes nor reads it.
+every time, and nothing here checks the code against the spec: only your project's tests do. vademecum lists the
+permission cases they should carry (`vademecum cases`) and neither writes nor reads the tests.
 
 Three opinions run through vademecum:
 
@@ -236,6 +236,9 @@ as plain text for a terminal.
 - vademecum is not a service and runs no agents. It talks to no tracker and writes no tasks or tests; splitting the
   work into tasks is yours. It does not check the code against the spec: you name the scenarios you have covered
   (say, by tests), and `vademecum covered` says their share and what is missing.
+- `vademecum cases` lists the permission cases a system must pass, one test under each name, from who may do what.
+  It is new and untried in use. What follows an action, rules and limits give no cases; a condition written as
+  a sentence is listed apart, for a person to read.
 - An early version: the vocabulary may still change. A spec that loads may still be wrong: the tool checks that
   names connect, not that sentences are true.
 - No conversation with a real person has been tried. Spec first was tried once, on an invented system with
@@ -271,10 +274,10 @@ starts.
 ## Commands
 
 In a project the tool reads the spec in `vademecum/`; a spec elsewhere goes last, as `DIR`. It answers with `check`,
-`status`, `about`, `who`, `may`, `scenario`, `gaps`, `covered` and `stats`, and draws with `draw` and `sketch`. What
-each one answers: [`docs/words.md`](docs/words.md#what-the-tool-answers), or `vademecum` with no arguments. Exit
-codes: 0 answered (also "not stated"), 1 the spec does not load, 2 the spec does not know the name, 64 wrong usage,
-69 vademecum cannot run here.
+`status`, `about`, `who`, `may`, `scenario`, `gaps`, `covered`, `cases` and `stats`, and draws with `draw` and
+`sketch`. What each one answers: [`docs/words.md`](docs/words.md#what-the-tool-answers), or `vademecum` with no
+arguments. Exit codes: 0 answered (also "not stated"), 1 the spec does not load, 2 the spec does not know the name,
+64 wrong usage, 69 vademecum cannot run here.
 
 From a clone, try them on the [examples](examples/README.md): `bin/vademecum status examples/campfire` shows the
 22 open questions in the spec of a whole team chat product, 10 files and 322 statements, derived from its code and

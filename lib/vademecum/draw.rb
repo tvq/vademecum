@@ -141,10 +141,10 @@ module Vademecum
       # Who may do what: one column per actor or role, one row per action, [action, cells] with a cell "yes", "if" or
       # empty. The conditions are in `who ACTION`.
       def grid
-        columns = lines(:actor).flat_map { roles(it.name).empty? ? [it.name] : roles(it.name) }
+        columns = acting
         rows = lines(:action).map do |doing|
           [doing, columns.map do |who|
-            mine = permits(doing).select { (it.who & lineage(who)).any? }
+            mine = permits_for(doing, who)
             mine.empty? ? "" : (mine.any? { it.ifs.empty? && it.unlesses.empty? } ? "yes" : "if")
           end]
         end
