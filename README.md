@@ -213,6 +213,7 @@ In a project the tool reads the spec in `vademecum/`; a spec elsewhere goes last
 | `vademecum gaps` | The gaps, by kind |
 | `vademecum covered SCENARIO…` | Given the scenarios you have covered (say, by tests): their share, what is missing |
 | `vademecum draw` | Every diagram as one Markdown document; `draw scenario\|states\|map` draws one |
+| `vademecum sketch` | The same drawings as plain text, for a terminal; `sketch scenario\|states\|map` prints one |
 
 The rest, and how a name is told from `DIR`: [`docs/words.md`](docs/words.md#what-the-tool-answers), or `vademecum`
 with no arguments. Exit codes: 0 answered (also "not stated"), 1 the spec does not load, 2 the spec does not know

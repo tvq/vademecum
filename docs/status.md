@@ -40,6 +40,7 @@ This is an early version. The vocabulary has gone through four rounds and may st
   the 14 open questions. The hand-over to a later builder was not tried.
 - **The marks and the status** (`status: :draft` and `status: :in_progress` on a scenario, `vademecum status`, and
   the plugin's hook that prints it when a session starts): new, and untried in use.
+- **The sketches** (`vademecum sketch`, the drawings as plain text for a terminal): new, and untried in use.
 
 ## Known weaknesses
 

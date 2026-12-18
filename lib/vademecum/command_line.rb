@@ -6,11 +6,14 @@ module Vademecum
   # The command line: which command, which names, which spec; the answer goes to out, a refusal to err, and the exit
   # code is returned. cli.rb runs it; requiring this file runs nothing.
   module CommandLine
+    SKETCH = "sketch"   # the command that prints the drawings as plain text; its name is in this one place
+
     USAGE = <<~TEXT
       Usage: vademecum COMMAND [NAME…] [DIR]
       DIR is the directory of the spec, or one file; without it, vademecum/ in the current directory. In covered, and
-      in draw map with one argument after map, the last argument is DIR only when it is written as a path (with a /,
-      as in ./spec, or . or ..); otherwise it is a name. After draw, scenario, states and map name the kind of drawing.
+      in draw map or #{SKETCH} map with one argument after map, the last argument is DIR only when it is written as a
+      path (with a /, as in ./spec, or . or ..); otherwise it is a name. After draw and #{SKETCH}, scenario, states and
+      map name the kind of drawing.
         check [DIR]                whether it loads and is consistent; how many gaps; what waits, in numbers
         about NAME [DIR]           all about a name: definition; who creates, reads, changes, deletes; rules, limits, questions
         who ACTION [DIR]           who may and under what condition, also the gate of the place
@@ -24,6 +27,8 @@ module Vademecum
         draw scenario NAME [DIR]   one diagram: a scenario or a journey
         draw states NAME [DIR]     one diagram: the states of an entity and what changes them
         draw map [NAME] [DIR]      one diagram: what lives where in the product, an area or a place
+        #{"#{SKETCH} [DIR]".ljust(26)} every drawing as plain text for a terminal, one after another
+        #{"#{SKETCH} KIND [NAME] [DIR]".ljust(26)} one of them, as after draw: scenario NAME, states NAME, map [NAME]
       Exit codes: 0 answered (also "not stated"), 1 the spec does not load, 2 the spec does not know a name,
       64 wrong usage, 69 vademecum cannot run here (the message says why).
     TEXT
@@ -65,6 +70,7 @@ module Vademecum
                  when "covered"  then book.covered(*names)
                  when "stats"    then book.stats
                  when "draw"     then book.draw(*names)
+                 when SKETCH     then book.sketch(*names)
                  end)
         0
       rescue Vademecum::Unknown => error
@@ -76,15 +82,17 @@ module Vademecum
 
     # [command, names as symbols, DIR or nil, the last argument when only the want of a slash made it a name], or nil
     # when the arguments fit no command. Where their number decides, it decides alone. Where it cannot (covered, and
-    # draw map with one argument after map), the last argument is DIR only when it is written as a path.
+    # draw map with one argument after map), the last argument is DIR only when it is written as a path. The
+    # arguments of the plain-text sketch are read as those of draw.
     def self.parse(args)
       command, *rest = args
+      verb  = command == SKETCH ? "draw" : command                           # a sketch is asked for as a drawing
       kind  = rest.first&.delete_prefix(":")&.to_sym                         # the kind of drawing, after draw
       path  = rest.last&.then { it.include?("/") || %w[. ..].include?(it) }  # the last argument is written as a path
-      open  = command == "covered" || (command == "draw" && kind == :map && rest.size == 2)   # the count cannot tell
+      open  = verb == "covered" || (verb == "draw" && kind == :map && rest.size == 2)   # the count cannot tell
       split = ->(given) { given ? [rest[...-1], rest.last] : [rest, nil] }    # [names, DIR]
       names, dir =
-        case [command, rest.size]
+        case [verb, rest.size]
         in ["check" | "gaps" | "status" | "stats", 0 | 1]        then split.(rest.size == 1)
         in ["about" | "who" | "may" | "scenario", 1 | 2]         then split.(rest.size == 2)
         in ["covered", _]                                        then split.(path)
