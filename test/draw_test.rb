@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 # The drawings: every scenario, journey, life and map of both examples comes out as a Mermaid diagram of the right
-# kind, and a sentence cannot break the diagram it is written into. Whether Mermaid accepts the text is checked by
-# rendering it (see docs/visualizing.md), not here.
+# kind, and no name or sentence can break the diagram it is written into or add to it a statement, a link, markup,
+# math, an icon or a directive of its own. Whether Mermaid accepts the text is checked by rendering it (see
+# docs/visualizing.md), not here.
 # Run: ruby test/draw_test.rb   (TMPDIR decides where the files go)
 
 require "minitest/autorun"
@@ -13,6 +14,86 @@ class DrawTest < Minitest::Test
   ROOT     = File.expand_path("..", __dir__)
   CAMPFIRE = Vademecum.load(File.join(ROOT, "examples", "campfire"))
   BOOKS    = [CAMPFIRE, Vademecum.load(File.join(ROOT, "examples", "accounting"))].freeze
+  # Every line draw writes after the first: an id is letters, digits and _, a quoted label holds no quote, and the rest
+  # of a line is the text of its label.
+  STATEMENT = /\A\ {2,}(?:actor\ p_\w+\ as\ |participant\ p_\w+\ as\ |p_\w+->>p_\w+:\ |
+                        Note\ (?:over|right\ of)\ p_\w+:\ |(?:s_\w+|any)\ -->\ s_\w+:\ |note\ right\ of\ s_\w+:\ ).*\z |
+               \A\ {2,}(?:subgraph\ [gna]_\w+\["[^"]*"\]|direction\ TB|end|[jg]_\w+\ -->\ [jg]_\w+|
+                        [jn]_\w+(?:\["[^"]*"\]|\(\["[^"]*"\]\))|n_\w+\ (?:--\ "[^"]*"\ -->|-\.\ "[^"]*"\ \.->)\ n_\w+|
+                        state\ "[^"]*"\ as\ (?:s_\w+|any)|\[\*\]\ -->\ s_\w+)\z/x
+  # A spec whose names and sentences try to end their line or their label and add a click, a link, a style, a
+  # directive or markup to the drawing they stand in.
+  INJECT = { "main.rb" => <<~'SPEC', "zone.rb" => <<~'SPEC' }.freeze
+    product :"shop<a href=https://e.x/s>", "a shop\n  click p_x href \"https://e.x/p\""
+    actor :"buyer\n  click p_buyer href \"https://e.x/b\"", "somebody who buys" do
+      role :"vip<b>\"]\n  style n_x fill:red", "a buyer who comes often"
+    end
+    external :"bank%%{init: {\"theme\": \"dark\"}}%%", "a bank"
+    external :"post\r  link p_shop: Home @ https://e.x/cr", "a post office, whose name holds a carriage return alone"
+    define :"a b", "a name that is not a word"
+    define :a_b, "a word that the name before it is nearly"
+    define :x612062, "a word that holds the bytes of a name in hex"
+    place :"stall\"]\r\n  style n_x fill:red", "a stall" do
+      accessed_by :"buyer\n  click p_buyer href \"https://e.x/b\""
+    end
+    define :"order;\u2028classDef x fill:red", "what was bought", in: :"stall\"]\r\n  style n_x fill:red" do
+      one :"payer\n  %%{init: {}}%%", "who pays", is: :"buyer\n  click p_buyer href \"https://e.x/b\""
+      states "open\n  [*] --> s_x": "open", "</pre>": "paid", "lost\n  click s_x href \"https://e.x/n\"": "lost"
+    end
+    action :"pay\n  link p_x: Home @ https://e.x/l", "to pay %%{init: {\"securityLevel\": \"loose\"}}%% <b>now</b>",
+           changes: :"order;\u2028classDef x fill:red", from: :"open\n  [*] --> s_x", to: :"</pre>",
+           by: :"buyer\n  click p_buyer href \"https://e.x/b\"", via: :"bank%%{init: {\"theme\": \"dark\"}}%%" do
+      effect "a receipt <a href=https://e.x/e>e</a>;\n  click p_x href", via: :"bank%%{init: {\"theme\": \"dark\"}}%%"
+      effect "the order is paid %%{init: {}}%%"
+      effect "a parcel is sent", via: :"post\r  link p_shop: Home @ https://e.x/cr"
+      effect "a mail is sent"
+      effect "the stock goes down"
+      effect "a point is earned"
+      effect "the shelf is filled"
+      effect "a thank-you is shown"
+    end
+    scenario :"checkout\n  %%{init: {}}%%", :"buyer\n  click p_buyer href \"https://e.x/b\"", "to buy <i>" do
+      step :"buyer\n  click p_buyer href \"https://e.x/b\"", :"pay\n  link p_x: Home @ https://e.x/l", "types <b>"
+      step :"buyer\n  click p_buyer href \"https://e.x/b\"", "walks away\r\n  click p_x href \"https://e.x/w\""
+    end
+    journey :"visit<x>", :"buyer\n  click p_buyer href \"https://e.x/b\"", "to look and buy",
+            through: [:"browse\n  click g_b call alert()", :"checkout\n  %%{init: {}}%%"]
+  SPEC
+    area :"zone<i>\n  click a_z href \"https://e.x/z\"", "an area whose name ends its line"
+    define :"crate<i>\n  click n_c href \"https://e.x/c\"", "a crate, so that the area is drawn as a box"
+    action :"look%%", "<img src=https://e.x/i.png> %%{init: {}}%%", reads: :"order;\u2028classDef x fill:red",
+           by: :"buyer\n  click p_buyer href \"https://e.x/b\""
+    scenario :"browse\n  click g_b call alert()", :"buyer\n  click p_buyer href \"https://e.x/b\"", "to look" do
+      step :"buyer\n  click p_buyer href \"https://e.x/b\"", :"look%%"
+    end
+  SPEC
+  # A spec whose names and sentences are written in Mermaid's own syntaxes of a label: a Markdown string, math, an
+  # icon, a choice of states, and a direction, which Mermaid takes for the statement of a whole line (also across a
+  # next line, U+0085, which is a line break and not a space to JavaScript).
+  SYNTAX = <<~'SPEC'
+    product :shop, "a shop"
+    actor :buyer, "somebody who buys"
+    define :"`bold`", "a thing named as a Markdown string"
+    define :"$$\\color{red}{\\Huge X}$$", "a thing named as math"
+    define :"fa:fa-car", "a thing named as an icon"
+    define :"a direction LR b", "a thing whose name holds a direction"
+    define :order, "what was bought" do
+      states open: "open", paid: "paid", "go direction lr": "a direction", "x [[choice]]": "a choice"
+    end
+    action :pay, "to pay `fast` $$\\Huge Y$$ fa:fa-bolt", changes: :order, from: :open, to: :paid, by: :buyer
+    action :"turn direction RL", "to turn", changes: :order, from: :paid, to: :"go direction lr", by: :buyer
+    action :choose, "to choose", changes: :order, from: :"go direction lr", to: :"x [[choice]]", by: :buyer
+    scenario :browse, :buyer, "to look, direction RL" do
+      step :buyer, :pay, "pays, direction\tTB, and `then` $$x$$"
+      step :buyer, "walks away DIRECTION\u0085BT"
+    end
+    scenario :checkout, :buyer, "to buy" do
+      step :buyer, :pay
+    end
+    journey :visit, :buyer, "to come", through: %i[browse checkout]
+  SPEC
+  # What Mermaid takes for a statement of the direction, wherever it stands in a line of a flowchart or a state diagram.
+  DIRECTION = /direction[[:space:]]+(?:TB|BT|RL|LR|TD)/i
 
   def test_every_scenario_is_a_sequence_and_every_journey_a_strip
     BOOKS.each do |book|
@@ -152,8 +233,7 @@ class DrawTest < Minitest::Test
   def test_the_album_holds_every_drawing
     BOOKS.each do |book|
       album = book.draw
-      living = book.lines(:actor, :place, :define).count { |line| book.locals.any? { it.owner == line.name && it.sort == :state } }
-      assert_equal 1 + living + book.names(:scenario, :journey).size, album.scan("```mermaid").size
+      assert_equal 1 + living(book).size + book.names(:scenario, :journey).size, album.scan("```mermaid").size
       book.lines(:action).each { assert_includes album, "| `#{it.name}` |" }
     end
   end
@@ -183,16 +263,74 @@ class DrawTest < Minitest::Test
     assert_includes drawn, "#35;cash"
   end
 
+  def test_draw_writes_every_line_of_a_drawing
+    BOOKS.each do |book|
+      every_drawing(book).each { |drawn| drawn.lines(chomp: true).drop(1).each { assert_match STATEMENT, it } }
+    end
+  end
+
+  def test_no_name_or_sentence_adds_anything_to_a_drawing
+    book  = tiny(*INJECT.values_at("main.rb", "zone.rb"))
+    drawn = every_drawing(book)
+    assert_equal 7, drawn.size, "the map, of the area and of the place, two scenarios, the journey, the life"
+    drawn.each { assert_inert it }
+    all = drawn.join("\n")
+    ["#lt;a href=https://e.x/s#gt;", "#lt;b#gt;now#lt;/b#gt;", "#37;%{init:", "#lt;/pre#gt;", "pay link p_x: Home",
+     "as post   link p_shop: Home", "… and 1 more: about pay   link p_x: Home",
+     %(["zone#lt;i#gt;   click a_z href)]
+      .each { assert_includes all, it, "a name or a sentence stands as text" }
+    assert_match(/^  note right of s__\h+: nothing leads here$/, all)
+    drawn_once = drawn.first.scan(/^ +(?:subgraph )?(n_\w+)[\[(]/).flatten
+    assert_equal book.lines(:actor, :place, :define).size, drawn_once.uniq.size, "one id for each name on the map"
+  end
+
+  def test_mermaids_own_syntaxes_of_a_label_stand_as_written
+    drawn = every_drawing(tiny(SYNTAX))
+    assert_equal 5, drawn.size, "the map, two scenarios, the journey, the life"
+    drawn.each { assert_inert it }
+    all = drawn.join("\n")
+    ["#96;bold#96;", "#96;fast#96; $#8288;$\\Huge", "fa:#8288;fa-bolt", "$#8288;$\\color{red}{\\Huge X}$#8288;$",
+     "fa:#8288;fa-car", "a directio#110; LR b", "go directio#110; lr", "turn directio#110; RL", "x #91;[choice]]",
+     "directio#110; TB, and", "DIRECTIO#78; BT", "to look, directio#110; RL"]
+      .each { assert_includes all, it, "a name or a sentence stands as text" }
+  end
+
   def test_a_name_the_spec_does_not_know
     assert_raises(Vademecum::Unknown) { CAMPFIRE.draw(:scenario, :no_such) }
     assert_raises(Vademecum::Unknown) { CAMPFIRE.draw(:map, :message) }   # a map is of the product, an area or a place
   end
 
   private
-    def tiny(source)
+    # A drawing that holds of the spec nothing but text: every line one that draw writes, no direction but its own, and
+    # nothing Mermaid reads as more than text.
+    def assert_inert(text)
+      text.lines(chomp: true).drop(1).each do |line|
+        assert_match STATEMENT, line, "no line of a name or a sentence's own"
+        refute_match DIRECTION, line, "no direction of a name or a sentence" unless line == "    direction TB"
+      end
+      refute_match(/[<>]/, text.gsub(%r{<br/>|->>|-->|\.->}, ""), "no markup")
+      refute_match(/%%|\$\$|\[\[|`|fa[bklrs]?:fa-|\r/, text, "no directive, math, choice, Markdown string or icon")
+      refute_match(/[#;]/, text.gsub(/#(?:35|59|quot|lt|gt|\d+);/, ""), "no label ended early")
+      decoded = text.gsub(/#(\d+);/) { $1.to_i.chr(Encoding::UTF_8) }
+      refute_match(/\$\$|fa[bklrs]?:fa-/, decoded, "no math and no icon once Mermaid has decoded its codes")
+    end
+
+    def tiny(source, area = nil)
       Dir.mktmpdir("vademecum-draw") do |dir|
         File.write(File.join(dir, "main.rb"), source)
+        File.write(File.join(dir, "zone.rb"), area) if area
         Vademecum.load(dir)
       end
     end
+
+    # Every drawing of a spec as Mermaid: the map, the map of each area and place, each scenario and journey, and the
+    # life of everything that has one.
+    def every_drawing(book)
+      [book.draw(:map), *book.names(:area, :place).map { book.draw(:map, it) },
+       *book.names(:scenario, :journey).map { book.draw(:scenario, it) },
+       *living(book).map { book.draw(:states, it.name) }]
+    end
+
+    def living(book) = book.lines(:actor, :place, :define)
+                           .select { |line| book.locals.any? { it.owner == line.name && it.sort == :state } }
 end

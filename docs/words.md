@@ -237,11 +237,12 @@ vademecum cases [NAME]          # the permission cases, one test each, of the sp
 vademecum stats                 # statements per word and file
 vademecum draw                  # every diagram of the spec as one Markdown document; see visualizing.md
 vademecum sketch                # the same drawings as plain text, for a terminal; sketch scenario|states|map [NAME]
+vademecum page [NAME]           # the spec, or one name, as one HTML page for a browser; prints where it is
 ```
 
 Run from the root of a project, the tool reads the spec in `vademecum/`; a spec elsewhere goes last, as `DIR`
-(`vademecum check DIR`). In `covered`, in `cases` with one argument, and in `draw map` or `sketch map` with one
-argument after `map`, the last argument is `DIR` only when it is written as a path (`vademecum covered share
+(`vademecum check DIR`). In `covered`, in `cases` and `page` with one argument, and in `draw map` or `sketch map`
+with one argument after `map`, the last argument is `DIR` only when it is written as a path (`vademecum covered share
 ./spec`); otherwise it is a name.
 
 `vademecum cases` names each case a system must pass: `ACTION.WHO`, the situation, and `allowed` or `refused`, as

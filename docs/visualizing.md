@@ -27,6 +27,7 @@ drawing.
 | What exists, where does it live, whose is it, what does it have? | Map: places as boxes around their things, areas as boxes around their places | `vademecum draw map [AREA or PLACE]` |
 | Who may do what? | Not a diagram: a table, one row per action, one column per role | in `vademecum draw` |
 | Everything at once, for a reader who opens the project | One Markdown document with all of the above | `vademecum draw > vademecum/DIAGRAMS.md` |
+| Everything at once, or one name, for a person who wants to see it now | One HTML page with all of the above and the answers | `vademecum page [NAME]` |
 
 The examples have their documents drawn: [`examples/campfire/DIAGRAMS.md`](../examples/campfire/DIAGRAMS.md) and
 [`examples/accounting/DIAGRAMS.md`](../examples/accounting/DIAGRAMS.md).
@@ -121,6 +122,66 @@ Draw what is kept and read where Mermaid is rendered: the drawn document, a pull
 read once, where it is asked for: in a terminal, or in a session with an agent asked to show a scenario, the life
 of a thing or the map.
 
+## In a browser: the page
+
+`vademecum page` writes the whole spec as one HTML page, for a person who would rather see it than read it;
+`vademecum page NAME` writes the page of one name. It prints where the page is, and the `file://` address to open.
+With one argument after `page`, that argument is the directory only when it is written as a path
+(`vademecum page ./spec`); otherwise it is a name.
+
+The page is made of what the other commands answer and of nothing else. The whole spec: what the product is
+(`about` the product), what waits (`status`), the map, the table of who may do what, the life of each thing with
+states, and each scenario and journey with its drawing and, folded under it, its story (`scenario NAME`). The page of
+a scenario or a journey holds its drawing and its story; that of an area or a place, its map, and the drawing of its
+states if it has them; that of a thing with states, that drawing; then what `about` says of the name. Any other name
+gets what `about` says. Like the drawn document, the page is written again after a change of the spec, never edited;
+it says when it was written and from how many files and statements.
+
+Each drawing stands twice: as the Mermaid text `draw` prints, and as its sketch. Mermaid draws the pictures in the
+browser. The page fetches Mermaid's one-file build from jsDelivr when it is opened, at the exact version written in
+`Book::MERMAID` (`lib/vademecum/page.rb`) next to the hash of that file, and the browser runs the file only if it has
+that hash. The request for it carries nothing of the spec. The page runs no script of its own, and its policy
+(a Content-Security-Policy in the page itself) lets the browser load that one script and no other resource: no image,
+font, frame, connection or form. The policy cannot keep a script from leading the page elsewhere; what keeps the spec
+on the machine is that the only script that runs is that file, pinned by its hash. Once a picture is drawn, its sketch
+is hidden. Without network, with the CDN blocked, or where Mermaid fails on a drawing, the sketch stays and the page
+reads as text; Mermaid's own picture of the error is hidden. The pictures stand on a light panel in a dark scheme
+too, as Mermaid's own look is light. On paper a sketch is set small enough for its 100 columns. A page with no
+drawing, such as that of an action, loads nothing.
+
+The page goes into the user's cache directory (`$XDG_CACHE_HOME`, or else `~/.cache`) as
+`vademecum/PRODUCT-XXXXXXXX/index.html`; the eight characters come from the path of the spec, so two specs of one
+name get two pages. When the cache cannot take it, the page goes into a directory of the user's own in the temporary
+directory (`$TMPDIR`, or else `/tmp`), `vademecum-UID/…`, and the answer says why. It never goes into the project,
+so nothing lands in the repository to be committed by mistake. A spec has one page: every `page` of it writes the
+same file, so a tab open on it shows the last page asked for once it is reloaded. Only the user may read the page.
+The directories of vademecum's own below the cache or the temporary directory, `vademecum/` or `vademecum-UID/` and
+the page's own in it, are taken only as real directories of the user's that nobody else may enter, never through
+a link. When no directory takes the page, the tool exits with 73 and names each one with its reason; that is no
+mistake in the spec. `page` is the only command that writes a file.
+
+A browser installed as a snap or a Flatpak, as Firefox and Chromium are by default on Ubuntu, may not be able to
+open files under `~/.cache` or in `/tmp`; this has not been checked. There, copy the page where that browser can open
+it.
+
+### A new version of Mermaid
+
+The version and the hash stand in one place, `Book::MERMAID`, and change only together, by someone with network and
+a browser:
+
+1. Take the newest Mermaid `11.x.y`, and compute the hash of the file the page will fetch:
+   `curl -fsSL https://cdn.jsdelivr.net/npm/mermaid@11.x.y/dist/mermaid.min.js | openssl dgst -sha384 -binary |
+   openssl base64 -A`.
+2. Compute it for the same file of the published package as well (`npm pack mermaid@11.x.y`, then
+   `package/dist/mermaid.min.js`): equal hashes show that the CDN serves the published file. Write the address, and
+   `sha384-` followed by the hash, into `Book::MERMAID`.
+3. Open from `file://`, in Chrome and Firefox, the page of Campfire, the page of the choir's scenario in the README and
+   the page of a spec with odd names, and check: the pictures come and the sketches go; the console shows no breach of
+   the policy (if Mermaid needs more than the policy allows, stop and ask the owner); offline, or with one character
+   of the hash changed, the page shows the sketches and the note on them; dark mode; print preview.
+
+The limit of large maps below holds on the page too.
+
 ## Turning the text into images
 
 GitHub, GitLab and most Markdown viewers render the Mermaid blocks as they are. For a slide or a PDF, render a
@@ -131,9 +192,14 @@ bin/vademecum draw scenario ask_bot examples/campfire > ask_bot.mmd
 mmdc -i ask_bot.mmd -o ask_bot.svg
 ```
 
-Every diagram of both examples has been rendered this way (Mermaid 12.4) to check that the text is valid. The
-tests of this repository check the shape of the text and that a sentence cannot break a diagram; they do not run
-Mermaid.
+Every diagram of both examples has been rendered this way (Mermaid 12.4) to check that the text is valid. A name or
+a sentence of a spec stands in a drawing as text and adds nothing to it, no line, link, markup, Markdown string,
+math, icon, directive or direction: `draw` writes what Mermaid would take as more than text (`<`, `>`, `#`, `;`, `"`,
+a backtick, the first of `%%` or `[[`, a letter of `direction LR` and its kin) as Mermaid's entity codes, sets
+a word joiner, which shows as nothing, inside `$$` and `fa:fa-NAME`, writes a line break as a space, and gives
+a name that is not a plain word an id of its own. A few texts still look otherwise than written
+([`status.md`](status.md#known-weaknesses)). The tests of this repository check every line of the text against what
+`draw` writes, on both examples and on specs that try; they do not run Mermaid.
 
 ## What we advise against
 

@@ -242,6 +242,12 @@ sequenceDiagram
 ([Campfire's](examples/campfire/DIAGRAMS.md), a whole team chat product). `vademecum sketch` prints the same drawings
 as plain text for a terminal.
 
+To see it in a browser, the agent runs `vademecum page`, or `vademecum page know_who_comes` for one name, and gives you
+the address it prints. The page holds every drawing and the main answers; it is written into your cache directory (or
+a temporary one), never into the project. Its pictures are drawn by Mermaid, a script the page fetches from a CDN at
+a pinned version, checked by its hash, when you open it; the request carries nothing of the spec. Without network the
+page shows each drawing as text.
+
 ## Status
 
 - vademecum is not a service and runs no agents. It talks to no tracker and writes no tasks or tests; splitting the
@@ -265,6 +271,9 @@ as plain text for a terminal.
 - A feature was written into a spec once, by the agent that then built it; handing a scenario by name to another
   builder has not been tried. The draft and in-progress marks, `vademecum status`, the session-start hook and the
   sketches are new and untried in use.
+- `vademecum page` is new and untried in use. It has been opened once, in headless Chromium, with both examples:
+  every drawing was drawn (29 on the Campfire page, 1 on a scenario of accounting). It has not been looked at in
+  Firefox or Safari, nor on a phone.
 
 The full record, with every known weakness and what is not built yet: [`docs/status.md`](docs/status.md).
 
@@ -292,9 +301,10 @@ starts.
 In a project the tool reads the spec in `vademecum/` (and `covered`, the names on the project's tests); a spec
 elsewhere goes last, as `DIR`. It answers with `check`,
 `status`, `about`, `who`, `may`, `scenario`, `gaps`, `covered`, `cases` and `stats`, and draws with `draw` and
-`sketch`. What each one answers: [`docs/words.md`](docs/words.md#what-the-tool-answers), or `vademecum` with no
-arguments. Exit codes: 0 answered (also "not stated"), 1 the spec does not load, 2 the spec does not know the name,
-64 wrong usage, 69 vademecum cannot run here.
+`sketch`; `page` writes the spec, or one name, as a page for a browser, the one file the tool writes. What each one
+answers: [`docs/words.md`](docs/words.md#what-the-tool-answers), or `vademecum` with no arguments. Exit codes:
+0 answered (also "not stated"), 1 the spec does not load, 2 the spec does not know the name, 64 wrong usage,
+69 vademecum cannot run here, 73 the page could not be written.
 
 From a clone, try them on the [examples](examples/README.md): `bin/vademecum status examples/campfire` shows the
 22 open questions in the spec of a whole team chat product, 10 files and 322 statements, derived from its code and

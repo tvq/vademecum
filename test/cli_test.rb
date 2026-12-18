@@ -3,10 +3,13 @@
 # The command line. The launcher finds a Ruby that can run vademecum, starts it without RubyGems, installs nothing and
 # tells mise not to install; the program refuses a Ruby that is too old in words a reader can act on; arguments and
 # exit codes pass through untouched; the directory of the spec is optional.
-# The launcher runs with a PATH that holds only stubs written here, so the real mise and ruby are never asked.
-# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 36 child processes)
+# The launcher runs with a PATH that holds only stubs written here, so the real mise and ruby are never asked. The
+# program asked in this process gets a cache and a temporary directory of the test's own, so no page is written into
+# the user's.
+# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 37 child processes)
 
 require "minitest/autorun"
+require "digest"
 require "fileutils"
 require "open3"
 require "pathname"
@@ -31,6 +34,8 @@ class CliTest < Minitest::Test
   NO_AUTO  = /\bMISE_NOT_FOUND_AUTO_INSTALL=["']?false\b/
   SKETCH   = Vademecum::CommandLine::SKETCH   # the command that prints the drawings as plain text
   CASES    = Vademecum::CommandLine::CASES    # the command that lists the permission cases
+  PAGE     = Vademecum::CommandLine::PAGE     # the command that writes the spec as one HTML page
+  NOW      = Time.new(2026, 12, 18, 11, 40)   # when the program asked here believes it runs
   # A small spec with a place, a thing with states, a scenario and a thing outside the place.
   NOTES = <<~RUBY
     product :notes, "a team's notes"
@@ -230,7 +235,7 @@ class CliTest < Minitest::Test
     drawings = [[], %w[scenario share], %w[states note], %w[map], %w[map board]]
     [%w[check], %w[gaps], %w[stats], %w[status], %w[about note], %w[who publish], %w[may writer], %w[scenario share],
      *["draw", SKETCH].flat_map { |verb| drawings.map { [verb, *it] } }, %w[covered share], %w[covered],
-     [CASES], [CASES, "share"], [CASES, "publish"]].each do |args|
+     [CASES], [CASES, "share"], [CASES, "publish"], [PAGE], [PAGE, "share"]].each do |args|
       code, out, err = ask(*args, here:)
       assert_equal [0, ""], [code, err], args.join(" ")
       refute_empty out, args.join(" ")
@@ -332,7 +337,7 @@ class CliTest < Minitest::Test
     here = project
     [[], %w[check a b], %w[status a b], %w[about], %w[who a b c], %w[draw scenario], %w[draw states a b c],
      %w[draw map a b c], [SKETCH, "scenario"], [SKETCH, "states", "a", "b", "c"], [SKETCH, "map", "a", "b", "c"],
-     [CASES, "a", "b", "c"], %w[frobnicate]].each do |args|
+     [CASES, "a", "b", "c"], [PAGE, "a", "b", "c"], %w[frobnicate]].each do |args|
       code, out, err = ask(*args, here:)
       assert_equal [64, ""], [code, out], args.join(" ")
       assert_includes err, "Usage: vademecum COMMAND [NAME…] [DIR]"
@@ -342,11 +347,192 @@ class CliTest < Minitest::Test
     assert_equal ["#{SKETCH} [DIR]", "#{SKETCH} KIND [NAME] [DIR]"],
                  commands.map { it[2, 26].rstrip }.grep(/\A#{SKETCH} /)
     assert_equal ["#{CASES} [NAME] [DIR]"], commands.map { it[2, 26].rstrip }.grep(/\A#{CASES} /)
-    assert_includes Vademecum::CommandLine::USAGE, "In covered, in\n#{CASES} with one argument, and in draw map"
+    assert_equal ["#{PAGE} [NAME] [DIR]"], commands.map { it[2, 26].rstrip }.grep(/\A#{PAGE} /)
+    assert_includes Vademecum::CommandLine::USAGE, "In covered, in\n#{CASES} and #{PAGE} with one argument, and in draw"
+    assert_includes Vademecum::CommandLine::USAGE, "#{Vademecum::CommandLine::UNWRITTEN} the page could not be written"
     code, out, err = ask(CASES, "share", "./vademecum", here:)
     assert_equal [0, ""], [code, err]
     assert_includes out, "Permission cases of :share — scenario"
     commands.each { assert_match(/\A  \S.{25} \S/, it, "every answer in the help starts in the same column") }
+  end
+
+  # The page: the one command that writes a file, and never into the project
+
+  def test_the_page_is_written_into_the_cache_and_the_answer_says_where
+    here = project
+    code, out, err = ask(PAGE, here:)
+    assert_equal [0, ""], [code, err]
+    file = Dir[File.join(@dir, "cache", "vademecum", "*", "index.html")].first.to_s
+    assert_match(%r{/cache/vademecum/notes-\h{8}/index\.html\z}, file)
+    assert_equal ["Written: #{file}", "Open it in a browser: file://#{file}"], out.lines(chomp: true)
+    assert_equal Vademecum.load(File.join(here, "vademecum")).page(written: "2026-12-18 11:40"), File.read(file)
+    modes = [file, File.dirname(file), File.dirname(file, 2)].map { File.stat(it).mode & 0o777 }
+    assert_equal [0o600, 0o700, 0o700], modes, "the page and the directories above it are the user's alone"
+    assert_equal ["index.html"], Dir.children(File.dirname(file)), "nothing left beside it"
+    assert_empty Dir.children(here) - ["vademecum"], "nothing written into the project"
+
+    assert_equal [0, out, ""], ask(PAGE, "share", here:), "every page of a spec is written into the same file"
+    assert_includes File.read(file), "<title>notes: share</title>"
+    other = File.join(@dir, "other").tap { FileUtils.cp_r(here, it) }   # a spec of the same name elsewhere
+    refute_equal out, ask(PAGE, here: other)[1], "two specs of one name: two pages"
+
+    FileUtils.rm_r(File.join(@dir, "cache"))
+    code, out, = ask(PAGE, here:, env: scratch.except("XDG_CACHE_HOME"))
+    assert_equal 0, code
+    assert_match(%r{\AWritten: #{Regexp.escape(File.join(@dir, "home", ".cache", "vademecum"))}/notes-\h{8}/}, out)
+  end
+
+  def test_a_cache_that_cannot_be_written_leaves_the_page_in_the_temporary_directory
+    skip "as root every directory can be written" if Process.uid.zero?
+    here = project
+    FileUtils.mkdir_p(File.join(@dir, "cache"), mode: 0o500)
+    code, out, err = ask(PAGE, here:)
+    assert_equal [0, ""], [code, err]
+    held = File.join(@dir, "tmp", "vademecum-#{Process.uid}")
+    first, written, = out.lines(chomp: true)
+    cache = Regexp.escape(File.join(@dir, "cache", "vademecum"))
+    assert_match(/\AThe cache directory did not take the page \(#{cache}/, first)
+    assert_match(/: Permission denied\); it is in the temporary directory\.\z/, first)
+    assert_match(%r{\AWritten: #{Regexp.escape(held)}/notes-\h{8}/index\.html\z}, written)
+    assert_equal 0o700, File.stat(held).mode & 0o777
+
+    FileUtils.rm_r(held)
+    File.chmod(0o500, File.join(@dir, "tmp"))
+    code, out, err = ask(PAGE, here:)
+    assert_equal [73, ""], [code, out]
+    ["vademecum cannot write the page", "not a mistake in the spec", File.join(@dir, "cache", "vademecum"),
+     File.join(@dir, "tmp", "vademecum-#{Process.uid}"), "Permission denied", "XDG_CACHE_HOME or TMPDIR"].each do
+      assert_includes err, it
+    end
+    assert_empty Dir[File.join(@dir, "{cache,tmp}", "**", "*")], "nothing written"
+  ensure
+    %w[cache tmp].each { FileUtils.chmod(0o700, File.join(@dir, it)) if File.directory?(File.join(@dir, it)) }
+  end
+
+  # A link or a directory somebody else could change, where vademecum's own directory goes, is not written through.
+  def test_a_planted_link_or_an_open_directory_is_not_written_into
+    skip "as root every directory can be written" if Process.uid.zero?
+    here, away = project, File.join(@dir, "away")
+    FileUtils.mkdir_p([away, File.join(@dir, "cache"), File.join(@dir, "tmp")])
+    File.symlink(away, File.join(@dir, "cache", "vademecum"))
+    code, out, = ask(PAGE, here:)
+    assert_equal 0, code
+    assert_includes out, ": #{File.join(@dir, "cache", "vademecum")} is a symbolic link); it is in the temporary"
+    assert_includes out, "Written: #{File.join(@dir, "tmp", "vademecum-#{Process.uid}")}/"
+
+    FileUtils.rm_r(File.join(@dir, "tmp", "vademecum-#{Process.uid}"))
+    File.symlink(away, File.join(@dir, "tmp", "vademecum-#{Process.uid}"))
+    code, out, err = ask(PAGE, here:)
+    assert_equal [73, ""], [code, out]
+    assert_includes err, "#{File.join(@dir, "tmp", "vademecum-#{Process.uid}")} is a symbolic link"
+    assert_empty Dir.children(away), "nothing written through a link"
+
+    File.delete(File.join(@dir, "tmp", "vademecum-#{Process.uid}"))
+    Dir.mkdir(File.join(@dir, "tmp", "vademecum-#{Process.uid}"), 0o700)
+    File.chmod(0o777, File.join(@dir, "tmp", "vademecum-#{Process.uid}"))
+    code, _, err = ask(PAGE, here:)
+    assert_equal 73, code
+    assert_includes err, "vademecum-#{Process.uid} is open to others (mode 0777)"
+    assert_empty Dir.children(File.join(@dir, "tmp", "vademecum-#{Process.uid}"))
+  end
+
+  # The file the page is first written under is the program's own: one planted there is neither written through nor
+  # taken away, and the program's own is not left behind when the page cannot take its name.
+  def test_the_file_the_page_goes_in_under_is_new
+    here, away = project, File.join(@dir, "away")
+    assert_equal 0, ask(PAGE, here:).first
+    leaf = File.dirname(Dir[File.join(@dir, "cache", "vademecum", "*", "index.html")].first)
+    FileUtils.mkdir_p(away)
+    File.write(File.join(away, "kept"), "kept")
+    File.symlink(File.join(away, "kept"), File.join(leaf, ".index.html.#{Process.pid}"))
+    code, out, = ask(PAGE, here:)
+    assert_equal 0, code
+    assert_includes out, "File exists); it is in the temporary directory."
+    assert_equal "kept", File.read(File.join(away, "kept")), "nothing written through what was planted"
+    assert File.symlink?(File.join(leaf, ".index.html.#{Process.pid}")), "and what was planted stays"
+
+    File.delete(File.join(leaf, ".index.html.#{Process.pid}"), File.join(leaf, "index.html"))
+    Dir.mkdir(File.join(leaf, "index.html"))
+    code, out, = ask(PAGE, here:)
+    assert_equal 0, code
+    assert_includes out, "Is a directory); it is in the temporary directory."
+    assert_equal ["index.html"], Dir.children(leaf), "the file under the other name is taken away"
+  end
+
+  # The cache and the temporary directory are taken only as absolute paths: a relative one would put the page wherever
+  # the program happens to run.
+  def test_a_relative_place_is_not_taken
+    places = ->(env) { Vademecum::CommandLine.places(env).map { it[1] } }
+    assert_equal ["/home/x/.cache", "/tmp"],
+                 places.({ "HOME" => "/home/x", "XDG_CACHE_HOME" => "cache", "TMPDIR" => "t" })
+    assert_equal ["/c", "/t"], places.({ "HOME" => "/home/x", "XDG_CACHE_HOME" => "/c", "TMPDIR" => "/t" })
+    assert_equal ["/tmp"], places.({ "HOME" => "home", "XDG_CACHE_HOME" => "" })
+    assert_equal ["/tmp"], places.({})
+  end
+
+  def test_a_directory_of_another_user_is_not_taken
+    skip "as root every directory is one's own" if Process.uid.zero?
+    error = assert_raises(Vademecum::CommandLine::Refused) { Vademecum::CommandLine.mine("/") }
+    assert_equal "/ is another user's", error.message
+  end
+
+  # An answer that cannot be printed is not a place that could not be written: the page is written once, and the
+  # failure is the output's, as it is for every other command.
+  def test_a_broken_output_writes_the_page_once
+    broken = Object.new
+    def broken.puts(*) = raise(Errno::EPIPE)
+    err = StringIO.new
+    assert_raises(Errno::EPIPE) do
+      Vademecum::CommandLine.run([PAGE], here: project, out: broken, err:, env: scratch, now: NOW)
+    end
+    assert_equal "", err.string
+    assert_equal 1, Dir[File.join(@dir, "**", "index.html")].size
+    refute File.exist?(File.join(@dir, "tmp")), "not written a second time in the temporary directory"
+  end
+
+  def test_what_is_not_written
+    here = project
+    assert_equal 0, ask(PAGE, here:).first
+    file = Dir[File.join(@dir, "cache", "vademecum", "*", "index.html")].first
+    before = File.read(file)
+    File.write(File.join(here, "vademecum", "main.rb"), "#{NOTES}rul :x, \"a rule\"\n")
+    code, out, err = ask(PAGE, here:)
+    assert_equal [1, ""], [code, out]
+    assert_includes err, "The spec does not load"
+    assert_equal before, File.read(file), "the page there stays as it was"
+
+    File.write(File.join(here, "vademecum", "main.rb"), NOTES)
+    code, out, err = ask(PAGE, "nte", here:)
+    assert_equal [2, ""], [code, out]
+    assert_includes err, ":nte is not a name in the spec. Did you mean :note?"
+    code, _, err = ask(PAGE, "vademecum", here:)
+    assert_equal 2, code
+    assert_includes err, "write it with a slash: vademecum #{PAGE} ./vademecum"
+    assert_equal before, File.read(file)
+    assert_equal [0, ask(PAGE, here:)[1], ""], ask(PAGE, "./vademecum", here:)
+    assert_equal ask(PAGE, here:), ask(PAGE, "notes", here:), "the product's own name: the whole spec"
+  end
+
+  def test_the_address_is_one_link_whatever_the_path
+    here = project
+    cache = File.join(@dir, "a b#cż")
+    code, out, = ask(PAGE, here:, env: scratch.merge("XDG_CACHE_HOME" => cache))
+    assert_equal 0, code
+    written, address = out.lines(chomp: true)
+    assert_equal "Written: #{cache}/vademecum/", written[/\AWritten: .*?vademecum\//]
+    encoded = "#{@dir.b.gsub(%r{[^A-Za-z0-9/._~-]}) { format("%%%02X", it.ord) }}/a%20b%23c%C5%BC/vademecum/"
+    assert address.start_with?("Open it in a browser: file://#{encoded}notes-"), address
+  end
+
+  # Every other command answers and writes nothing, here or anywhere.
+  def test_no_other_command_writes_a_file
+    here = project
+    [%w[check], %w[gaps], %w[stats], %w[status], %w[about note], %w[who publish], %w[may writer], %w[scenario share],
+     %w[draw], [SKETCH], %w[covered], [CASES]].each do |args|
+      assert_equal 0, ask(*args, here:).first, args.join(" ")
+    end
+    assert_empty %w[home cache tmp].select { File.exist?(File.join(@dir, it)) }
+    assert_empty Dir.children(here) - ["vademecum"]
   end
 
   # The program as its own process
@@ -375,6 +561,17 @@ class CliTest < Minitest::Test
         assert_includes err, said, flags.join
       end
     end
+  end
+
+  # Started as the launcher starts it, without RubyGems, with a home of the test's own: what writes the page loads.
+  def test_the_program_writes_the_page_without_rubygems
+    env = { "HOME" => File.join(@dir, "home"), "XDG_CACHE_HOME" => File.join(@dir, "cache"),
+            "TMPDIR" => File.join(@dir, "tmp") }
+    out, err, status = Open3.capture3(env, RUBY, NO_GEMS, PROGRAM, PAGE, "share", chdir: project)
+    assert_equal 0, status.exitstatus, err
+    file = out[/\AWritten: (.*)$/, 1].to_s
+    assert file.start_with?(File.join(@dir, "cache", "vademecum", "notes-")), out
+    assert_includes File.read(file), "<title>notes: share</title>"
   end
 
   def test_a_ruby_older_than_3_4_is_turned_away_before_anything_is_read
@@ -447,11 +644,15 @@ class CliTest < Minitest::Test
       end
     end
 
-    # The program in this process, as if started in the directory here: [exit code, out, err].
-    def ask(*args, here:)
+    # The program in this process, as if started in the directory here: [exit code, out, err]. Its home, cache and
+    # temporary directory are the test's own.
+    def ask(*args, here:, env: scratch)
       out, err = StringIO.new, StringIO.new
-      [Vademecum::CommandLine.run(args, here:, out:, err:), out.string, err.string]
+      [Vademecum::CommandLine.run(args, here:, out:, err:, env:, now: NOW), out.string, err.string]
     end
+
+    def scratch = { "HOME" => File.join(@dir, "home"), "XDG_CACHE_HOME" => File.join(@dir, "cache"),
+                    "TMPDIR" => File.join(@dir, "tmp") }
 
     def nodes(node) = [node, *node.compact_child_nodes.flat_map { nodes(it) }]
 
