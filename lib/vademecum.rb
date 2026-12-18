@@ -12,6 +12,7 @@ module Vademecum
   Error       = Class.new(StandardError)
   Unknown     = Class.new(Error)           # a name the spec does not know: whoever asked must not guess
   Unavailable = Class.new(StandardError)   # this Ruby lacks what vademecum needs: no mistake in the spec
+  Misuse      = Class.new(StandardError)   # a known name that a command does not take: wrong usage, not the spec's
 
   WORDS   = %i[product area actor role external place accessed_by define one many kinds states starts_as flag action
                allow never effect event scenario step journey rule formula example limit setting question].freeze
@@ -286,3 +287,4 @@ require_relative "vademecum/gaps"
 require_relative "vademecum/answers"
 require_relative "vademecum/draw"
 require_relative "vademecum/sketch"
+require_relative "vademecum/cases"

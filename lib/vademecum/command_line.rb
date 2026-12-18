@@ -7,13 +7,14 @@ module Vademecum
   # code is returned. cli.rb runs it; requiring this file runs nothing.
   module CommandLine
     SKETCH = "sketch"   # the command that prints the drawings as plain text; its name is in this one place
+    CASES  = "cases"    # the command that lists the permission cases; its name is in this one place
 
     USAGE = <<~TEXT
       Usage: vademecum COMMAND [NAME…] [DIR]
-      DIR is the directory of the spec, or one file; without it, vademecum/ in the current directory. In covered, and
-      in draw map or #{SKETCH} map with one argument after map, the last argument is DIR only when it is written as a
-      path (with a /, as in ./spec, or . or ..); otherwise it is a name. After draw and #{SKETCH}, scenario, states and
-      map name the kind of drawing.
+      DIR is the directory of the spec, or one file; without it, vademecum/ in the current directory. In covered, in
+      #{CASES} with one argument, and in draw map or #{SKETCH} map with one argument after map, the last argument is DIR
+      only when it is written as a path (with a /, as in ./spec, or . or ..); otherwise it is a name. After draw and
+      #{SKETCH}, scenario, states and map name the kind of drawing.
         check [DIR]                whether it loads and is consistent; how many gaps; what waits, in numbers
         about NAME [DIR]           all about a name: definition; who creates, reads, changes, deletes; rules, limits, questions
         who ACTION [DIR]           who may and under what condition, also the gate of the place
@@ -22,6 +23,7 @@ module Vademecum
         gaps [DIR]                 gaps, grouped by kind; questions about the same name stand next to them
         status [DIR]               what waits: the open questions, the scenarios in progress, the drafts
         covered SCENARIO… [DIR]    name the scenarios you have covered (say, by tests): their share, and what is missing
+        #{"#{CASES} [NAME] [DIR]".ljust(26)} the permission cases to test, of the spec or a scenario, journey or action
         stats [DIR]                statements per word and file
         draw [DIR]                 every diagram of the spec as one Markdown document (Mermaid)
         draw scenario NAME [DIR]   one diagram: a scenario or a journey
@@ -71,31 +73,38 @@ module Vademecum
                  when "stats"    then book.stats
                  when "draw"     then book.draw(*names)
                  when SKETCH     then book.sketch(*names)
+                 when CASES      then book.cases(names.first)
                  end)
         0
       rescue Vademecum::Unknown => error
-        known = command == "covered" ? book.names(:scenario) : book.names(:area, :place)
+        known = book.names(*{ "covered" => %i[scenario], CASES => %i[scenario journey action] }
+                                .fetch(command, %i[area place]))
         err.puts error.message, *(slash(args, bare, here) unless known.include?(bare&.delete_prefix(":")&.to_sym))
         2
+      rescue Vademecum::Misuse => error
+        err.puts error.message
+        64
       end
     end
 
     # [command, names as symbols, DIR or nil, the last argument when only the want of a slash made it a name], or nil
-    # when the arguments fit no command. Where their number decides, it decides alone. Where it cannot (covered, and
-    # draw map with one argument after map), the last argument is DIR only when it is written as a path. The
-    # arguments of the plain-text sketch are read as those of draw.
+    # when the arguments fit no command. Where their number decides, it decides alone. Where it cannot (covered, cases
+    # with one argument, and draw map with one argument after map), the last argument is DIR only when it is written
+    # as a path. The arguments of the plain-text sketch are read as those of draw.
     def self.parse(args)
       command, *rest = args
       verb  = command == SKETCH ? "draw" : command                           # a sketch is asked for as a drawing
       kind  = rest.first&.delete_prefix(":")&.to_sym                         # the kind of drawing, after draw
       path  = rest.last&.then { it.include?("/") || %w[. ..].include?(it) }  # the last argument is written as a path
-      open  = verb == "covered" || (verb == "draw" && kind == :map && rest.size == 2)   # the count cannot tell
+      open  = verb == "covered" || (verb == CASES && rest.size == 1) ||      # the count cannot tell
+              (verb == "draw" && kind == :map && rest.size == 2)
       split = ->(given) { given ? [rest[...-1], rest.last] : [rest, nil] }    # [names, DIR]
       names, dir =
         case [verb, rest.size]
         in ["check" | "gaps" | "status" | "stats", 0 | 1]        then split.(rest.size == 1)
         in ["about" | "who" | "may" | "scenario", 1 | 2]         then split.(rest.size == 2)
         in ["covered", _]                                        then split.(path)
+        in [CASES, 0 | 1 | 2]                                    then split.(rest.size == 2 || (open && path))
         in ["draw", 0]                                           then split.(false)
         in ["draw", 1] unless Book::DRAWINGS.include?(kind)      then split.(true)   # draw DIR
         in ["draw", 2 | 3] if %i[scenario states].include?(kind) then split.(rest.size == 3)

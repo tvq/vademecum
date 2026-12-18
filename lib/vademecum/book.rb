@@ -42,10 +42,31 @@ module Vademecum
     def locals(name = nil)       = @local.select { name.nil? || it.name == name }
     def roles(actor)             = intro(actor) ? inner(intro(actor), :role).map(&:name) : []
     def steps(action)            = lines(:step).select { it.args[1] == action }
+    # How far the scenarios whose steps use an action have come: :done when one of them has no status:, else
+    # :in_progress when one is in progress, else :draft; :none when no step uses it (an action outside the scenarios).
+    def standing(action)
+      marks = steps(action).map { it.within.opts[:status] }
+      case
+      when marks.empty?                 then :none
+      when marks.include?(nil)          then :done
+      when marks.include?(:in_progress) then :in_progress
+      else                                   :draft
+      end
+    end
+    # The actions the steps of a scenario or a journey use, each once, in the order the steps first use them.
+    def doings_of(story)
+      parts_of(story).flat_map { inner(it, :step) }.map { it.args[1] }.grep(Symbol).uniq.map { intro(it) }
+    end
+    # Who acts: each actor that has no roles, and each role, in the order of the spec.
+    def acting = lines(:actor).flat_map { roles(it.name).empty? ? [it.name] : roles(it.name) }
     def creator?(thing)          = creating(thing).any?
     def ownable?(thing)          = sort(thing) == :actor || intro(thing)&.opts&.key?(:of)
     def effects(doing)           = inner(doing, :effect) + lines(:effect).select { !it.within && it.name == doing.name }
     def known?(name)             = @intro.key?(name) || @local.any? { it.name == name }
+
+    # The statement that says a value of an entity (its kinds or states line, its flag), or nil: two values said on one
+    # line are of one family, and the entity has one of them at a time.
+    def family(entity, value) = locals(value).find { it.owner == entity }&.line
 
     # Kinds, states, feature values and flags of an entity; for an actor also its roles.
     def values(entity, sorts = VALUES)
@@ -86,6 +107,11 @@ module Vademecum
                    unlesses: Vademecum.list(line.opts[:unless]), also_outside: line.opts[:also_outside] == true, line:)
       end
     end
+
+    # The lines of an action that name this one who, or a role they are.
+    def permits_for(action, who) = permits(action).select { (it.who & lineage(who)).any? }
+    # The accessed_by line of a place: who belongs to it, and through what.
+    def entry(place) = inner(intro(place), :accessed_by).first
 
     def nevers(action)
       inner(action, :never).map do |line|

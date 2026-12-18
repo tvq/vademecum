@@ -106,7 +106,7 @@ module Vademecum
         line.word == :scenario ? story : ["#{i}. :#{part.name}#{tag}: #{part.text} (#{part.at})",
                                           *story.map { "   #{it}" }]
       end
-      doings = parts.flat_map { |part| inner(part, :step).map { it.args[1] }.grep(Symbol).map { intro(it) } }
+      doings = doings_of(line)
       along(line) => { events:, rules:, questions: asked }
       product = lines(:product).first.name
       whole = lines(:question).count { Vademecum.list(it.opts[:about]).then { it.empty? || it.include?(product) } }
@@ -338,7 +338,7 @@ module Vademecum
       end
 
       def door_text(place)
-        access = inner(intro(place), :accessed_by).first
+        access = entry(place)
         access.opts[:through] ? "they have :#{access.opts[:through]}" : "they are #{Vademecum.either(access.args.map { ":#{it}" })}"
       end
 
@@ -430,7 +430,7 @@ module Vademecum
           doing = intro(action)
           kind = step.opts[:if] && " (#{Vademecum.literal(step.opts[:if])})"
           ["#{i}. :#{who} :#{action}#{kind}: #{doing.text}; #{does(doing)}#{note}",
-           *permits(doing).select { (it.who & lineage(who)).any? }.reject { beside?(it.ifs, it.unlesses, step, doing) }
+           *permits_for(doing, who).reject { beside?(it.ifs, it.unlesses, step, doing) }
              .map { "     when: #{conditions_and_reasons(it, doing)}" },
            *nevers(doing).reject { beside?(it.ifs, it.unlesses, step, doing) }
              .map { "     never: #{conditions_and_reasons(it, doing)}" },
@@ -459,11 +459,15 @@ module Vademecum
       # a step, the actions of the steps, the thing each of them acts on, and the names inside those things. Not what
       # their effects create, change or delete: what stands along the way is about what the steps do.
       def touched_by(line, parts)
-        steps  = parts.flat_map { inner(it, :step) }
-        doings = steps.map { it.args[1] }.grep(Symbol).map { intro(it) }
+        steps = parts.flat_map { inner(it, :step) }
+        [*line.args.first(2), *parts.flat_map { [it.name, it.args[1]] }, *steps.map { it.args[0] },
+         *reached(doings_of(line))].uniq
+      end
+
+      # The actions, the things they act on, and the names inside those things.
+      def reached(doings)
         things = doings.map { thing_of(it) }.uniq
-        [*line.args.first(2), *parts.flat_map { [it.name, it.args[1]] }, *steps.map { it.args[0] }, *doings.map(&:name),
-         *things, *locals.select { things.include?(it.owner) }.map(&:name)].uniq
+        [*doings.map(&:name), *things, *locals.select { things.include?(it.owner) }.map(&:name)]
       end
 
       # A step taken for one kind or state (if: :open) leaves out what is said only for another (if: :direct), and
@@ -471,10 +475,11 @@ module Vademecum
       # all its conditions at once, and a sentence is never chosen.
       def beside?(ifs, unlesses, step, doing)
         chosen = Vademecum.list(step.opts[:if]).grep(Symbol)
-        family = ->(name) { locals(name).find { it.owner == thing_of(doing) }&.line }
+        thing  = thing_of(doing)
         except = Vademecum.list(unlesses)
-        Vademecum.list(ifs).grep(Symbol).any? { |said| chosen.any? { said != it && family.(said) && family.(said) == family.(it) } } ||
-          (except.any? && except.all? { chosen.include?(it) })
+        Vademecum.list(ifs).grep(Symbol).any? do |said|
+          chosen.any? { said != it && family(thing, said) && family(thing, said) == family(thing, it) }
+        end || (except.any? && except.all? { chosen.include?(it) })
       end
 
       def when_text(effect, doing)

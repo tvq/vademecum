@@ -229,11 +229,18 @@ vademecum may WHO               # what this actor or this role may do
 vademecum scenario NAME         # the story: steps with when, never, then; what stands along the way
 vademecum gaps                  # the gaps from the table above
 vademecum covered SCENARIO…     # name the scenarios you have covered (say, by tests): their share, what is missing
+vademecum cases [NAME]          # the permission cases, one test each, of the spec or of a scenario, journey or action
 vademecum stats                 # statements per word and file
 vademecum draw                  # every diagram of the spec as one Markdown document; see visualizing.md
 vademecum sketch                # the same drawings as plain text, for a terminal; sketch scenario|states|map [NAME]
 ```
 
 Run from the root of a project, the tool reads the spec in `vademecum/`; a spec elsewhere goes last, as `DIR`
-(`vademecum check DIR`). In `covered`, and in `draw map` or `sketch map` with one argument after `map`, the last
-argument is `DIR` only when it is written as a path (`vademecum covered share ./spec`); otherwise it is a name.
+(`vademecum check DIR`). In `covered`, in `cases` with one argument, and in `draw map` or `sketch map` with one
+argument after `map`, the last argument is `DIR` only when it is written as a path (`vademecum covered share
+./spec`); otherwise it is a name.
+
+`vademecum cases` names each case a system must pass: `ACTION.WHO`, the situation, and `allowed` or `refused`, as
+`book.accountant.not_issued.refused`. Its cases come only from who may do what (`by:`, `allow`, their `if:` and
+`unless:`, `from:`, `never`, the gate of a place). A condition written as a sentence gives no case of its own: it is
+listed apart, with its file and line, for a person to read. What follows an action, rules and limits give no cases.

@@ -29,6 +29,7 @@ class CliTest < Minitest::Test
   SETUP    = ["mise install ruby@4.0", "put a Ruby 3.4 or newer on the path", "not a mistake in the spec or in vademecum"]
   NO_AUTO  = /\bMISE_NOT_FOUND_AUTO_INSTALL=["']?false\b/
   SKETCH   = Vademecum::CommandLine::SKETCH   # the command that prints the drawings as plain text
+  CASES    = Vademecum::CommandLine::CASES    # the command that lists the permission cases
   # A small spec with a place, a thing with states, a scenario and a thing outside the place.
   NOTES = <<~RUBY
     product :notes, "a team's notes"
@@ -226,7 +227,8 @@ class CliTest < Minitest::Test
     here = project
     drawings = [[], %w[scenario share], %w[states note], %w[map], %w[map board]]
     [%w[check], %w[gaps], %w[stats], %w[status], %w[about note], %w[who publish], %w[may writer], %w[scenario share],
-     *["draw", SKETCH].flat_map { |verb| drawings.map { [verb, *it] } }, %w[covered share], %w[covered]].each do |args|
+     *["draw", SKETCH].flat_map { |verb| drawings.map { [verb, *it] } }, %w[covered share], %w[covered],
+     [CASES], [CASES, "share"], [CASES, "publish"]].each do |args|
       code, out, err = ask(*args, here:)
       assert_equal [0, ""], [code, err], args.join(" ")
       refute_empty out, args.join(" ")
@@ -284,6 +286,10 @@ class CliTest < Minitest::Test
     code, _, err = ask("covered", "share", "vademecum", here:)
     assert_equal 2, code
     assert_includes err, "write it with a slash: vademecum covered share ./vademecum"
+    code, _, err = ask(CASES, "vademecum", here:)   # with one argument after cases, a name unless written as a path
+    assert_equal 2, code
+    assert_includes err, "write it with a slash: vademecum #{CASES} ./vademecum"
+    assert_equal ask(CASES, here:), ask(CASES, "./vademecum", here:)
     refute_includes ask("covered", "share", "lost", here:)[2], "slash", "no file of that name here: nothing to explain"
     FileUtils.mv(File.join(here, "vademecum"), File.join(here, "notes"))   # a spec under another name, none in vademecum/
     code, _, err = ask("covered", "share", "notes", here:)
@@ -324,7 +330,7 @@ class CliTest < Minitest::Test
     here = project
     [[], %w[check a b], %w[status a b], %w[about], %w[who a b c], %w[draw scenario], %w[draw states a b c],
      %w[draw map a b c], [SKETCH, "scenario"], [SKETCH, "states", "a", "b", "c"], [SKETCH, "map", "a", "b", "c"],
-     %w[frobnicate]].each do |args|
+     [CASES, "a", "b", "c"], %w[frobnicate]].each do |args|
       code, out, err = ask(*args, here:)
       assert_equal [64, ""], [code, out], args.join(" ")
       assert_includes err, "Usage: vademecum COMMAND [NAME…] [DIR]"
@@ -333,6 +339,11 @@ class CliTest < Minitest::Test
     commands = Vademecum::CommandLine::USAGE.lines(chomp: true).grep(/\A  \S/)
     assert_equal ["#{SKETCH} [DIR]", "#{SKETCH} KIND [NAME] [DIR]"],
                  commands.map { it[2, 26].rstrip }.grep(/\A#{SKETCH} /)
+    assert_equal ["#{CASES} [NAME] [DIR]"], commands.map { it[2, 26].rstrip }.grep(/\A#{CASES} /)
+    assert_includes Vademecum::CommandLine::USAGE, "In covered, in\n#{CASES} with one argument, and in draw map"
+    code, out, err = ask(CASES, "share", "./vademecum", here:)
+    assert_equal [0, ""], [code, err]
+    assert_includes out, "Permission cases of :share — scenario"
     commands.each { assert_match(/\A  \S.{25} \S/, it, "every answer in the help starts in the same column") }
   end
 

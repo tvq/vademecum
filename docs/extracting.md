@@ -22,9 +22,9 @@ the [README](../README.md).
 
 The spec lives in a directory of its own at the root of the project it describes. This guide calls it `vademecum/`.
 Do not use `spec/`: in most projects that name is taken by tests. Run the tool from the root of the project: without
-a directory it reads `vademecum/` there, so the commands below leave the directory out. In `covered`, and in
-`draw map` with one argument after `map`, the last argument is a directory only when it is written as a path
-(`./vademecum`); otherwise it is a name.
+a directory it reads `vademecum/` there, so the commands below leave the directory out. In `covered`, in `cases`
+with one argument, and in `draw map` with one argument after `map`, the last argument is a directory only when it
+is written as a path (`./vademecum`); otherwise it is a name.
 
 ## What you deliver
 
