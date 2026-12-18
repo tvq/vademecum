@@ -119,15 +119,17 @@ module Vademecum
          ["   :#{event.name}: #{event.text}; #{does(event)}", *effects(event).map { then_line(it, event) }]
        end,
        "Rules and limits along the way (#{rules.size}):", *rules.map { "    #{it}" },
-       "Questions along the way (#{asked.size}):", *asked.map { "    #{it.text}   (#{it.at})" },
+       "Questions along the way (#{asked.size}):",
+       *asked.flat_map { ["    #{it.text}   (#{it.at})", *answer_lines(it).map { |line| "      #{line}" }] },
        *("Questions about the whole product (#{whole}): vademecum about #{product}" if whole.positive?)].join("\n")
     end
 
     # Where things stand: how many questions are open, and which scenarios the system does not do yet. Every question
     # once, in the order in which they hold work up: along the way of a scenario in progress, along the way of a draft,
-    # the others; each names the marked scenarios it stands along the way of. Each marked scenario with the number of
-    # questions along its way, as its story counts them. Whether a scenario in progress is finished, the tool cannot
-    # tell: it only reads the spec.
+    # the others; each names the marked scenarios it stands along the way of, and has its answer recommended or assumed
+    # under it, with why. Those with assumed: come first, apart: the code already does what each says. Each marked
+    # scenario with the number of questions along its way, as its story counts them. Whether a scenario in progress is
+    # finished, the tool cannot tell: it only reads the spec.
     def status
       progress, drafts, questions = marked(:in_progress), marked(:draft), lines(:question)
       gaps_line = "Gaps: #{gaps.size}. Details: vademecum gaps DIR."
@@ -147,9 +149,15 @@ module Vademecum
       end
       row = ->(line) { "  :#{line.name}, as :#{line.args[1]} — #{line.text}; questions along the way " \
                        "(#{ways[line].size})   (#{line.at})" }
+      shown = lambda do |question|
+        ["  #{tag.(question) if held.include?(question)}#{asked_line(question)}",
+         *answer_lines(question).map { "      #{it}" }]
+      end
+      assumed, others = [*held, *(questions - held)].partition { it.opts.key?(:assumed) }
       out = [waiting]
-      out += ["", "Questions (#{questions.size}):", *held.map { "  #{tag.(it)}#{asked_line(it)}" },
-              *(questions - held).map { "  #{asked_line(it)}" }] if questions.any?
+      out += ["", "Assumed without the owner (#{assumed.size}): something is built on each. Confirm it, or say what " \
+                  "holds instead.", *assumed.flat_map(&shown)] if assumed.any?
+      out += ["", "Questions (#{others.size}):", *others.flat_map(&shown)] if others.any?
       out += ["", "Scenarios in progress (#{progress.size}): #{meaning(:in_progress)}", *progress.map(&row),
               "Whether one of them is finished, the tool cannot tell: the tracker or the owner can. " \
               "#{move(:in_progress, "its line")}"] if progress.any?
@@ -167,7 +175,10 @@ module Vademecum
         out << "" << "#{label} (#{found.size})#{found.empty? ? ": none" : ":"}"
         found.each do |gap|
           out << "  :#{gap.name} — #{gap.detail}   (#{gap.line.at})"
-          out.concat(asked(gap).map { "      question about this name: #{it.text}   (#{it.at})" })
+          out.concat(asked(gap).flat_map do |question|
+            ["      question about this name: #{question.text}   (#{question.at})",
+             *answer_lines(question).map { "        #{it}" }]
+          end)
         end
       end
       out.join("\n")
@@ -248,15 +259,34 @@ module Vademecum
       # Under the sentence of a marked scenario: its mark, what it means and the edit that moves it on. None unmarked.
       def mark_line(line) = mark(line)&.then { "  #{meaning(it)} #{move(it, line.at)}" }
 
-      # The first line of status, and one line of check.
-      def waiting = "Open questions: #{lines(:question).size}. Scenarios in progress: #{marked(:in_progress).size}. " \
-                    "Drafts: #{marked(:draft).size}."
+      # The first line of status, and one line of check. Of the open questions, how many carry an answer, by its kind,
+      # where there are any.
+      def waiting
+        questions = lines(:question)
+        labels = { assumed: "assumed without the owner", recommended: "with a recommendation" }
+        kinds = labels.filter_map do |key, label|
+          found = questions.count { it.opts.key?(key) }
+          "#{label} #{found}" if found.positive?
+        end
+        "Open questions: #{questions.size}#{" (#{kinds.join(", ")})" if kinds.any?}. Scenarios in progress: " \
+          "#{marked(:in_progress).size}. Drafts: #{marked(:draft).size}."
+      end
 
       # A question in status: the question, what it is about, where it stands.
       def asked_line(question)
         product = lines(:product).first.name
         about = Vademecum.list(question.opts[:about]).map { it == product ? ":#{it} (the product)" : ":#{it}" }
         "#{question.text}   #{about.empty? ? "without about:" : "about #{about.join(", ")}"}   (#{question.at})"
+      end
+
+      # Under a question wherever one is printed with its text (status, scenario, gaps, cases; about quotes the whole
+      # statement): its answer recommended or assumed, and why that answer. None for a question without either: there
+      # because: is shown by about alone.
+      def answer_lines(question)
+        key = OPTIONS.fetch(:question).find { question.opts.key?(it) }
+        return [] unless key
+
+        ["#{key}: #{question.opts[key]}", *("because: #{question.opts[:because]}" if question.opts[:because])]
       end
 
       # Where a rule comes from: a sentence as it is written, anything else as the spec writes it.

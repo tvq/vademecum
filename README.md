@@ -29,10 +29,13 @@ You:    All of them. I set when and where we meet, and it goes on the calendar. 
         asked and says yes or no; then I see who will come and who has not answered. Sometimes
         a rehearsal is called off.
             effect "every singer is asked whether they will come"
-Agent:  Who calls a rehearsal off, and what are the singers told?
+Agent:  Who calls a rehearsal off, and what are the singers told? I would say: you alone, and
+        those who said they will come are told, because you plan the rehearsals.
 You:    I have not decided that. Leave it open.
             question "Who calls a rehearsal off, and what are the singers told?",
-                     about: :called_off
+                     about: :called_off,
+                     recommended: "the conductor; those who said they will come are told",
+                     because: "the conductor plans the rehearsals"
             scenario :know_who_comes, :conductor,
                      "to know who will come to the next rehearsal", status: :draft
 Agent:  The story, as the tool tells it back: as conductor you want to know who will come to
@@ -75,7 +78,9 @@ scenario :know_who_comes, :conductor, "to know who will come to the next rehears
   step :singer,    :reply
   step :conductor, :see_answers
 end
-question "Who calls a rehearsal off, and what are the singers told?", about: :called_off
+question "Who calls a rehearsal off, and what are the singers told?", about: :called_off,
+         recommended: "the conductor; those who said they will come are told",
+         because: "the conductor plans the rehearsals"
 ```
 
 You did not write these lines; your agent did. They are plain Ruby in the 28 words of [`docs/words.md`](docs/words.md),
@@ -89,7 +94,7 @@ Saved as `vademecum/main.rb`, the block loads, and every answer of the tool on t
 $ vademecum check
 The spec loads and is consistent: files 1, statements 15, names 9, names in entities 2.
 Gaps: 1; a question about the same name stands next to 1 of them. Details: vademecum gaps DIR.
-Open questions: 1. Scenarios in progress: 1. Drafts: 0. What waits: vademecum status DIR.
+Open questions: 1 (with a recommendation 1). Scenarios in progress: 1. Drafts: 0. What waits: vademecum status DIR.
 ```
 
 The same choir is the worked example of [`docs/starting.md`](docs/starting.md#a-worked-example).
@@ -141,11 +146,15 @@ Events along the way (0):
 Rules and limits along the way (0):
 Questions along the way (1):
     Who calls a rehearsal off, and what are the singers told?   (main.rb:23)
+      recommended: the conductor; those who said they will come are told
+      because: the conductor plans the rehearsals
 ```
 
-`vademecum status` lists what waits for you: the open questions, the scenarios in progress, the drafts. In Claude
-Code, vademecum's plugin gives that answer to your agent when a session starts in a project that has `vademecum/`,
-and tells it to ask you about what waits.
+`vademecum status` lists what waits for you: the open questions, first those on which something was built without
+your answer (`assumed:`), each with the answer recommended where one was written down; the scenarios in progress; the
+drafts. In Claude Code, vademecum's plugin gives that answer to your agent when a session starts in a project that has
+`vademecum/`, and tells it to ask you about what waits, each question with the answer it recommends where it has
+one.
 
 The spec grows the way it began, by talking: the next thing you say goes into it first. In
 [`docs/building.md`](docs/building.md#a-new-feature-written-now-and-built-later) the conductor answers the open
@@ -174,9 +183,10 @@ it writes no test and runs none.
 
 Three opinions run through vademecum:
 
-- **Nothing comes from what such products usually do.** Each sentence comes from what you said or, for a spec
-  described from code, from the code. A tidy, complete spec that nobody stated is a wrong result; a short one with
-  open questions is a right one.
+- **No statement comes from what such products usually do.** Each comes from what you said or, for a spec
+  described from code, from the code. What your agent knows of such products goes into the answer it recommends when
+  it asks you, said as its recommendation; it becomes a statement only when you say yes. A tidy, complete spec that
+  nobody stated is a wrong result; a short one with open questions is a right one.
 - **One spec for the whole system, not a plan per change.** A new feature is stated in the names the spec already
   has; a new name only for what is new.
 - **The spec first, for every change.** The code follows the spec, never the other way round.
@@ -246,7 +256,10 @@ as plain text for a terminal.
   names connect, not that sentences are true.
 - No conversation with a real person has been tried. Spec first was tried once, on an invented system with
   a simulated person; the agent that then built from that spec, with nobody to answer, made 21 business decisions
-  on its own, 14 where the spec had an open question. The guides now say to ask and wait; untried since.
+  on its own, 14 where the spec had an open question. The guides now say to ask, with the answer the agent
+  recommends, and wait, and to build nothing on a recommendation; what is built without an answer, where a project
+  allows it, is written down as `assumed:`. Both options and the report of what the agent asked and decided are new
+  and untried in use, and are the agent's own account.
 - Describing an existing codebase was tried twice, and the guide was changed after each; the changed guide is
   untried.
 - A feature was written into a spec once, by the agent that then built it; handing a scenario by name to another

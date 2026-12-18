@@ -7,7 +7,8 @@ With neither code nor a spec yet, start from [`starting.md`](starting.md); it co
 ## The spec is the source of the rules
 
 Who may do what, what follows, which limits and rules hold: all of it comes from the spec. Not from what you know
-about similar products, not from what the existing code happens to do, not from what would be reasonable.
+about similar products, not from what the existing code happens to do, not from what would be reasonable. What you
+know of similar products has one use: the answer you recommend when you ask the owner (below).
 
 Ask the tool before you interpret the files yourself. It resolves every name, follows roles that include other
 roles, and states things no single line states, such as the gate of a place. Run it from the root of the project:
@@ -43,37 +44,97 @@ around in the spec, and nothing has been read yet.
 
 What exists and what it carries, who may do what, what follows, how a rule or a limit applies and what a sentence of
 the spec means are business questions. The owner answers them, never you: do not fill a hole with what seems
-sensible. The choices that are yours are those in [What the spec does not tell you](#what-the-spec-does-not-tell-you).
-When you cannot tell which kind a choice is, it is the owner's.
+sensible. What you know of similar systems has one use here: the answer you recommend when you ask. The choices that
+are yours are those in [What the spec does not tell you](#what-the-spec-does-not-tell-you). When you cannot tell
+which kind a choice is, it is the owner's.
 
 Do not build a scenario marked `status: :draft`: the owner has not agreed to it. Ask them, and write
 `status: :in_progress` once they say to build it.
 
 Before you write code for a scenario, ask the owner every question that `vademecum scenario NAME` lists along the way,
 and those about the whole product, which `vademecum about PRODUCT` lists (when there are any, the story's last line
-points there). While you build, where the spec does not answer something you need, or reads two ways:
+points there). Ask each with the answer you would choose and why, where you have one: "I would say: …, because …";
+where you have none, say so. Where a question carries `recommended:`, put that answer, and if you would now answer
+otherwise, say both. A recommendation is not an answer: build nothing on it. While you build, where the spec does not
+answer something you need, or reads two ways:
 
 1. Look for a `question` about the same name: `vademecum about NAME` lists them. The owner may already know it is
    open.
-2. Ask the owner, and stop that piece of work until they answer.
-3. If nobody can be asked now, take no reading of your own. Write the point into the spec as a `question` with
-   `about:` the name it concerns; a question claims nothing. Leave unbuilt what depends on it, go on only with what
-   does not, and when you hand the work back, say what waits for the owner.
+2. Ask the owner, with the answer you recommend and why where you have one, and stop that piece of work until they
+   answer.
+3. If nobody can be asked now, take no reading of your own into the code. Write the point into the spec as a
+   `question` with `about:` the name it concerns, `recommended:` the answer you would choose (where you have one) and
+   `because:` why;
+   a question claims nothing, and neither does its recommendation. Leave unbuilt what depends on it, go on only with
+   what does not, and hand the work back with [the report](#when-you-hand-the-work-back).
 
 What depends on a question is everything its answer could change. An action is not built without the condition, the
-`never` or the effect that a question is about: it is left unbuilt whole.
+`never` or the effect that a question is about: it is left unbuilt whole, unless the project allows building on an
+assumption (below).
 
-An answer from the owner goes into the spec as a sentence, and the question is removed. If they say "you decide",
-propose a sentence and write it once they accept it. "I don't know yet" is an answer too: the question stays, and you
-go on as in step 3. The code follows the spec, never the other way round: to change what the system does, change the
-spec first.
+You build on an answer of your own only where the project's own instructions (`CLAUDE.md`, `AGENTS.md` or whatever
+the project uses) say in so many words that you may when nobody can be asked. Then, before the code, write the
+question with `assumed:` (what the code will do) in place of `recommended:`, and `because:` (why that answer). The
+scenario you build it for keeps `status: :in_progress` until the owner answers; write no test under the permission
+cases it holds; and name the line that allows it in your report. A decision already made in the code without such
+a line goes into the spec the same way, and the report says the project did not allow it. Why you went on without an
+answer goes into the report, not into the spec. For every later agent a question with `assumed:` is open: build
+nothing more on it, change nothing of what was built on it, and put it to the owner first. When what was built on it
+is taken out, `assumed:` becomes `recommended:` again.
+
+An answer from the owner goes into the spec as a sentence, and the question is removed; their "yes" to your
+recommendation, or to an assumption, writes that sentence. When they answer an `assumed:` question otherwise, their
+answer is the sentence, the question goes, and the code is changed to match, in the same change. If they say "you
+decide", say once more the sentence you recommend, and write it once they accept it. "I don't know yet" is an answer
+too: the question stays, with your recommendation, and you go on as in step 3. The code follows the spec, never the
+other way round: to change what the system does, change the spec first.
+
+## When you hand the work back
+
+Whenever you hand work back, give a report under these headings, each with its number, 0 too. Build it from what you
+wrote into `vademecum/` in this change and from `vademecum status`, not from memory; write each answer, question and
+assumption into the spec when it happens. An invented hour on `know_who_comes` in the choir of
+[`starting.md`](starting.md#a-worked-example): the conductor was there for the first twenty minutes, and the
+project's `CLAUDE.md` allows building on an assumption.
+
+```text
+Built: know_who_comes, except what waits below. status: :in_progress stays on it (main.rb:17).
+Asked, and answered (1):
+  - Until when may a singer answer? You: until the rehearsal starts, as I recommended.
+    Now in the spec: reply …, by: :singer, if: "the rehearsal has not started" (main.rb:13).
+Asked, no answer yet (1): in the spec with what I recommend; nothing is built on it.
+  - Who calls a rehearsal off, and what are the singers told? (main.rb:23)
+    I recommend: you; those who said they will come are told.
+Not asked: nobody could be asked (1): in the spec with what I recommend; nothing is built on it.
+  - Is a singer who joins the choir later asked about the rehearsals already planned? (main.rb:30)
+    I recommend: yes.
+Decided without you (1): the code does it; in the spec as assumed:. Allowed by CLAUDE.md:31 of this project.
+  - May a singer change their answer after giving it? (main.rb:24)
+    The code: yes, until the rehearsal starts; the last answer counts.
+    Why I went on: the second answer had to do something for the scenario to be tried.
+    To undo: refuse a second answer instead of keeping the last.
+Not built, waits for you (1):
+  - asking a singer who joins later about rehearsals already planned (waits for main.rb:30).
+Looked for decisions in plan_rehearsal, reply, see_answers: who may; what follows; a number or a time;
+  a default; what a person is told; what happens at an edge. Found: the one under "Decided without you".
+The tool says: Open questions: 3 (assumed without the owner 1, with a recommendation 2). Scenarios in progress: 1.
+  Drafts: 0.
+```
+
+A decision is anything the code does in one of these that no sentence of the spec says: who may; what follows (also
+who is told, and what is kept or deleted with it); a number or a time; a default; what a person is told (not its
+wording); what happens at an edge (the second time, too late, nobody there, the last one, two at once). "Decided
+without you (0)" is a claim: it says you looked at each of these in each action named under "Looked for decisions
+in". The number under "Decided without you" is the number of `assumed:` this change added, as the change to
+`vademecum/` and `vademecum status` show.
 
 ## A new feature, written now and built later
 
 A new feature or a larger initiative goes into the spec before any code, written with the person who wants it, so
-that it can be built later, perhaps by another agent in another session. The sources are that person and the spec as
-it stands: what they did not say becomes a `question`, and nothing comes from what similar products do, as in
-[`starting.md`](starting.md#ground-rules).
+that it can be built later, perhaps by another agent in another session. The sources of its statements are that
+person and the spec as it stands: what they did not say becomes a `question`, asked with the answer you recommend
+where you have one, and no statement comes from what similar products do (that is for the answer you recommend), as
+in [`starting.md`](starting.md#ground-rules).
 
 1. Ask the tool what the spec already says about the names the feature touches (`vademecum about NAME`,
    `vademecum who ACTION`), and state the feature in those names; a new name only for what is new.
@@ -87,9 +148,10 @@ it stands: what they did not say becomes a `question`, and nothing comes from wh
    owner said to build it; the system does not do it yet. Who works on it, and whether they have started, is the
    tracker's business.
 
-In the choir of `starting.md`, the conductor answered its open question (they call a rehearsal off, and those who said
-they will come are told), which was then removed. What they did not say is a new question, and they have not said to
-build it yet:
+In the choir of `starting.md`, the conductor said yes to the answer recommended with its open question (they call
+a rehearsal off, and those who said they will come are told): it became a sentence, and the question was removed. What
+they did not say is a new question, with the answer recommended when it was asked, and they have not said to build it
+yet:
 
 ```ruby
 action :call_off, "to call a rehearsal off", changes: :rehearsal, from: :planned, to: :called_off, by: :conductor do
@@ -98,7 +160,8 @@ end
 scenario :spare_the_trip, :conductor, "to spare the singers a trip for nothing", status: :draft do
   step :conductor, :call_off
 end
-question "Are the singers who have not answered told too?", about: :call_off
+question "Are the singers who have not answered told too?", about: :call_off,
+         recommended: "no: only those who said they will come", because: "the others never planned the trip"
 ```
 
 Once they say to build it and the mark is `:in_progress`, the builder is handed the scenario's name: "build
@@ -114,10 +177,10 @@ The mark comes off in the same change as the code. That change is done when:
 - `status:` is off the scenario;
 - `vademecum check` loads the spec.
 
-A scenario built except for what waits for an answer keeps `status: :in_progress`. When the code is already in (built
-elsewhere, say) and the owner says the scenario is finished, check the rest of this list: when it holds, take
-`status:` off in a change of its own; when it does not, tell the owner what does not hold and leave the mark until
-they say.
+A scenario built except for what waits for an answer keeps `status: :in_progress`, and so does one built on an answer
+nobody gave (`assumed:`), until the owner answers. When the code is already in (built elsewhere, say) and the owner
+says the scenario is finished, check the rest of this list: when it holds, take `status:` off in a change of its own;
+when it does not, tell the owner what does not hold and leave the mark until they say.
 
 A draft goes on the main branch, so that `vademecum status` shows it to everyone: the scenario and every new name it
 needs (a thing, an action, a rule, a limit, an event), as `call_off` above. The mark stands on the scenario only. The
@@ -163,8 +226,9 @@ test of that allowed case.
   checks that the action is carried out, a `refused` test that nothing was carried out: a refusal alone passes on
   a system that does nothing.
 - A question about the action, about what it acts on, about a name in its conditions or about who acts holds all the
-  cases of the action until the owner answers: write no test under them yet. The tool prints the questions about the
-  action in full, and counts the others, with `vademecum about NAME` for each name they are about.
+  cases of the action until the owner answers, also one with `recommended:` or `assumed:`: write no test under them
+  yet. The tool prints the questions about the action in full, and counts the others, with `vademecum about NAME` for
+  each name they are about.
 - An action with no standing line under it (none of the three below) is used by a scenario the system does: its
   cases are built and tested now.
 - The cases of a scenario in progress (`of scenarios in progress`) are built and tested with that scenario.
@@ -276,9 +340,9 @@ one point, and that point is a `question` the spec itself lists as open: whether
 belongs to it. Without that case they behaved identically over 600 runs.
 
 This covers one chapter of one product. Both builders had an earlier instruction for a point the spec left open,
-"take the reading that adds the least behaviour of your own", which this guide no longer gives. Permissions are
-structured, so two builders agree on them; effects are sentences, so they agree on effects only as far as the
-sentences are unambiguous.
+"take the reading that adds the least behaviour of your own", which this guide now gives only where the project
+allows it, and then with the reading written as `assumed:`. Permissions are structured, so two builders agree on them;
+effects are sentences, so they agree on effects only as far as the sentences are unambiguous.
 
 The trial described in [`starting.md`](starting.md#how-far-this-has-been-tested) built from a spec alone under that
 same instruction; what it found is why the instruction was dropped. Writing a new feature into a spec was tried once

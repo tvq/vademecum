@@ -125,6 +125,20 @@ class AnswersTest < Minitest::Test
     question "Is the paper recycled?", about: :one_paper
     question "Which paper do we use?", about: :wrap
   RUBY
+  # The same, with answers on some of the questions: two assumed (one along the way of the scenario in progress, one
+  # along no marked scenario) and three recommended (one along the way of the draft, two along that of the scenario in
+  # progress, one of them about a state nothing leads to), each but two with why; and a because: on a question with
+  # neither.
+  PAPER = "the brown paper from the roll behind the counter for every order, and the festive paper only when the " \
+          "buyer asks for it"   # long enough for cases to wrap it
+  ASKED = MARKED
+    .sub('recycled?", about: :one_paper', '\0, assumed: "yes", because: "the shop buys no other"')
+    .sub('use?", about: :wrap', %(\\0, recommended: "#{PAPER}", because: "the clerks wrap in it now"))
+    .sub('good for?", about: :voucher', 'good for?", about: :voucher, recommended: "a year"')
+    .sub('ahead?", about: :pay', 'ahead?", about: :pay, assumed: "no: they pay when they collect"')
+    .sub('"Who are our buyers?"', '"Who are our buyers?", because: "nobody has looked"') +
+    %(question "When is an order a gift?", about: :gift, recommended: "when the buyer says so",\n) +
+    %(         because: "only the buyer knows"\n)
   IN_PROGRESS = "status: :in_progress — agreed, the owner said to build it; the system does not do it yet."
   DRAFT = "status: :draft — not agreed with the owner yet; the system does not do it."
 
@@ -496,6 +510,91 @@ class AnswersTest < Minitest::Test
     assert_includes wrapped.about(:shop), "In numbers: actions 3, scenarios 4, rules 3, "
   end
 
+  # status with answers: the questions assumed without the owner first, apart, each with its answer and why; then the
+  # others in the order in which they hold work up, a recommended one with its answer and why. The first line counts
+  # both kinds, and check says the same. A because: on a question with neither stays out of status.
+  def test_status_puts_what_was_assumed_first_and_the_recommendations_under_their_questions
+    spec = asked
+    here = ->(fragment) { "   (#{at fragment, ASKED})" }
+    first = "Open questions: 8 (assumed without the owner 2, with a recommendation 3). Scenarios in progress: 1. " \
+            "Drafts: 1."
+    assert_equal [first, "",
+                  "Assumed without the owner (2): something is built on each. Confirm it, or say what holds instead.",
+                  "  [in progress :get_it_wrapped] Is the paper recycled?   about :one_paper#{here.("recycled")}",
+                  "      assumed: yes", "      because: the shop buys no other",
+                  "  Do buyers pay ahead?   about :pay#{here.("pay ahead")}",
+                  "      assumed: no: they pay when they collect", "",
+                  "Questions (6):",
+                  "  [in progress :get_it_wrapped; draft :hand_out_vouchers] May a clerk wrap an order or give a " \
+                  "voucher to themselves?   about :wrap, :give_voucher#{here.("to themselves")}",
+                  "  [in progress :get_it_wrapped] Which paper do we use?   about :wrap#{here.("Which paper")}",
+                  "      recommended: #{PAPER}", "      because: the clerks wrap in it now",
+                  "  [in progress :get_it_wrapped] When is an order a gift?   about :gift#{here.("a gift?")}",
+                  "      recommended: when the buyer says so", "      because: only the buyer knows",
+                  "  [draft :hand_out_vouchers] How long is a voucher good for?   about :voucher#{here.("good for")}",
+                  "      recommended: a year",
+                  "  Who are our buyers?   without about:#{here.("Who are our buyers")}",
+                  "  Do we deliver?   about :shop (the product)#{here.("Do we deliver")}", "",
+                  "Scenarios in progress (1): #{IN_PROGRESS}",
+                  "  :get_it_wrapped, as :buyer — to have an order wrapped; questions along the way (4)" \
+                  "#{here.("scenario :get_it")}",
+                  "Whether one of them is finished, the tool cannot tell: the tracker or the owner can. Once the " \
+                  "system does it, take status: off at its line.", "",
+                  "Drafts (1): #{DRAFT}",
+                  "  :hand_out_vouchers, as :clerk — to thank buyers who come back; questions along the way (2)" \
+                  "#{here.("scenario :hand_out")}",
+                  "Once the owner has agreed to build it, write status: :in_progress at its line.", "",
+                  "Gaps: #{spec.gaps.size}. Details: vademecum gaps DIR."].join("\n"), spec.status
+    assert spec.summary.end_with?("\n#{first} What waits: vademecum status DIR."), spec.summary
+    only = ->(kind) { book("", MARKED.sub('ahead?", about: :pay', "ahead?\", about: :pay, #{kind}: \"no\"")) }
+    assert only.(:assumed).status.start_with?("Open questions: 7 (assumed without the owner 1). Scenarios")
+    assert only.(:recommended).status.start_with?("Open questions: 7 (with a recommendation 1). Scenarios")
+  end
+
+  # Wherever a question is printed with its text, its answer and why stand under it: along the way of a story, next to
+  # a gap, under the cases of an action (wrapped as the rest of cases). about quotes the whole statement, as it does
+  # every statement, and is the only answer that shows the because: of a question with neither.
+  def test_the_answer_of_a_question_stands_wherever_the_question_is_printed
+    spec = asked
+    assert_includes spec.scenario(:get_it_wrapped), "Questions along the way (4):\n" \
+                                                    "    May a clerk wrap an order or give a voucher to " \
+                                                    "themselves?   (#{at "to themselves", ASKED})\n" \
+                                                    "    Is the paper recycled?   (#{at "recycled", ASKED})\n" \
+                                                    "      assumed: yes\n      because: the shop buys no other\n" \
+                                                    "    Which paper do we use?   (#{at "Which paper", ASKED})\n" \
+                                                    "      recommended: #{PAPER}\n" \
+                                                    "      because: the clerks wrap in it now\n"
+    assert_includes spec.gaps_report, "      question about this name: When is an order a gift?   " \
+                                      "(#{at "a gift?", ASKED})\n        recommended: when the buyer says so\n" \
+                                      "        because: only the buyer knows\n"
+    assert_includes spec.cases(:wrap), "    question about this name: Which paper do we use?   " \
+                                       "(#{at "Which paper", ASKED})\n" \
+                                       "      recommended: the brown paper from the roll behind the counter for " \
+                                       "every order, and the festive\n" \
+                                       "        paper only when the buyer asks for it\n" \
+                                       "      because: the clerks wrap in it now\n"
+    # An assumed answer is no answer: the question still holds the cases of its action, and stands next to its gap.
+    assert_includes spec.cases(:pay), "A question under an action holds all its cases until the owner answers."
+    assert_includes spec.cases(:pay), "      assumed: no: they pay when they collect\n"
+    gift = book("", ASKED.sub("gift?\", about: :gift, recommended:", "gift?\", about: :gift, assumed:")).gaps_report
+    assert_includes gift, "Gaps: 10; a question about the same name stands next to 2 of them."
+    assert_includes gift, "(a state of :order)   (#{at "states :open", ASKED})\n" \
+                          "      question about this name: When is an order a gift?   (#{at "a gift?", ASKED})\n" \
+                          "        assumed: when the buyer says so\n"
+    assert_includes spec.about(:pay), %(    question "Do buyers pay ahead?", about: :pay, ) +
+                                      %(assumed: "no: they pay when they collect"   (#{at "pay ahead", ASKED}))
+    assert_includes spec.about(:shop), %(    question "Who are our buyers?", because: "nobody has looked"   )
+    [spec.status, spec.scenario(:get_it_wrapped), spec.gaps_report, spec.cases].each do
+      refute_includes it, "nobody has looked"
+    end
+    # A question with neither prints as before, next to one with an answer.
+    assert_includes spec.scenario(:hand_out_vouchers), "Questions along the way (2):\n" \
+                                                       "    How long is a voucher good for?   " \
+                                                       "(#{at "good for", ASKED})\n      recommended: a year\n" \
+                                                       "    May a clerk wrap an order or give a voucher to " \
+                                                       "themselves?   (#{at "to themselves", ASKED})"
+  end
+
   # A mark is no name of the spec: :draft, a state of a voucher, is not mentioned by the draft. A setting whose default
   # is that state does mention it: a default is a value of the spec.
   def test_a_mark_mentions_no_name_and_a_default_does
@@ -512,6 +611,7 @@ class AnswersTest < Minitest::Test
 
     def wrapped = @wrapped ||= book("", WRAP, "packing.rb": PACKING)
     def marked  = @marked ||= book("", MARKED)
+    def asked   = @asked ||= book("", ASKED)
 
     # Where a line of SHOP and what follows it (WRAP unless said) stands in main.rb.
     def at(fragment, after = WRAP)

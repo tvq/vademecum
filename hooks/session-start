@@ -35,16 +35,25 @@ fi
 # What the agent is to do with it comes first, before the answer it speaks of.
 if [ "$code" -eq 0 ]; then
   ask='Below is what waits. Tell the person, and ask about it in this order: first put the open questions to them, a'\
-' few at a time, in the order they are listed (the aim is that none stays open); then ask whether each scenario in'\
-' progress is finished; then whether to go on with the drafts.'
+' few at a time, in the order they are listed (the aim is that none stays open): those under "Assumed without the'\
+' owner" first, to confirm, or to say what holds instead; then the others, each with the answer you recommend and'\
+' why, where you have one; a recommendation is not an answer: build nothing on it; then ask whether each scenario'\
+' in progress is finished; then whether to go on with the drafts.'
 else
   ask='Tell the person that vademecum could not say what waits, and why (below).'
 fi
 
 # Claude Code gives the agent only a short preview of what a hook prints beyond 10,000 characters, so a long answer
 # is cut down to its first line (the numbers) or, when the tool failed, its first two (what went wrong, and where).
+# The questions assumed without the owner, which status lists right after the numbers, stay when they fit: the code
+# already does what each says.
 if [ "${#answer}" -gt 8000 ]; then
   if [ "$code" -eq 0 ]; then
+    rest=${answer#*"$nl$nl"}
+    part=${rest%%"$nl$nl"*}
+    case $part in
+      'Assumed without the owner ('*) [ "${#part}" -le 7000 ] && first="$first$nl$nl$part$nl" ;;
+    esac
     answer="$first${nl}The whole list is too long to show here: it is in vademecum status, run in the project."
   else
     rest=${answer#*"$nl"}
