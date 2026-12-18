@@ -5,7 +5,7 @@
     {
       "name": "vademecum",
       "source": "./",
-      "description": "One business-level spec of what your whole system does, kept next to the code: your coding agent writes it with you, asks it instead of guessing, builds from it by scenario and draws it as diagrams."
+      "description": "You say what your system does; your coding agent asks, and writes down what you decide in one business-level spec kept next to the code; agents build from what is written."
     }
   ]
 }

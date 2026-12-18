@@ -1,4 +1,4 @@
 {
   "name": "vademecum",
-  "description": "Spec-driven development with your coding agent: one business-level spec of what your whole system does, from its code or written with you, to build from scenario by scenario and draw as diagrams. A local tool checks it, answers questions about it and, for a name the spec does not know, tells the agent to ask instead of guessing."
+  "description": "Spec-driven development in which your coding agent asks and you decide: one business-level spec of your whole system, written with you, or derived from your code for you to confirm. A local tool checks that its names connect, answers questions from it and draws it, and the guides tell your coding agent to ask you where the spec is silent, not to guess."
 }
