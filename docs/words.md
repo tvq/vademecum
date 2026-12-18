@@ -228,7 +228,7 @@ vademecum who ACTION            # who may and under what condition
 vademecum may WHO               # what this actor or this role may do
 vademecum scenario NAME         # the story: steps with when, never, then; what stands along the way
 vademecum gaps                  # the gaps from the table above
-vademecum covered SCENARIO…     # name the scenarios you have covered (say, by tests): their share, what is missing
+vademecum covered [SCENARIO…]   # which scenarios and cases the tests here name, and which not; given names, their share
 vademecum cases [NAME]          # the permission cases, one test each, of the spec or of a scenario, journey or action
 vademecum stats                 # statements per word and file
 vademecum draw                  # every diagram of the spec as one Markdown document; see visualizing.md

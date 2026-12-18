@@ -50,7 +50,10 @@ when written as a path (`./vademecum`); otherwise it is a name. Run it without a
   `mise` and `ruby` on an otherwise empty path and never calls the real mise. `test/docs_test.rb` loads the spec code
   the guides and the README show: the whole specs in `docs/starting.md`, the feature in `docs/building.md` on top of
   the second, and the spec in `README.md` on its own, on which every answer and drawing the README prints is replayed
-  and which must hold every statement its transcript shows.
+  and which must hold every statement its transcript shows. `test/covered_test.rb` builds the answer of `covered`
+  from values handed in, walks trees it writes in a temporary directory, reads the markers on invented test files of
+  many technologies with what is taken wrongly and what is missed pinned, runs the command end to end, and pins what
+  `covered NAME…` prints.
 - **The drawn documents of the examples** (`examples/*/DIAGRAMS.md`) are generated. After changing a spec or the
   drawings, write them again: `bin/vademecum draw examples/campfire > examples/campfire/DIAGRAMS.md`, and the same for
   the other examples.

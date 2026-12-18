@@ -64,8 +64,9 @@ asks the tool. Write it only when the person says yes.
    ([`building.md`](building.md#a-new-feature-written-now-and-built-later) says when that change is done). Then ask
    which scenario comes next.
 
-Two things then say that a slice is built, in different ways. A scenario without the mark is somebody's word that the
-system does it. `vademecum covered NAME…`, given the names on the end-to-end tests, says what the tests show.
+Two things then speak for a built slice, and both are words: a scenario without the mark is somebody's word that the
+system does it, and `vademecum covered` says whether a test file it read names it; it runs no test
+([`building.md`](building.md#tests-that-carry-the-names)).
 
 `vademecum gaps` reports silence around what is written: a thing nobody creates, a state nothing leads to, an action
 no scenario uses. A product with two actors has no gaps at all, so zero gaps says nothing about how much is described.

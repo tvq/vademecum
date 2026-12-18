@@ -72,7 +72,7 @@ vademecum who ACTION                who may do it and under which conditions
 vademecum may ACTOR                 what this actor or role may do
 vademecum scenario NAME             a scenario or journey as a story
 vademecum gaps                      where the spec is silent
-vademecum covered SCENARIO…         name the scenarios you have covered: their share, what is missing
+vademecum covered [SCENARIO…]       which scenarios and cases the tests here name, and which not (building.md)
 vademecum cases [NAME]              the permission cases, one test under each name
 vademecum stats                     statements per word and file
 vademecum draw                      every diagram of the spec as one Markdown document

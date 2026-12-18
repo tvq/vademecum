@@ -22,7 +22,7 @@ module Vademecum
         scenario NAME [DIR]        story of a scenario or journey: steps with when, never, then; what stands along the way
         gaps [DIR]                 gaps, grouped by kind; questions about the same name stand next to them
         status [DIR]               what waits: the open questions, the scenarios in progress, the drafts
-        covered SCENARIO… [DIR]    name the scenarios you have covered (say, by tests): their share, and what is missing
+        covered [SCENARIO…] [DIR]  the scenarios and cases the test files here name; with scenarios given, their share
         #{"#{CASES} [NAME] [DIR]".ljust(26)} the permission cases to test, of the spec or a scenario, journey or action
         stats [DIR]                statements per word and file
         draw [DIR]                 every diagram of the spec as one Markdown document (Mermaid)
@@ -69,7 +69,7 @@ module Vademecum
                  when "scenario" then book.scenario(names.first)
                  when "gaps"     then book.gaps_report
                  when "status"   then book.status
-                 when "covered"  then book.covered(*names)
+                 when "covered"  then names.empty? ? book.covered_by(tests(dir, here)) : book.covered(*names)
                  when "stats"    then book.stats
                  when "draw"     then book.draw(*names)
                  when SKETCH     then book.sketch(*names)
@@ -121,6 +121,22 @@ module Vademecum
 
       ["\"#{bare}\" is read as a name here; to give the directory of that name, write it with a slash: " \
        "vademecum #{[*args[...-1], "./#{bare}"].join(" ")}"]
+    end
+
+    # The test files that covered reads: those under the current directory, and only when the spec stands directly in
+    # it (no DIR, or a DIR whose parent is the current directory) and is not the current directory itself. Otherwise
+    # none: the tool cannot tell which project's tests are the spec's. For a file of a directory that stands in the
+    # current directory, that directory is the one to give, as a path.
+    def self.tests(dir, here)
+      spec, root = expand(dir || SPEC, here), File.realpath(here)
+      return Tests.away(dir, :itself) if File.realpath(spec) == root
+
+      holder = File.realpath(File.dirname(spec))
+      return Tests.walk(here, spec) if holder == root
+      return Tests.away(dir, :elsewhere) unless holder.start_with?(File.join(root, ""))
+      return Tests.away(dir, :below) unless File.file?(spec) && File.dirname(holder) == root
+
+      Tests.away(dir, :within, File.dirname(dir).then { it.include?("/") ? it : "./#{it}" })
     end
 
     # An argument as an absolute path. A quoted ~ or ~name is expanded as the shell would have done it; a ~name of
