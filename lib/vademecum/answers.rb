@@ -192,8 +192,9 @@ module Vademecum
     def stats
       columns = files.map { File.basename(it, ".rb") }
       width = WORDS.map(&:size).max
+      per = said.group_by(&:file)
       row = lambda do |label, test|
-        cells = files.zip(columns).map { |file, col| said.count { it.file == file && test.(it) }.to_s.rjust(col.size) }
+        cells = files.zip(columns).map { |file, col| per.fetch(file, []).count(&test).to_s.rjust(col.size) }
         [label.ljust(width), *cells.map { it.sub(/(?<= |\A)0\z/, ".") }, said.count(&test).to_s.rjust(5)].join(" ")
       end
       [["word".ljust(width), *columns, "total"].join(" "),

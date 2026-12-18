@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-# The command line. The launcher finds a Ruby that can run vademecum, installs nothing and tells mise not to install;
-# the program refuses a Ruby that is too old in words a reader can act on; arguments and exit codes pass through
-# untouched; the directory of the spec is optional.
+# The command line. The launcher finds a Ruby that can run vademecum, starts it without RubyGems, installs nothing and
+# tells mise not to install; the program refuses a Ruby that is too old in words a reader can act on; arguments and
+# exit codes pass through untouched; the directory of the spec is optional.
 # The launcher runs with a PATH that holds only stubs written here, so the real mise and ruby are never asked.
-# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 25 child processes)
+# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 36 child processes)
 
 require "minitest/autorun"
 require "fileutils"
@@ -23,6 +23,7 @@ class CliTest < Minitest::Test
   PROGRAM  = File.join(ROOT, "lib", "vademecum", "cli.rb")
   EXAMPLE  = File.join(ROOT, "examples", "accounting")
   RUBY     = RbConfig.ruby   # the Ruby this test runs on: every stub hands over to it
+  NO_GEMS  = "--disable-gems"   # how the launcher starts Ruby: without RubyGems, so that no installed gem stands in
   LOADS    = "The spec loads and is consistent"
   CANNOT   = "vademecum cannot run here"
   NEEDS    = "#{CANNOT}: it needs Ruby 3.4 or newer"
@@ -67,6 +68,7 @@ class CliTest < Minitest::Test
     assert_equal 0, status.exitstatus, err
     assert_includes out, LOADS
     assert_equal "mise", called.first, "the Ruby 4.0 of mise goes first, before ruby on the path"
+    assert_equal ["mise", NO_GEMS, File.realpath(PROGRAM), "check", EXAMPLE], called, "without RubyGems"
     assert_equal ["mise"], starts, "Ruby starts once: nothing is tried before it"
     assert_equal "/\nwhere ruby@4.0\n", File.read(File.join(@dir, "mise-asked")),
                  "mise is asked from / so that the project's own mise configuration plays no part"
@@ -187,7 +189,7 @@ class CliTest < Minitest::Test
     _, err, status = launch("about", "no such name", spec, path: [stubs])
     assert_equal 2, status.exitstatus, err
     assert_includes err, ":no such name is not a name in the spec"
-    assert_equal ["path", File.realpath(PROGRAM), "about", "no such name", spec], called
+    assert_equal ["path", NO_GEMS, File.realpath(PROGRAM), "about", "no such name", spec], called
   end
 
   def test_a_sketch_through_the_launcher
@@ -355,17 +357,23 @@ class CliTest < Minitest::Test
     assert_includes out, ":note"
   end
 
+  # As the launcher starts it, without RubyGems, and with them, as a Ruby started by hand has them: the hints alike,
+  # and Ruby's own gem, which only RubyGems brings, is Ruby's all the same.
   def test_exit_codes_of_the_program
-    here, bad = project, File.join(@dir, "bad")
-    FileUtils.mkdir_p(bad)
+    here, bad, gem = project, File.join(@dir, "bad"), File.join(@dir, "gem")
+    FileUtils.mkdir_p([bad, gem])
     File.write(File.join(bad, "main.rb"), %(product :notes, "a team's notes"\nrul :x, "a rule"\n))
+    File.write(File.join(gem, "main.rb"), %(product :notes, "a team's notes"\ngem "rails"\n))
     { ["check", { chdir: @dir }] => [1, "There is no spec in this directory"],
-      ["check", bad, { chdir: here }] => [1, "main.rb:2: there is no word rul"],
-      ["about", "lost", { chdir: here }] => [2, ":lost is not a name in the spec"],
+      ["check", bad, { chdir: here }] => [1, "main.rb:2: there is no word rul. Did you mean rule?"],
+      ["check", gem, { chdir: here }] => [1, "main.rb:2: this is Ruby's gem, not a statement of a spec, and no file"],
+      ["about", "nte", { chdir: here }] => [2, ":nte is not a name in the spec. Did you mean :note?"],
       ["about", { chdir: here }] => [64, "Usage:"] }.each do |(*args, options), (code, said)|
-      _, err, status = Open3.capture3(RUBY, PROGRAM, *args, **options)
-      assert_equal code, status.exitstatus, "#{args.join(" ")}: #{err}"
-      assert_includes err, said
+      [[NO_GEMS], []].each do |flags|
+        _, err, status = Open3.capture3(RUBY, *flags, PROGRAM, *args, **options)
+        assert_equal code, status.exitstatus, "#{[*flags, *args].join(" ")}: #{err}"
+        assert_includes err, said, flags.join
+      end
     end
   end
 
@@ -401,11 +409,33 @@ class CliTest < Minitest::Test
     fake = File.join(@dir, "no-prism")
     FileUtils.mkdir_p(fake)
     File.write(File.join(fake, "prism.rb"), %(raise LoadError, "cannot load such file -- prism"\n))
-    out, err, status = Open3.capture3(RUBY, "-I", fake, PROGRAM, "check", EXAMPLE)
-    assert_equal [69, ""], [status.exitstatus, out], err
-    assert_equal 1, err.lines.size, err
-    ["#{CANNOT}: Ruby #{RUBY_VERSION} at #{RUBY} cannot load Prism", "Ruby 3.4 or newer",
-     "not a mistake in the spec"].each { assert_includes err, it }
+    [[NO_GEMS], []].each do |flags|   # as the launcher starts it, and with RubyGems
+      out, err, status = Open3.capture3(RUBY, *flags, "-I", fake, PROGRAM, "check", EXAMPLE)
+      assert_equal [69, ""], [status.exitstatus, out], err
+      assert_equal 1, err.lines.size, err
+      ["#{CANNOT}: Ruby #{RUBY_VERSION} at #{RUBY} cannot load Prism", "Ruby 3.4 or newer",
+       "not a mistake in the spec"].each { assert_includes err, it }
+    end
+  end
+
+  # A Ruby that cannot load the spelling checker, started as the launcher starts it: no hint, and nothing else changes.
+  # Before any file runs, while one runs, once all are in, and for a name the spec does not know.
+  def test_a_ruby_without_did_you_mean_gives_no_hint
+    fake, bad = File.join(@dir, "no-did-you-mean"), File.join(@dir, "bad")
+    FileUtils.mkdir_p([fake, bad])
+    File.write(File.join(fake, "did_you_mean.rb"), %(raise LoadError, "cannot load such file -- did_you_mean"\n))
+    mistakes = { "rul :x, \"a rule\"" => "there is no word rul.\n",
+                 "action :x, \"to x\", reads: :note, who: :writer" => "action does not take who:. It takes: ",
+                 "action :x, \"to x\", reads: :note, by: :writr" => ":writr is not an actor or a role.\n" }
+    mistakes.each do |line, said|
+      File.write(File.join(bad, "main.rb"), "#{NOTES}#{line}\n")
+      out, err, status = Open3.capture3(RUBY, NO_GEMS, "-I", fake, PROGRAM, "check", bad)
+      assert_equal [1, "", "The spec does not load:\n"], [status.exitstatus, out, err.lines.first], err
+      assert_includes err, "main.rb:#{NOTES.lines.size + 1}: #{said}"
+      assert_equal 2, err.lines.size, err
+    end
+    _, err, status = Open3.capture3(RUBY, NO_GEMS, "-I", fake, PROGRAM, "about", "nte", chdir: project)
+    assert_equal [2, ":nte is not a name in the spec.\n"], [status.exitstatus, err.lines.first], err
   end
 
   private

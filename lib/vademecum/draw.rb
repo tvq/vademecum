@@ -87,27 +87,29 @@ module Vademecum
       # The life of an entity: its states, what it starts as, and the actions and events that move it. A move that
       # names no from: starts where its condition says the entity is (`if: :state` when the action is about this
       # entity, `if: { entity: :state }` when it is about another one), otherwise in any state, so it is drawn once,
-      # from a box that stands for all of them. None without states.
+      # from a box that stands for all of them. None without states. Worked out once for each entity.
       def life_of(entity)
-        states = locals.select { it.owner == entity.name && it.sort == :state }.map(&:name)
-        return if states.empty?
+        (@lives ||= {}.compare_by_identity)[entity] ||= begin
+          states = values(entity.name, %i[state])
+          return if states.empty?
 
-        moves = lines(:action, :event, :effect).select { it.opts[:changes] == entity.name && it.opts[:to] }
-        edges = moves.flat_map do |line|
-          doing = line.word == :effect ? (line.within || intro(line.name)) : line
-          conds = Vademecum.list(line.opts[:if])
-          own   = thing_of(doing) == entity.name ? conds.grep(Symbol) : []
-          given = (own + conds.grep(Hash).flat_map { Vademecum.list(it[entity.name]) }) & states
-          froms = line.opts[:from] ? Vademecum.list(line.opts[:from]) : given
-          label = "#{doing.name}#{" (event)" if doing.word == :event}"
-          (Vademecum.list(line.opts[:to]) & states).flat_map do |to|
-            (froms.empty? ? [nil] : froms).map { [it, to, label] }
+          moves = touching(:changes, entity.name).select { it.opts[:to] }
+          edges = moves.flat_map do |line|
+            doing = line.word == :effect ? (line.within || intro(line.name)) : line
+            conds = Vademecum.list(line.opts[:if])
+            own   = thing_of(doing) == entity.name ? conds.grep(Symbol) : []
+            given = (own + conds.grep(Hash).flat_map { Vademecum.list(it[entity.name]) }) & states
+            froms = line.opts[:from] ? Vademecum.list(line.opts[:from]) : given
+            label = "#{doing.name}#{" (event)" if doing.word == :event}"
+            (Vademecum.list(line.opts[:to]) & states).flat_map do |to|
+              (froms.empty? ? [nil] : froms).map { [it, to, label] }
+            end
           end
+          first   = initial(inner(entity, :states).find { life?(it) })
+          other   = (born(entity) & states) - [first]
+          reached = [first, *other, *moves.flat_map { Vademecum.list(it.opts[:to]) }]
+          Ractor.make_shareable(Life.new(states:, starts: [first, *other], moves: edges.uniq, lost: states - reached))
         end
-        first   = initial(inner(entity, :states).find { life?(it) })
-        other   = (born(entity) & states) - [first]
-        reached = [first, *other, *moves.flat_map { Vademecum.list(it.opts[:to]) }]
-        Life.new(states:, starts: [first, *other], moves: edges.uniq, lost: states - reached)
       end
 
       def stateless(entity) = "not stated: :#{entity.name} has no states"
@@ -152,7 +154,7 @@ module Vademecum
       end
 
       # The entities that have states, in the order of the spec.
-      def living = lines(*ENTITY).select { |line| locals.any? { it.owner == line.name && it.sort == :state } }
+      def living = @living ||= lines(*ENTITY).select { |line| values(line.name, %i[state]).any? }.freeze
 
       def sequence(scenario)
         scene  = scene_of(scenario)
