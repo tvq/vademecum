@@ -4,7 +4,7 @@
 # the program refuses a Ruby that is too old in words a reader can act on; arguments and exit codes pass through
 # untouched; the directory of the spec is optional.
 # The launcher runs with a PATH that holds only stubs written here, so the real mise and ruby are never asked.
-# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 23 child processes)
+# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 25 child processes)
 
 require "minitest/autorun"
 require "fileutils"
@@ -28,6 +28,7 @@ class CliTest < Minitest::Test
   NEEDS    = "#{CANNOT}: it needs Ruby 3.4 or newer"
   SETUP    = ["mise install ruby@4.0", "put a Ruby 3.4 or newer on the path", "not a mistake in the spec or in vademecum"]
   NO_AUTO  = /\bMISE_NOT_FOUND_AUTO_INSTALL=["']?false\b/
+  SKETCH   = Vademecum::CommandLine::SKETCH   # the command that prints the drawings as plain text
   # A small spec with a place, a thing with states, a scenario and a thing outside the place.
   NOTES = <<~RUBY
     product :notes, "a team's notes"
@@ -188,6 +189,17 @@ class CliTest < Minitest::Test
     assert_equal ["path", File.realpath(PROGRAM), "about", "no such name", spec], called
   end
 
+  def test_a_sketch_through_the_launcher
+    out, err, status = launch(SKETCH, "scenario", "get_paid", EXAMPLE, path: [stubs])
+    assert_equal 0, status.exitstatus, err
+    assert_equal "#{Vademecum.load(EXAMPLE).sketch(:scenario, :get_paid)}\n", out
+    out, err, status = launch(SKETCH, "states", "receipt", EXAMPLE, path: [stubs])
+    assert_equal [2, ""], [status.exitstatus, out], err
+    [":receipt is not an actor, a place or a thing", "Do not guess and do not add it yourself"].each do
+      assert_includes err, it
+    end
+  end
+
   def test_the_launcher_says_when_it_cannot_find_its_own_files
     lonely = File.join(@dir, "lonely", "bin", "vademecum")
     FileUtils.mkdir_p(File.dirname(lonely))
@@ -212,9 +224,9 @@ class CliTest < Minitest::Test
 
   def test_without_dir_every_command_asks_the_spec_in_vademecum_here
     here = project
+    drawings = [[], %w[scenario share], %w[states note], %w[map], %w[map board]]
     [%w[check], %w[gaps], %w[stats], %w[status], %w[about note], %w[who publish], %w[may writer], %w[scenario share],
-     %w[draw], %w[draw scenario share], %w[draw states note], %w[draw map], %w[draw map board], %w[covered share],
-     %w[covered]].each do |args|
+     *["draw", SKETCH].flat_map { |verb| drawings.map { [verb, *it] } }, %w[covered share], %w[covered]].each do |args|
       code, out, err = ask(*args, here:)
       assert_equal [0, ""], [code, err], args.join(" ")
       refute_empty out, args.join(" ")
@@ -224,11 +236,27 @@ class CliTest < Minitest::Test
 
   def test_after_draw_scenario_states_and_map_name_the_kind_of_drawing
     here = project
-    map = ask("draw", "map", here:)
+    maps = ["draw", SKETCH].to_h { [it, ask(it, "map", here:)] }
     %w[map states scenario].each { FileUtils.cp_r(File.join(here, "vademecum"), File.join(here, it)) }
-    assert_equal map, ask("draw", "map", here:), "a directory named map changes nothing"
-    assert_equal ask("draw", "vademecum", here:), ask("draw", "./map", here:), "such a directory is given as ./map"
-    %w[states scenario].each { assert_equal 64, ask("draw", it, here:).first, "draw #{it} wants a name" }
+    maps.each do |command, map|
+      assert_equal map, ask(command, "map", here:), "#{command}: a directory named map changes nothing"
+      assert_equal ask(command, "vademecum", here:), ask(command, "./map", here:), "such a directory is given as ./map"
+      %w[states scenario].each { assert_equal 64, ask(command, it, here:).first, "#{command} #{it} wants a name" }
+    end
+  end
+
+  # A sketch is the same drawing as plain text: its arguments are read as those of draw.
+  def test_the_arguments_of_a_sketch_are_read_as_those_of_draw
+    here = project
+    book = Vademecum.load(File.join(here, "vademecum"))
+    [[%w[scenario share], [:scenario, :share]], [%w[states note], [:states, :note]], [%w[map board], [:map, :board]],
+     [%w[map], [:map]], [%w[map ./vademecum], [:map]], [[], []]].each do |args, asked|
+      assert_equal [0, "#{book.sketch(*asked).chomp}\n", ""], ask(SKETCH, *args, here:), args.join(" ")
+    end
+    refute_equal ask("draw", "map", here:), ask(SKETCH, "map", here:), "plain text, not Mermaid"
+    code, out, err = ask(SKETCH, "map", "vademecum", here:)
+    assert_equal [2, ""], [code, out]
+    assert_includes err, "write it with a slash: vademecum #{SKETCH} map ./vademecum"
   end
 
   def test_in_covered_and_draw_map_a_slash_makes_the_last_argument_the_directory
@@ -295,12 +323,17 @@ class CliTest < Minitest::Test
   def test_wrong_usage
     here = project
     [[], %w[check a b], %w[status a b], %w[about], %w[who a b c], %w[draw scenario], %w[draw states a b c],
-     %w[draw map a b c], %w[frobnicate]].each do |args|
+     %w[draw map a b c], [SKETCH, "scenario"], [SKETCH, "states", "a", "b", "c"], [SKETCH, "map", "a", "b", "c"],
+     %w[frobnicate]].each do |args|
       code, out, err = ask(*args, here:)
       assert_equal [64, ""], [code, out], args.join(" ")
       assert_includes err, "Usage: vademecum COMMAND [NAME…] [DIR]"
     end
     assert_includes ask(here:)[2], "\n  status [DIR]               what waits: the open questions, the scenarios in "
+    commands = Vademecum::CommandLine::USAGE.lines(chomp: true).grep(/\A  \S/)
+    assert_equal ["#{SKETCH} [DIR]", "#{SKETCH} KIND [NAME] [DIR]"],
+                 commands.map { it[2, 26].rstrip }.grep(/\A#{SKETCH} /)
+    commands.each { assert_match(/\A  \S.{25} \S/, it, "every answer in the help starts in the same column") }
   end
 
   # The program as its own process

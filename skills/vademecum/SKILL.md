@@ -37,7 +37,9 @@ The guides and examples ship with this skill:
 - **A system with a spec, and a new feature or initiative to describe before it is built:** follow "A new feature,
   written now and built later" in `building.md`. Ask the tool about the names it touches first; the person and the
   spec are the only sources. Each new scenario starts as a draft, and its name is what the later builder is handed.
-- **"Show me / draw":** `vademecum draw`, see `visualizing.md`.
+- **"Show me / draw":** `vademecum draw`, see `visualizing.md`. Asked to show a scenario, the states of a thing or
+  the map in a terminal session, print its sketch (`vademecum sketch scenario NAME`) and show it to the person
+  unchanged, in a fenced code block: outside a fence the numbered rows become a list and the columns collapse.
 
 ## At the start of a session
 
@@ -58,9 +60,9 @@ in "When the spec has no answer" there.
 `vademecum` is on the path while this plugin is enabled; otherwise it is `${CLAUDE_PLUGIN_ROOT}/bin/vademecum`. It needs
 no gems and finds its own Ruby: the Ruby 4.0 that mise has installed, or else `ruby` on the path, 3.4 or newer. Run it
 from the root of the project: without a directory it reads the spec in `vademecum/` there. To ask another spec, give
-its directory (or one file) as the last argument, `DIR`. In `covered`, and in `draw map` with one argument after
-`map`, the last argument is `DIR` only when it is written as a path (`./spec`, `examples/campfire`, `.`); otherwise it
-is a name.
+its directory (or one file) as the last argument, `DIR`. In `covered`, and in `draw map` or `sketch map` with one
+argument after `map`, the last argument is `DIR` only when it is written as a path (`./spec`, `examples/campfire`,
+`.`); otherwise it is a name.
 
 ```
 vademecum check                     does it load and hold together; how many gaps; what waits, in numbers
@@ -74,6 +76,7 @@ vademecum covered SCENARIO…         name the scenarios you have covered: their
 vademecum stats                     statements per word and file
 vademecum draw                      every diagram of the spec as one Markdown document
 vademecum draw scenario|states|map [NAME]
+vademecum sketch [scenario|states|map [NAME]]   the same drawings as plain text, for a terminal
 ```
 
 Exit codes: 0 answered (also "not stated"), 1 the spec does not load (the message names the file and line), 2 the

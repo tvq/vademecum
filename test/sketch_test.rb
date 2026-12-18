@@ -1,0 +1,381 @@
+# frozen_string_literal: true
+
+# The sketches: the drawings as plain text, for a terminal. Each kind on a small spec, letter for letter; every line
+# of both examples fits 100 characters, ends with no space and comes out the same twice; and a sketch shows as many
+# steps, moves, starts, places and ties as the drawing of the same kind, because both are worked out by the same
+# methods. The guide's sample is what the tool prints.
+# Run: ruby test/sketch_test.rb   (TMPDIR decides where the files go)
+
+require "minitest/autorun"
+require "tmpdir"
+require_relative "../lib/vademecum"
+
+class SketchTest < Minitest::Test
+  ROOT  = File.expand_path("..", __dir__)
+  BOOKS = %w[campfire accounting].to_h { [it, Vademecum.load(File.join(ROOT, "examples", it))] }.freeze
+  SHOP  = <<~SPEC
+    product :shop, "a shop"
+    actor    :buyer,  "somebody who buys"
+    actor    :seller, "somebody who sells" do
+      role :clerk, "a seller at the counter"
+    end
+    external :bank,   "the buyer's bank"
+    place :store, "a store" do
+      accessed_by :seller
+    end
+    define :order, "what was bought", in: :store, of: :buyer do
+      one    :basket
+      states :open, :paid, :sent, :lost
+    end
+    define :basket, "what the buyer chose", in: :store
+    action :buy,    "to place an order", creates: :order, by: :buyer
+    action :pay,    "to pay for an order", changes: :order, from: :open, to: :paid, by: :buyer, via: :bank do
+      effect "the seller is told"
+      effect "the bank sends a receipt", via: :bank
+    end
+    action :send,   "to send an order", changes: :order, from: :paid, to: :sent, by: :clerk
+    action :refund, "to give the money back", changes: :order, from: :paid, to: :open, by: :clerk
+    event  :payment_reported, "the bank reported the payment", changes: :order, from: :open, to: :paid, via: :bank
+    scenario :checkout, :buyer, "to get what they chose" do
+      step :buyer, :buy
+      step :buyer, :pay, "with a card"
+      step :clerk, "wraps the parcel"
+      step :clerk, :send
+    end
+    scenario :gift, :buyer, "to send a present", status: :draft do
+      step :buyer, :buy
+    end
+    scenario :exchange, :buyer, "to swap what they got", status: :in_progress do
+      step :clerk, :refund
+    end
+    journey :shopping, :buyer, "to shop", through: [:checkout, :gift]
+  SPEC
+  # An area with a place that its own actor is let into without a thing of their own, and an area with no entity.
+  CARE = <<~SPEC
+    area :care, "after the sale"
+    place :desk, "the desk where complaints are taken" do
+      accessed_by :seller
+    end
+    define :complaint, "what a buyer is unhappy about", in: :desk, of: :buyer
+    action :complain, "to take a complaint", creates: :complaint, by: :seller
+  SPEC
+  PROMOTION = <<~SPEC
+    area :promotion, "telling people about the shop"
+    action :advertise, "to advertise the shop", reads: :basket, by: :clerk
+  SPEC
+
+  def setup = @shop = tiny("main.rb" => SHOP)
+
+  # The hero first; a step that changes a state says how; a call, an effect, a step outside the system.
+  def test_a_scenario_with_two_actors_a_call_an_effect_and_a_step_outside_the_system
+    assert_equal <<~TEXT.chomp, @shop.sketch(:scenario, :checkout)
+      checkout: as buyer I want to get what they chose
+         buyer     clerk     shop → bank
+      1. buy: to place an order
+      2. pay (order: open → paid): to pay for an order — with a card
+                             → bank
+                             → bank: the bank sends a receipt
+                             • the seller is told
+      3.           outside the system — wraps the parcel
+      4.           send (order: paid → sent): to send an order
+      The conditions of each step and what stands along the way: vademecum scenario checkout
+    TEXT
+  end
+
+  # With nothing under the system, the system is not named.
+  def test_a_scenario_that_the_system_does_not_do_yet_shows_its_mark
+    assert_equal <<~TEXT.chomp, @shop.sketch(:scenario, :gift)
+      gift (status: :draft): as buyer I want to send a present
+         buyer
+      1. buy: to place an order
+      The conditions of each step and what stands along the way: vademecum scenario gift
+    TEXT
+    assert_equal ["exchange (status: :in_progress): as buyer I want to swap what they got", "   buyer     clerk"],
+                 @shop.sketch(:scenario, :exchange).lines(chomp: true).first(2)
+  end
+
+  def test_a_journey
+    assert_equal <<~TEXT.chomp, @shop.sketch(:scenario, :shopping)
+      shopping: as buyer I want to shop
+      1. checkout: to get what they chose
+         buyer  to place an order
+         buyer  to pay for an order
+         clerk  outside the system — wraps the parcel
+         clerk  to send an order
+      2. gift (status: :draft): to send a present
+         buyer  to place an order
+    TEXT
+  end
+
+  def test_states_with_a_branch_an_event_and_a_state_nothing_leads_to
+    assert_equal <<~TEXT.chomp, @shop.sketch(:states, :order)
+      order: ──▶ open ──pay──▶ paid ──send──▶ sent
+                               paid ──refund──▶ open ──payment_reported (event)──▶ paid
+                 lost — nothing leads here
+    TEXT
+    assert_equal @shop.draw(:states, :basket), @shop.sketch(:states, :basket), "no states: the same words"
+  end
+
+  # A move from any state is said once, from "any state"; a step whose action moves from any state says so too.
+  def test_moves_from_any_state_and_a_second_start
+    book = tiny("main.rb" => <<~SPEC)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      define :order, "what was bought" do
+        states :open, :paid, :gift
+      end
+      action :pay, "to pay", changes: :order, from: :open, to: :paid, by: :buyer
+      action :give, "to order as a gift", creates: :order, by: :buyer, if: :gift
+      action :reopen, "to open it again", changes: :order, to: :open, by: :buyer
+      scenario :again, :buyer, "to change their mind" do
+        step :buyer, :reopen
+      end
+    SPEC
+    assert_equal <<~TEXT.chomp, book.sketch(:states, :order)
+      order: ──▶ open ──pay──▶ paid
+             ──▶ gift
+                 any state ──reopen──▶ open
+    TEXT
+    assert_equal "1. reopen (order: any state → open): to open it again", book.sketch(:scenario, :again).lines[2].chomp
+  end
+
+  def test_a_map
+    book = tiny("main.rb" => SHOP, "care.rb" => CARE, "promotion.rb" => PROMOTION)
+    assert_equal <<~TEXT.chomp, book.sketch(:map)
+      buyer (actor)
+      seller (actor) as clerk
+        ┄┄belongs┄┄▶ store
+        ┄┄belongs┄┄▶ desk
+      store (place)
+        order
+          ┄┄of┄┄▶ buyer
+          ──one──▶ basket
+        basket
+      care (area)
+        desk (place)
+          complaint
+            ┄┄of┄┄▶ buyer
+    TEXT
+  end
+
+  # A tie that leaves an entity the map does not draw stands last, with the name it leaves; an area where nothing
+  # lives says so.
+  def test_ties_from_entities_not_drawn_and_an_empty_map
+    book = tiny("main.rb" => SHOP, "care.rb" => CARE, "promotion.rb" => PROMOTION)
+    assert_equal <<~TEXT.chomp, book.sketch(:map, :care)
+      buyer (actor)
+      care (area)
+        desk (place)
+          complaint
+            ┄┄of┄┄▶ buyer
+      seller ┄┄belongs┄┄▶ desk
+    TEXT
+    assert_equal "not stated: nothing lives in :promotion", book.sketch(:map, :promotion)
+    empty = tiny("main.rb" => %(product :shop, "a shop"\n))
+    assert_equal "not stated: nothing lives in :shop", empty.sketch(:map)
+    assert_includes empty.sketch, "\nnot stated: the spec has no action\n"
+  end
+
+  # Text too long for its row goes on under its own start; a chain of moves goes on from a new row.
+  def test_long_text_wraps_and_long_chains_go_on_below
+    book = tiny("main.rb" => <<~SPEC)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      define :order, "what was bought" do
+        states :placed_by_the_buyer_online, :paid_in_full_by_card_or_transfer, :sent_to_the_buyer_by_post
+      end
+      action :pay, "to pay for an order, by card or by transfer, at once or within the fourteen days the shop " \\
+                   "allows", changes: :order, from: :placed_by_the_buyer_online, to: :paid_in_full_by_card_or_transfer,
+                   by: :buyer
+      action :send, "to send", changes: :order, from: :paid_in_full_by_card_or_transfer,
+                    to: :sent_to_the_buyer_by_post, by: :buyer
+      scenario :checkout, :buyer, "to get what they chose" do
+        step :buyer, :pay
+      end
+    SPEC
+    assert_equal <<~TEXT.chomp, book.sketch(:states, :order)
+      order: ──▶ placed_by_the_buyer_online ──pay──▶ paid_in_full_by_card_or_transfer
+                 paid_in_full_by_card_or_transfer ──send──▶ sent_to_the_buyer_by_post
+    TEXT
+    assert_equal ["1. pay (order: placed_by_the_buyer_online → paid_in_full_by_card_or_transfer): to pay for an order,",
+                  "   by card or by transfer, at once or within the fourteen days the shop allows"],
+                 book.sketch(:scenario, :checkout).lines(chomp: true)[2, 2]
+  end
+
+  # From three actors on, or when the columns would leave the system less than half the width, each row starts
+  # with its actor; the hero first, the others in the order of their first step, and the system with its services.
+  def test_with_three_actors_or_long_names_each_row_starts_with_its_actor
+    book = tiny("main.rb" => <<~SPEC)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      actor :seller, "somebody who sells"
+      actor :courier, "somebody who carries"
+      actor :somebody_who_buys_for_the_whole_company, "a buyer"
+      actor :somebody_who_sells_to_the_whole_company, "a seller"
+      external :bank, "the bank"
+      define :order, "what was bought"
+      action :pack, "to pack", reads: :order, by: :seller
+      action :carry, "to carry", reads: :order, by: :courier
+      action :pay, "to pay", reads: :order, by: :buyer, via: :bank do
+        effect "the seller is told"
+      end
+      action :order_much, "to order much", reads: :order, by: :somebody_who_buys_for_the_whole_company
+      action :sell_much, "to sell much", reads: :order, by: :somebody_who_sells_to_the_whole_company
+      scenario :delivery, :buyer, "to get it home" do
+        step :seller, :pack
+        step :courier, :carry
+        step :buyer, :pay
+        step :courier, "rings the bell"
+      end
+      scenario :wholesale, :somebody_who_buys_for_the_whole_company, "to buy for everybody" do
+        step :somebody_who_sells_to_the_whole_company, :sell_much
+        step :somebody_who_buys_for_the_whole_company, :order_much
+      end
+    SPEC
+    assert_equal <<~TEXT.chomp, book.sketch(:scenario, :delivery)
+      delivery: as buyer I want to get it home
+         buyer, seller, courier → shop → bank
+      1. seller   pack: to pack
+      2. courier  carry: to carry
+      3. buyer    pay: to pay
+                    → bank
+                    • the seller is told
+      4. courier  outside the system — rings the bell
+      The conditions of each step and what stands along the way: vademecum scenario delivery
+    TEXT
+    assert_equal ["   somebody_who_buys_for_the_whole_company, somebody_who_sells_to_the_whole_company",
+                  "1. somebody_who_sells_to_the_whole_company  sell_much: to sell much"],
+                 book.sketch(:scenario, :wholesale).lines(chomp: true)[1, 2]
+  end
+
+  def test_who_may_do_what_under_the_areas
+    book = tiny("main.rb" => SHOP, "care.rb" => CARE, "promotion.rb" => PROMOTION)
+    assert_includes book.sketch, ["             buyer  clerk",
+                                  "across areas",
+                                  "  buy        yes           to place an order",
+                                  "  pay        yes           to pay for an order",
+                                  "  send              yes    to send an order",
+                                  "  refund            yes    to give the money back",
+                                  "care",
+                                  "  complain          yes    to take a complaint",
+                                  "promotion",
+                                  "  advertise         yes    to advertise the shop", ""].join("\n")
+  end
+
+  # Too little room left at the end of the row: the definition goes on a line of its own under it.
+  def test_who_may_do_what_with_many_roles
+    book = tiny("main.rb" => <<~SPEC)
+      product :diner, "a diner"
+      actor :staff, "somebody who works here" do
+        #{%i[cook waiter cashier manager cleaner host night_supervisor].map { %(role :#{it}, "a role") }.join("\n  ")}
+      end
+      define :till, "the till"
+      action :open_the_till, "to open the till at the start of the day, counting the float", reads: :till, by: :cashier
+      action :close_the_till, "to close the till", reads: :till, by: [:manager, :night_supervisor]
+    SPEC
+    assert_includes book.sketch, ["                  cook  waiter  cashier  manager  cleaner  host  night_supervisor",
+                                  "  open_the_till                 yes",
+                                  "    to open the till at the start of the day, counting the float",
+                                  "  close_the_till                         yes                     yes",
+                                  "    to close the till", ""].join("\n")
+  end
+
+  def test_every_sketch_in_the_order_of_the_drawn_document
+    whole = @shop.sketch
+    headings = whole.lines(chomp: true).grep(/\A── /).map { it.sub(/ ─+\z/, "").delete_prefix("── ") }
+    assert_equal ["map", "who may do what", "states of order", "scenario checkout, across areas",
+                  "scenario gift, across areas", "scenario exchange, across areas", "journey shopping"], headings
+    assert_includes whole, ["          buyer  clerk", "  buy     yes           to place an order"].join("\n")
+    [@shop.sketch(:map), @shop.sketch(:states, :order), *%i[checkout gift exchange shopping].map do
+      @shop.sketch(:scenario, it)
+    end].each { assert_includes whole, "\n#{it}\n" }
+  end
+
+  # The whole sketch holds every scenario, journey and life and the map of the whole as each prints alone, so its
+  # lines and those of the maps of each area and place are every line there is.
+  def test_every_line_of_both_examples_fits_100_characters_and_comes_out_the_same_twice
+    BOOKS.each do |example, book|
+      whole = book.sketch
+      alone, maps = sketches(book).drop(1).partition { !(it[0] in [:map, _]) }
+      alone.each { |what, text| assert_includes "\n#{whole}", "\n#{text}\n", "#{example} #{what}: in the whole" }
+      [[[], whole], *maps].each do |what, text|
+        text.lines(chomp: true).each do |line|
+          assert_operator line.size, :<=, 100, "#{example} #{what}: #{line}"
+          refute_match(/\s\z/, line, "#{example} #{what}: a space at the end")
+          refute_match(/[\t\e]/, line, "#{example} #{what}: no tabs or escape codes")
+        end
+        assert_equal text, book.sketch(*what), "#{example} #{what}: the same twice"
+      end
+    end
+  end
+
+  # Both forms are written from the same facts (draw.rb): a step, a call, an effect, a move, a start, a place or a tie
+  # that one of them gained or lost without the other shows up here as two numbers that differ.
+  def test_a_sketch_shows_what_the_drawing_of_the_same_kind_shows
+    BOOKS.each do |example, book|
+      system = book.lines(:product).first.name
+      sketches(book).each do |what, text|
+        drawn, rows = book.draw(*what), text.lines(chomp: true)
+        mermaid, sketched =
+          case what
+          in [:scenario, name] if book.sort(name) == :scenario   # steps, calls, effects said, effects left out
+            [[drawn.lines.grep(/->>p_#{system}:|Note over/), drawn.lines.grep(/p_#{system}->>/), drawn.scan("• "),
+              drawn.scan("… and")],
+             [rows.grep(/\A *\d+\. /), rows.grep(/\A +→ /), rows.grep(/\A +• /), rows.grep(/\A +… and/)]]
+          in [:scenario, _]                                      # scenarios of a journey, their steps
+            [[drawn.scan("subgraph g_"), drawn.lines.grep(/\A    j_\w+\(?\[/)],
+             [rows.grep(/\A\d+\. /), rows.grep(/\A   \S+  /)]]
+          in [:states, _]                                        # moves, starts, states nothing leads to
+            [[drawn.lines.grep(/-->/).grep_v(/\[\*\]/), drawn.scan("[*] -->"), drawn.scan("nothing leads here")],
+             [text.scan(/──[^─▶].*?──▶/), rows.grep(/\A(?:\S+:)? +──▶ /), text.scan("nothing leads here")]]
+          in []                                                  # one heading per drawing, one row per action
+            actions = book.names(:action)
+            [[[*drawn.scan("```mermaid"), "the table, drawn without a fence"], drawn.scan(/^\| [^|]* \| `\w+` \|/)],
+             [rows.grep(/\A── /), rows.select { |row| actions.any? { row.start_with?("  #{it} ") } }]]
+          in [:map, *]                                           # entities, places, areas, ties
+            [[drawn.scan(/^\s+n_\w+\(?\["/), drawn.scan("subgraph n_"), drawn.scan("subgraph a_"),
+              drawn.scan(/ (?:-->|\.->) /)],
+             [rows.grep_v(/▶|\((?:place|area)\)\z/), rows.grep(/\(place\)\z/), rows.grep(/\(area\)\z/), rows.grep(/▶/)]]
+          end
+        assert_equal mermaid.map(&:size), sketched.map(&:size), "#{example} #{what}"
+      end
+    end
+  end
+
+  # The sketches docs/visualizing.md shows are what the tool prints for them today.
+  def test_the_guide_shows_what_the_tool_prints
+    block = File.read(File.join(ROOT, "docs", "visualizing.md"))[/^\$ vademecum sketch .*?(?=^```$)/m]
+    parts = block.to_s.split(/^(?=\$ )/)
+    refute_empty parts, "a sample in docs/visualizing.md"
+    parts.each do |part|
+      command, *rows = part.lines(chomp: true)
+      kind, name, dir = command.split.drop(3)
+      assert_equal BOOKS.fetch(File.basename(dir)).sketch(kind.to_sym, name.to_sym), rows.join("\n"), command
+    end
+  end
+
+  def test_a_name_the_spec_does_not_know
+    book = BOOKS["campfire"]
+    assert_raises(Vademecum::Unknown) { book.sketch(:scenario, :no_such) }
+    assert_raises(Vademecum::Unknown) { book.sketch(:map, :message) }   # a map is of the product, an area or a place
+    assert_equal book.draw(:states, :room), book.sketch(:states, :room)
+  end
+
+  private
+    # Every sketch of a spec one by one, [[kind, name], text]: all of them first, then the map of the whole.
+    def sketches(book)
+      living = book.lines(:actor, :place, :define).select do |line|
+        book.locals.any? { it.owner == line.name && it.sort == :state }
+      end
+      kinds = [[], [:map], *book.names(:area, :place).map { [:map, it] },
+               *book.names(:scenario, :journey).map { [:scenario, it] }, *living.map { [:states, it.name] }]
+      kinds.map { [it, book.sketch(*it)] }
+    end
+
+    def tiny(files)
+      Dir.mktmpdir("vademecum-sketch") do |dir|
+        files.each { |name, source| File.write(File.join(dir, name), source) }
+        Vademecum.load(dir)
+      end
+    end
+end

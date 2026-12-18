@@ -231,8 +231,9 @@ vademecum gaps                  # the gaps from the table above
 vademecum covered SCENARIO…     # name the scenarios you have covered (say, by tests): their share, what is missing
 vademecum stats                 # statements per word and file
 vademecum draw                  # every diagram of the spec as one Markdown document; see visualizing.md
+vademecum sketch                # the same drawings as plain text, for a terminal; sketch scenario|states|map [NAME]
 ```
 
 Run from the root of a project, the tool reads the spec in `vademecum/`; a spec elsewhere goes last, as `DIR`
-(`vademecum check DIR`). In `covered`, and in `draw map` with one argument after `map`, the last argument is `DIR`
-only when it is written as a path (`vademecum covered share ./spec`); otherwise it is a name.
+(`vademecum check DIR`). In `covered`, and in `draw map` or `sketch map` with one argument after `map`, the last
+argument is `DIR` only when it is written as a path (`vademecum covered share ./spec`); otherwise it is a name.

@@ -85,6 +85,42 @@ actor or role: `yes` when the action is allowed without a condition of its own, 
 empty when not at all. The conditions, the `never` lines and the gate of the place are in `vademecum who ACTION`.
 Drawing permissions as arrows from roles to actions gives a picture nobody can read.
 
+## In a terminal: the sketch
+
+A Mermaid block is a picture on GitHub and code in a terminal. `vademecum sketch` prints the same drawings as plain
+text: the same kinds, asked for the same way (`vademecum sketch scenario NAME`, `sketch states NAME`, `sketch map
+[AREA or PLACE]`, and `sketch` alone for all of them, the table of who may do what included), and the same facts,
+worked out by the same code. A sketch shows what the drawing of the same kind shows and nothing more, with two
+exceptions, both in a scenario: the mark of a scenario the system does not do yet, in its first line, and what a
+step does to the state of a thing, after the name of its action (`issue (invoice: draft → issued)`). The conditions
+of the steps stay out, and the last line says where they are.
+
+A line has at most 100 characters. A terminal gives a wide character, such as a Chinese or Japanese one, two
+columns, so a sketch in such a language comes out wider. A scenario with one or two actors has a column for each,
+the hero first, and each step is written under whoever takes it; from three actors on, each row starts with its
+actor instead. Calls to outside services (`→`) and what follows (`•`) stand in the column of the system. In a life,
+`──▶` before a state marks where the thing starts:
+
+```
+$ vademecum sketch scenario get_paid examples/accounting
+get_paid: as owner I want to get paid for the work done
+   owner     accountant
+1. draft_invoice: to prepare an invoice
+2. issue (invoice: draft → issued): to issue an invoice
+3. send: to send an invoice to the customer
+4.           book: to book an invoice
+5. mark_paid (invoice: issued → paid): to mark an invoice as paid — when the bank did not report the
+   payment itself
+The conditions of each step and what stands along the way: vademecum scenario get_paid
+$ vademecum sketch states invoice examples/accounting
+invoice: ──▶ draft ──issue──▶ issued ──mark_paid──▶ paid
+                              issued ──payment_reported (event)──▶ paid
+```
+
+Draw what is kept and read where Mermaid is rendered: the drawn document, a pull request, an issue. Sketch what is
+read once, where it is asked for: in a terminal, or in a session with an agent asked to show a scenario, the life
+of a thing or the map.
+
 ## Turning the text into images
 
 GitHub, GitLab and most Markdown viewers render the Mermaid blocks as they are. For a slide or a PDF, render a
