@@ -17,9 +17,9 @@ The tool is `bin/vademecum`. It needs no gems and finds its own Ruby: the Ruby 4
 `ruby` on the path, 3.4 or newer. Exit code 69 means vademecum cannot run here, and the message says why (no Ruby
 3.4 or newer, a `ruby` on the path that does not start, no Prism, its own files not found); it is neither a mistake
 in the spec nor a fault to work around in the spec (see the [README](README.md#install)). Inside a project `DIR` can
-be left out: the tool reads `vademecum/` in the current directory (`vademecum check`). In `covered`, in `cases`
-with one argument, and in `draw map` or `sketch map` with one argument after `map`, the last argument is `DIR` only
-when written as a path (`./vademecum`); otherwise it is a name. Run it without arguments for help.
+be left out: the tool reads `vademecum/` in the current directory (`vademecum check`). In `covered`, in `cases` and
+`page` with one argument, and in `draw map` or `sketch map` with one argument after `map`, the last argument is
+`DIR` only when written as a path (`./vademecum`); otherwise it is a name. Run it without arguments for help.
 
 ## If you are changing vademecum itself
 
@@ -42,6 +42,11 @@ when written as a path (`./vademecum`); otherwise it is a name. Run it without a
 - **Errors name the file and the line**, say what is wrong and, where a name is near, which one was meant. A spec
   that does not load exits with 1; a name the spec does not know exits with 2 and tells the reader not to guess;
   vademecum that cannot run here exits with 69, says why, and is never worded as a mistake in the spec.
+- **The page is the only file the tool writes.** Every other command prints its answer and writes nothing. `page`
+  writes one HTML file outside the project (the user's cache directory, else a directory of the user's own in the
+  temporary one) and exits with 73 when no directory takes it; the page, when opened, loads one script from a CDN. The
+  version and the hash of that script stand in `Book::MERMAID` (`lib/vademecum/page.rb`) and change only together,
+  after the checklist in [`docs/visualizing.md`](docs/visualizing.md#a-new-version-of-mermaid).
 - **Style:** current Ruby (`it`, endless methods, `Data.define`, pattern matching), immutable values, lines of about
   120 characters, no dependencies beyond the standard library.
 - **Tests:** `for test in test/*_test.rb; do ruby "$test" || break; done`. Every deliberate mistake in
@@ -53,7 +58,14 @@ when written as a path (`./vademecum`); otherwise it is a name. Run it without a
   and which must hold every statement its transcript shows. `test/covered_test.rb` builds the answer of `covered`
   from values handed in, walks trees it writes in a temporary directory, reads the markers on invented test files of
   many technologies with what is taken wrongly and what is missed pinned, runs the command end to end, and pins what
-  `covered NAME…` prints.
+  `covered NAME…` prints. `test/draw_test.rb` checks every line of every drawing against what `draw` writes, on both
+  examples and on specs whose names and sentences try to add lines, links, markup, math, icons, directives and
+  directions to them.
+  `test/page_test.rb` reads the pages of both examples, the README's spec and specs of hostile names as text, with
+  a small parser of its own: every drawing as `draw` prints it next to its sketch, every text the answer it was made
+  from, nothing of a spec able to add a tag to the page's HTML, and the one script under its policy; it fetches
+  nothing. `test/cli_test.rb` hands the program a cache and a temporary directory of its own, so no test writes a page
+  into the user's.
 - **The drawn documents of the examples** (`examples/*/DIAGRAMS.md`) are generated. After changing a spec or the
   drawings, write them again: `bin/vademecum draw examples/campfire > examples/campfire/DIAGRAMS.md`, and the same for
   the other examples.

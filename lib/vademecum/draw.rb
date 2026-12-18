@@ -4,10 +4,23 @@ module Vademecum
   # Diagrams as text, derived from the spec and never drawn by hand. The text is Mermaid, which GitHub and GitLab
   # render inside Markdown: the pictures need no build step and are drawn again whenever the spec changes. What a
   # drawing shows is worked out once (scene_of, legs_of, life_of, chart_of, grid) and only then written as Mermaid;
-  # sketch.rb writes the same as plain text.
+  # sketch.rb writes the same as plain text. A name or a sentence of the spec goes into Mermaid only through ident (an
+  # id), inert or mermaid (a label), so that it stands in a picture as text and starts nothing there.
   class Book
     DRAWINGS = %i[scenario states map].freeze
     SHOWN    = 5   # effects listed under one step of a drawn scenario
+    # What Mermaid reads in a label as more than text, and how it is written: a hash, a semicolon or a quote ends the
+    # label early; < and > are markup, a backtick a Markdown string; %% opens a directive, [[ a choice, a fork or
+    # a join of states: each as its entity code, of a pair the first. $$ is math and fa:fa-NAME an icon, which Mermaid
+    # looks for after it has decoded its codes in a label that holds a line break: there a word joiner (U+2060, which
+    # shows as nothing) stands after the first $ of a pair and after the colon of an icon.
+    MERMAID_CODES = { "#" => "#35;", ";" => "#59;", '"' => "#quot;", "<" => "#lt;", ">" => "#gt;", "`" => "#96;",
+                      "%" => "#37;", "[" => "#91;", "$" => "$#8288;", ":" => ":#8288;" }.freeze
+    MERMAID_MARKS = /[#;"<>`]|%(?=%)|\$(?=\$)|\[(?=\[)|(?<=fa|fa[bklrs]):(?=fa-[A-Za-z0-9_-])/
+    # A line of a flowchart or a state diagram that holds direction, a space and a way (direction LR) is taken whole
+    # as a statement of the direction, in any case and wherever it stands: one letter of the word is written as its
+    # code. The spaces are those of JavaScript's \s.
+    DIRECTED = /(?<=directio)n(?=[\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+(?:TB|BT|RL|LR|TD))/i
 
     # A scenario: the actors who take a step (the hero last, next to the system), the system, the outside services
     # it calls, and its steps.
@@ -159,21 +172,22 @@ module Vademecum
       def sequence(scenario)
         scene  = scene_of(scenario)
         system = scene.system
-        ["sequenceDiagram", *scene.people.map { "  actor p_#{it} as #{it}" }, "  participant p_#{system} as #{system}",
-         *scene.outside.map { "  participant p_#{it} as #{it}" },
+        ["sequenceDiagram", *scene.people.map { "  actor p_#{ident(it)} as #{inert(it)}" },
+         "  participant p_#{ident(system)} as #{inert(system)}",
+         *scene.outside.map { "  participant p_#{ident(it)} as #{inert(it)}" },
          *scene.steps.flat_map { arrows(it, system) }].join("\n")
       end
 
       # One step: the request, the calls to outside services, and one note with what follows.
       def arrows(step, system)
-        return ["  Note over p_#{step.who}: #{mermaid(step.text)}"] unless step.action
+        return ["  Note over p_#{ident(step.who)}: #{mermaid(step.text)}"] unless step.action
 
         note = [*step.said.map { "• #{mermaid(it)}" },
-                *("… and #{step.more} more: about #{step.action}" if step.more > 0)]
-        ["  p_#{step.who}->>p_#{system}: #{mermaid(step.text)}",
-         *("  p_#{system}->>p_#{step.via}: #{step.via}" if step.via),
-         *step.calls.map { |to, text| "  p_#{system}->>p_#{to}: #{mermaid(text)}" },
-         *("  Note right of p_#{system}: #{note.join("<br/>")}" unless note.empty?)]
+                *("… and #{step.more} more: about #{inert(step.action)}" if step.more > 0)]
+        ["  p_#{ident(step.who)}->>p_#{ident(system)}: #{mermaid(step.text)}",
+         *("  p_#{ident(system)}->>p_#{ident(step.via)}: #{inert(step.via)}" if step.via),
+         *step.calls.map { |to, text| "  p_#{ident(system)}->>p_#{ident(to)}: #{mermaid(text)}" },
+         *("  Note right of p_#{ident(system)}: #{note.join("<br/>")}" unless note.empty?)]
       end
 
       # A journey: its scenarios in order, each with its steps.
@@ -182,45 +196,49 @@ module Vademecum
         boxes = legs.each.with_index(1).flat_map do |(part, steps), i|
           shapes = steps.each_with_index.map do |(who, what, action), j|
             text = mermaid("#{who}: #{what}")
-            ["j_#{part.name}_#{j}", action ? %(["#{text}"]) : %((["#{text}"]))]
+            ["j_#{ident(part.name)}_#{j}", action ? %(["#{text}"]) : %((["#{text}"]))]
           end
-          [%(  subgraph g_#{part.name}["#{i}. #{mermaid("#{part.name}: #{part.text}")}"]), "    direction TB",
+          [%(  subgraph g_#{ident(part.name)}["#{i}. #{mermaid("#{part.name}: #{part.text}")}"]), "    direction TB",
            *shapes.map { |id, shape| "    #{id}#{shape}" },
            *shapes.map(&:first).each_cons(2).map { "    #{_1} --> #{_2}" },
            "  end"]
         end
-        ["flowchart LR", *boxes, *legs.map { it[0].name }.each_cons(2).map { "  g_#{_1} --> g_#{_2}" }].join("\n")
+        order = legs.map { ident(it[0].name) }.each_cons(2).map { "  g_#{_1} --> g_#{_2}" }
+        ["flowchart LR", *boxes, *order].join("\n")
       end
 
       def life(entity)
         return stateless(entity) unless (life = life_of(entity))
 
-        ["stateDiagram-v2", *life.states.map { %(  state "#{it}" as s_#{it}) },
-         *(%(  state "any state" as any) if life.moves.any? { it[0].nil? }), *life.starts.map { "  [*] --> s_#{it}" },
-         *life.moves.map { |from, to, label| "  #{from ? "s_#{from}" : "any"} --> s_#{to}: #{label}" },
-         *life.lost.map { "  note right of s_#{it}: nothing leads here" }].join("\n")
+        ["stateDiagram-v2", *life.states.map { %(  state "#{inert(it)}" as s_#{ident(it)}) },
+         *(%(  state "any state" as any) if life.moves.any? { it[0].nil? }),
+         *life.starts.map { "  [*] --> s_#{ident(it)}" },
+         *life.moves.map do |from, to, label|
+           "  #{from ? "s_#{ident(from)}" : "any"} --> s_#{ident(to)}: #{inert(label)}"
+         end,
+         *life.lost.map { "  note right of s_#{ident(it)}: nothing leads here" }].join("\n")
       end
 
       def chart(scope = nil)
         map = chart_of(scope)
         box = lambda do |place, inside|
-          [%(  subgraph n_#{place.name}["#{place.name}"]), *inside.map { "  #{node(it)}" }, "  end"]
+          [%(  subgraph n_#{ident(place.name)}["#{inert(place.name)}"]), *inside.map { "  #{node(it)}" }, "  end"]
         end
         ["flowchart LR",
          *map.areas.flat_map do |area, found|
            body = found.flat_map { |line, inside| line.word == :place ? box.(line, inside) : [node(line)] }
-           area ? [%(  subgraph a_#{area}["#{area}"]), *body.map { "  #{it}" }, "  end"] : body
+           area ? [%(  subgraph a_#{ident(area)}["#{inert(area)}"]), *body.map { "  #{it}" }, "  end"] : body
          end,
          *map.ties.map do |from, to, label, dotted|
-           %(  n_#{from} #{dotted ? "-." : "--"} "#{label}" #{dotted ? ".->" : "-->"} n_#{to})
+           %(  n_#{ident(from)} #{dotted ? "-." : "--"} "#{inert(label)}" #{dotted ? ".->" : "-->"} n_#{ident(to)})
          end].join("\n")
       end
 
       def node(line)
-        return %(  n_#{line.name}["#{line.name}"]) unless line.word == :actor
+        return %(  n_#{ident(line.name)}["#{inert(line.name)}"]) unless line.word == :actor
 
-        played = roles(line.name)
-        %(  n_#{line.name}(["#{[line.name, *("as #{played.join(", ")}" if played.any?)].join("<br/>")}"]))
+        played = roles(line.name).map { inert(it) }
+        %(  n_#{ident(line.name)}(["#{[inert(line.name), *("as #{played.join(", ")}" if played.any?)].join("<br/>")}"]))
       end
 
       def matrix
@@ -249,13 +267,22 @@ module Vademecum
          *(["## Journeys", "", *trips] if trips.any?)].join("\n")
       end
 
-      # Text that Mermaid shows as written: no quote, semicolon or hash to end the label early, long lines broken.
+      # A sentence as a label, inert, long lines broken.
       def mermaid(text)
-        clean = text.to_s.gsub(/[#;"]/, "#" => "#35;", ";" => "#59;", '"' => "#quot;")
-        clean.split.each_with_object([+""]) do |word, rows|
+        inert(text).split.each_with_object([+""]) do |word, rows|
           fits = rows.last.empty? || rows.last.size + word.size < 44
           fits ? rows.last << (rows.last.empty? ? "" : " ") << word : rows << +word
         end.join("<br/>")
       end
+
+      # Text that Mermaid shows as written and that starts nothing: no line break (a carriage return alone among them)
+      # to start a line of its own, then nothing Mermaid reads as more than text (MERMAID_MARKS, DIRECTED), each
+      # written as Mermaid's entity code.
+      def inert(text) = text.to_s.gsub(/\R/, " ").gsub(MERMAID_MARKS, MERMAID_CODES).gsub(DIRECTED) { "##{it.ord};" }
+
+      # A name as part of a Mermaid id. A word of letters, digits and _ that starts with a letter stays as written; any
+      # other name is written as _ and its bytes in hex, which no such word can be, so that two names never share an id
+      # and no name can end the id and add a statement of its own.
+      def ident(name) = name.to_s.match?(/\A[A-Za-z][A-Za-z0-9_]*\z/) ? name.to_s : "_#{name.to_s.unpack1("H*")}"
   end
 end

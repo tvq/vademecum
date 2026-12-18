@@ -497,7 +497,8 @@ class NegativeControlsTest < Minitest::Test
     end
     SPECS.each_value do |spec|
       book = Vademecum.load(File.join(ROOT, spec))
-      [book.summary, book.gaps_report, book.status, book.stats, book.draw, book.sketch, book.cases]
+      [book.summary, book.gaps_report, book.status, book.stats, book.draw, book.sketch, book.cases,
+       book.page(written: "x")]
       kept = book.instance_variables - older
       assert_operator kept.size, :>=, 10, spec
       assert_empty kept.reject { frozen.(book.instance_variable_get(it)) }, spec

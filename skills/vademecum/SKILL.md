@@ -40,9 +40,15 @@ The guides and examples ship with this skill:
   written now and built later" in `building.md`. Ask the tool about the names it touches first; the person and the
   spec are the only sources of statements. Each new scenario starts as a draft, and its name is what the later
   builder is handed.
-- **"Show me / draw":** `vademecum draw`, see `visualizing.md`. Asked to show a scenario, the states of a thing or
-  the map in a terminal session, print its sketch (`vademecum sketch scenario NAME`) and show it to the person
-  unchanged, in a fenced code block: outside a fence the numbered rows become a list and the columns collapse.
+- **"Show me / draw":** `vademecum draw`, see `visualizing.md`. Asked to tell or to show a scenario, the states of
+  a thing or the map in a terminal session, print its sketch (`vademecum sketch scenario NAME`) and show it to the
+  person unchanged, in a fenced code block: outside a fence the numbered rows become a list and the columns collapse.
+  Asked to visualize, or when the person wants to see it rather than read it: run `vademecum page` for the whole
+  spec, or `vademecum page NAME` for one name, and give them the `file://` address it printed with one line on what
+  is there, and tell them that opening it fetches the drawing library from a CDN (nothing of the spec is sent) and
+  that offline the drawings show as text. If their browser cannot open the path (a snap or a Flatpak), they copy the
+  page where it can. Paste no HTML or Mermaid, and start no browser unless they ask. Once they have a page open, write
+  it again after a change of the spec and tell them to reload it.
 
 ## At the start of a session
 
@@ -67,8 +73,8 @@ in "When the spec has no answer" there.
 `vademecum` is on the path while this plugin is enabled; otherwise it is `${CLAUDE_PLUGIN_ROOT}/bin/vademecum`. It needs
 no gems and finds its own Ruby: the Ruby 4.0 that mise has installed, or else `ruby` on the path, 3.4 or newer. Run it
 from the root of the project: without a directory it reads the spec in `vademecum/` there. To ask another spec, give
-its directory (or one file) as the last argument, `DIR`. In `covered`, in `cases` with one argument, and in
-`draw map` or `sketch map` with one argument after `map`, the last argument is `DIR` only when it is written as
+its directory (or one file) as the last argument, `DIR`. In `covered`, in `cases` and `page` with one argument, and
+in `draw map` or `sketch map` with one argument after `map`, the last argument is `DIR` only when it is written as
 a path (`./spec`, `examples/campfire`, `.`); otherwise it is a name.
 
 ```
@@ -85,13 +91,15 @@ vademecum stats                     statements per word and file
 vademecum draw                      every diagram of the spec as one Markdown document
 vademecum draw scenario|states|map [NAME]
 vademecum sketch [scenario|states|map [NAME]]   the same drawings as plain text, for a terminal
+vademecum page [NAME]               the spec, or one name, as one HTML page for a browser; prints where it is
 ```
 
 Exit codes: 0 answered (also "not stated"), 1 the spec does not load (the message names the file and line), 2 the
 spec does not know the name, 64 wrong usage, 69 vademecum cannot run here (the message says why: no Ruby 3.4 or
 newer, a `ruby` on the path that does not start, no Prism, its own files not found). On 69, show the person the
 message and let them decide (`mise install ruby@4.0` once, or a Ruby 3.4 or newer on the path); it is neither a
-mistake in the spec nor a fault to work around in the spec, and the spec has not been read.
+mistake in the spec nor a fault to work around in the spec, and the spec has not been read. 73 means that no
+directory took the page (the message names each with its reason); the spec was read and is not at fault.
 
 ## Three rules that hold everywhere
 

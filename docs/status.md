@@ -51,6 +51,23 @@ This is an early version. The vocabulary has gone through four rounds and may st
   gives a case, and each form left to a reading, is tested on a small spec, with the whole list of its cases; so are
   nevers that together hold wherever a possibility does, and conditions too many to work out at once. New, and
   untried in use: no builder has written tests under them yet.
+- **The page** (`vademecum page`, the spec or one name as one HTML page for a browser). The pages of both examples,
+  the README's spec, a spec of hostile names and one that tries to add links and directives to the drawings are read
+  as text by a small parser in the test: every drawing stands as `draw` prints it, next to its sketch; every text is
+  the answer it was made from; nothing a spec says adds a tag, an attribute or a script to the page's HTML; the policy
+  and the one script are as written. Where the page goes, the fallback to the temporary directory, a planted link or
+  file, a directory of another user's, a broken output and exit code 73 are tested in scratch directories. The page
+  has been opened once, in headless Chromium, with both examples: every drawing was drawn (29 on the Campfire page,
+  1 on a scenario of accounting). Not looked at in Firefox or Safari, nor on a phone. New, and untried in use.
+- **What a spec says, in a drawing** (`draw`, and so the page): no name or sentence adds to the Mermaid text a line,
+  a link, markup, a Markdown string, math, an icon, a choice of states, a directive or a direction of its own. `draw`
+  writes a line break (a carriage return alone too) as a space; `<`, `>`, `#`, `;`, `"`, a backtick and the first of
+  `%%` or `[[` as Mermaid's entity codes; one letter of `direction` before a way (`direction LR`) as its code; a word
+  joiner (U+2060, which shows as nothing) after the first `$` of `$$` and after the colon of `fa:fa-NAME`, since
+  Mermaid looks for math and icons after it has decoded its codes in a label that holds a line break; and a name that
+  is not a plain word (letters, digits and `_`) as an id of its own. A test checks every line of every drawing against
+  what `draw` writes, on both examples and on specs that try. That Mermaid then shows the text as text was seen in
+  headless Chromium, on such specs.
 - **The names read from the tests** (`vademecum covered` without names): the answer is tested from values handed in,
   the walk on trees written in a temporary directory (links, pipes, files it cannot read, other projects inside,
   a file name that is not UTF-8, the C locale), and the markers on invented test files of Minitest, RSpec, pytest,
@@ -100,10 +117,25 @@ This is an early version. The vocabulary has gone through four rounds and may st
   is left to a reading.
 - The tool does not always tell whether the situation of a case can arise: a creator, an owner or a member that the
   names of the spec never allow still gets cases. A builder reports such a case to the owner.
+- The page (`vademecum page`) goes into `~/.cache`, or else `/tmp`. A browser installed as a snap or a Flatpak, as
+  Firefox and Chromium are by default on Ubuntu, may be unable to open either; this is unchecked. The page also stays
+  in the cache after the session, readable by the user alone.
+- Where Mermaid fails on a drawing of the page, its picture of the error is hidden and the sketch stays. The page
+  loads Mermaid at a pinned version, which may lay out a drawing otherwise than GitHub does, and which grows old until
+  someone changes it by hand.
+- Some texts look otherwise in a picture than written, though never as more than text: Mermaid drops `wrap:` or
+  `nowrap:` at the start of a label of a scenario, and the last `;` of a line that reads like a style
+  (`style …:#…;`), and a reference to an entity written by the author (`&lt;`) does not come back whole. An action
+  whose name holds `::` or ends with `:` breaks the picture of the life it moves; there the sketch stands. Mermaid
+  draws no picture of a text over 50,000 characters and shows a notice instead, and the page then hides the sketch:
+  a map of some 250 things with names that are not plain words reaches it, as such a name makes a longer id.
+  Campfire's longest drawing has about 2,200 characters.
 - The Campfire example was derived from code and never confirmed by its owner. It has 37 gaps and 22 questions.
 
 ## Not built yet
 
 An export of the spec as data, generators for issues and end-to-end tests, the marks in the answers of `who`, `may`
 and `about` an action and in the drawings, a strict form of `covered` for CI, names given on standard input, and,
-from names given (`covered NAME…`), the same answer as from the tests, with cases.
+from names given (`covered NAME…`), the same answer as from the tests, with cases. For the page: an option that opens
+it in a browser, a list of the scenarios as an answer of `scenario`, a mark that says which state of the spec a page
+shows (and whether it is still current), and pictures drawn by the tool itself rather than by Mermaid.

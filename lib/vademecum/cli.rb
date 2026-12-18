@@ -4,7 +4,7 @@
 # the Ruby 4.0 that mise has installed, or else ruby on the path; it needs Ruby 3.4 or newer and no gems.
 # DIR, the last argument, is the directory of the spec or one file; without it, vademecum/ in the current directory.
 # Exit codes: 0 answered (also "not stated"), 1 the spec does not load, 2 the spec does not know a name, 64 usage,
-# 69 vademecum cannot run here, and the message says why.
+# 69 vademecum cannot run here (the message says why), 73 the page could not be written.
 #
 # Whatever ruby is on the path may read this file, and Ruby parses a whole file before it runs a line of it. So all
 # of this file is in syntax that old Rubies parse (a test checks it), and the rest of vademecum, written in current

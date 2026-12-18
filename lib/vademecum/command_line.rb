@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "digest"
 require_relative "../vademecum"
 
 module Vademecum
@@ -8,13 +9,17 @@ module Vademecum
   module CommandLine
     SKETCH = "sketch"   # the command that prints the drawings as plain text; its name is in this one place
     CASES  = "cases"    # the command that lists the permission cases; its name is in this one place
+    PAGE   = "page"     # the command that writes the spec as one HTML page; its name is in this one place
+    UNWRITTEN = 73      # the exit code of a page that no directory could take (EX_CANTCREAT): not the spec's fault
+    WRITTEN   = "%Y-%m-%d %H:%M"   # when a page was written, in local time, as the page says it
+    Refused   = Class.new(StandardError)   # a directory the page is not written into, though the system allows it
 
     USAGE = <<~TEXT
       Usage: vademecum COMMAND [NAME…] [DIR]
       DIR is the directory of the spec, or one file; without it, vademecum/ in the current directory. In covered, in
-      #{CASES} with one argument, and in draw map or #{SKETCH} map with one argument after map, the last argument is DIR
-      only when it is written as a path (with a /, as in ./spec, or . or ..); otherwise it is a name. After draw and
-      #{SKETCH}, scenario, states and map name the kind of drawing.
+      #{CASES} and #{PAGE} with one argument, and in draw map or #{SKETCH} map with one argument after map, the last
+      argument is DIR only when it is written as a path (with a /, as in ./spec, or . or ..); otherwise it is a name.
+      After draw and #{SKETCH}, scenario, states and map name the kind of drawing.
         check [DIR]                whether it loads and is consistent; how many gaps; what waits, in numbers
         about NAME [DIR]           all about a name: definition; who creates, reads, changes, deletes; rules, limits, questions
         who ACTION [DIR]           who may and under what condition, also the gate of the place
@@ -31,13 +36,15 @@ module Vademecum
         draw map [NAME] [DIR]      one diagram: what lives where in the product, an area or a place
         #{"#{SKETCH} [DIR]".ljust(26)} every drawing as plain text for a terminal, one after another
         #{"#{SKETCH} KIND [NAME] [DIR]".ljust(26)} one of them, as after draw: scenario NAME, states NAME, map [NAME]
+        #{"#{PAGE} [NAME] [DIR]".ljust(26)} the spec, or one name, as one HTML page for a browser; prints where it is
       Exit codes: 0 answered (also "not stated"), 1 the spec does not load, 2 the spec does not know a name,
-      64 wrong usage, 69 vademecum cannot run here (the message says why).
+      64 wrong usage, 69 vademecum cannot run here (the message says why), #{UNWRITTEN} the page could not be written.
     TEXT
 
     SPEC = "vademecum"   # the directory of the spec at the root of the project it describes
 
-    def self.run(args, here: Dir.pwd, out: $stdout, err: $stderr)
+    # env decides where a page goes and now when it says it was written; the tests hand in their own.
+    def self.run(args, here: Dir.pwd, out: $stdout, err: $stderr, env: ENV, now: Time.now)
       command, names, dir, bare = parse(args)
       unless command
         err.puts USAGE
@@ -61,6 +68,8 @@ module Vademecum
       end
 
       begin
+        return page(book, names.first, expand(dir || SPEC, here), env, now, out, err) if command == PAGE
+
         out.puts(case command
                  when "check"    then book.summary
                  when "about"    then book.about(names.first)
@@ -77,7 +86,7 @@ module Vademecum
                  end)
         0
       rescue Vademecum::Unknown => error
-        known = book.names(*{ "covered" => %i[scenario], CASES => %i[scenario journey action] }
+        known = book.names(*{ "covered" => %i[scenario], CASES => %i[scenario journey action], PAGE => NAMING }
                                 .fetch(command, %i[area place]))
         err.puts error.message, *(slash(args, bare, here) unless known.include?(bare&.delete_prefix(":")&.to_sym))
         2
@@ -89,14 +98,14 @@ module Vademecum
 
     # [command, names as symbols, DIR or nil, the last argument when only the want of a slash made it a name], or nil
     # when the arguments fit no command. Where their number decides, it decides alone. Where it cannot (covered, cases
-    # with one argument, and draw map with one argument after map), the last argument is DIR only when it is written
-    # as a path. The arguments of the plain-text sketch are read as those of draw.
+    # and page with one argument, and draw map with one argument after map), the last argument is DIR only when it is
+    # written as a path. The arguments of the plain-text sketch are read as those of draw.
     def self.parse(args)
       command, *rest = args
       verb  = command == SKETCH ? "draw" : command                           # a sketch is asked for as a drawing
       kind  = rest.first&.delete_prefix(":")&.to_sym                         # the kind of drawing, after draw
       path  = rest.last&.then { it.include?("/") || %w[. ..].include?(it) }  # the last argument is written as a path
-      open  = verb == "covered" || (verb == CASES && rest.size == 1) ||      # the count cannot tell
+      open  = verb == "covered" || ([CASES, PAGE].include?(verb) && rest.size == 1) ||   # the count cannot tell
               (verb == "draw" && kind == :map && rest.size == 2)
       split = ->(given) { given ? [rest[...-1], rest.last] : [rest, nil] }    # [names, DIR]
       names, dir =
@@ -104,7 +113,7 @@ module Vademecum
         in ["check" | "gaps" | "status" | "stats", 0 | 1]        then split.(rest.size == 1)
         in ["about" | "who" | "may" | "scenario", 1 | 2]         then split.(rest.size == 2)
         in ["covered", _]                                        then split.(path)
-        in [CASES, 0 | 1 | 2]                                    then split.(rest.size == 2 || (open && path))
+        in [CASES | PAGE, 0 | 1 | 2]                             then split.(rest.size == 2 || (open && path))
         in ["draw", 0]                                           then split.(false)
         in ["draw", 1] unless Book::DRAWINGS.include?(kind)      then split.(true)   # draw DIR
         in ["draw", 2 | 3] if %i[scenario states].include?(kind) then split.(rest.size == 3)
@@ -122,6 +131,92 @@ module Vademecum
       ["\"#{bare}\" is read as a name here; to give the directory of that name, write it with a slash: " \
        "vademecum #{[*args[...-1], "./#{bare}"].join(" ")}"]
     end
+
+    # Writes the page into the first directory that takes it and prints where it is. The page is made first, so a name
+    # the spec does not know leaves the page there as it was. The directory is the user's cache, else one of the user's
+    # own in the temporary directory, never the project; it is the same for a spec every time, so a tab open on it
+    # shows the new page once it is reloaded. Every command but this one writes nothing.
+    def self.page(book, name, spec, env, now, out, err)
+      html  = book.page(name, written: now.strftime(WRITTEN))
+      leaf  = "#{book.lines(:product).first.name.to_s.gsub(/[^A-Za-z0-9_-]/, "_")[0, 40]}-" \
+              "#{Digest::SHA256.hexdigest(File.realpath(spec))[0, 8]}"   # two specs of one name: two pages
+      tried, taken = [], nil
+      places(env).each do |what, base, own|
+        taken = [what, put(html, base, own, leaf)]
+        break
+      rescue SystemCallError, Refused => error
+        why = error.is_a?(Refused) ? error.message : SystemCallError.new(nil, error.errno).message
+        tried << [what, File.join(base, own, leaf), why]
+      end
+      unless taken
+        err.puts "vademecum cannot write the page: no directory takes it. This is not a mistake in the spec.",
+                 *tried.map { |_, at, why| "  #{at}: #{why}" },
+                 "Make one of them writable, or set XDG_CACHE_HOME or TMPDIR to a directory of your own, and ask again."
+        return UNWRITTEN
+      end
+
+      what, file = taken   # printed once it is written, so that what printing does wrong writes nothing again
+      moved = tried.map { |was, at, why| "The #{was} did not take the page (#{at}: #{why}); it is in the #{what}." }
+      out.puts(*moved, "Written: #{file}", "Open it in a browser: #{address(file)}")
+      0
+    end
+
+    # Where a page may go, in order: [what it is, the directory, the one below it that is vademecum's own].
+    def self.places(env)
+      home  = env["HOME"].to_s
+      cache = env["XDG_CACHE_HOME"].to_s.then do
+        File.absolute_path?(it) ? it : (File.join(home, ".cache") if File.absolute_path?(home))
+      end
+      temp  = env["TMPDIR"].to_s.then { File.absolute_path?(it) ? it : "/tmp" }
+      [*([["cache directory", cache, "vademecum"]] if cache), ["temporary directory", temp, "vademecum-#{Process.uid}"]]
+    end
+
+    # The page as base/own/leaf/index.html. base is made when it is missing; own and leaf are made one at a time and
+    # taken only as real directories of this user that nobody else may enter, so that nothing is written through a link
+    # or where somebody else could change it. The page goes in under another name, then takes its own at once.
+    def self.put(html, base, own, leaf)
+      made(base)
+      dir  = [own, leaf].reduce(base) { |above, name| File.join(above, name).tap { mine(it) } }
+      temp, opened = File.join(dir, ".index.html.#{Process.pid}"), false
+      File.open(temp, File::WRONLY | File::CREAT | File::EXCL, 0o600) do |io|
+        opened = true   # from here on the file under the other name is this one's own, to take away if it fails
+        io.write(html)
+      end
+      File.rename(temp, File.join(dir, "index.html"))
+      File.join(dir, "index.html")
+    rescue StandardError
+      File.delete(temp) if opened && File.exist?(temp)
+      raise
+    end
+
+    # The directory that vademecum's own stand in (the cache or the temporary one), made with what is missing above it.
+    def self.made(path)
+      return if File.directory?(path)
+
+      made(File.dirname(path))
+      Dir.mkdir(path, 0o700)
+    rescue Errno::EEXIST
+      raise unless File.directory?(path)
+    end
+
+    # A directory of vademecum's own, made when it is missing and refused unless only this user can reach into it.
+    def self.mine(path)
+      begin
+        Dir.mkdir(path, 0o700)
+      rescue Errno::EEXIST
+        nil   # there already: looked at below just as a new one is
+      end
+      stat = File.lstat(path)
+      why  = if stat.symlink? then "a symbolic link"
+             elsif !stat.directory? then "not a directory"
+             elsif stat.uid != Process.uid then "another user's"
+             elsif (stat.mode & 0o077).nonzero? then format("open to others (mode %04o)", stat.mode & 0o7777)
+             end
+      raise Refused, "#{path} is #{why}" if why
+    end
+
+    # The file:// address of a path, every byte outside [A-Za-z0-9/._~-] percent-encoded, so that it is one link.
+    def self.address(path) = "file://#{path.b.gsub(%r{[^A-Za-z0-9/._~-]}) { format("%%%02X", it.ord) }}"
 
     # The test files that covered reads: those under the current directory, and only when the spec stands directly in
     # it (no DIR, or a DIR whose parent is the current directory) and is not the current directory itself. Otherwise
