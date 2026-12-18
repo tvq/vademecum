@@ -48,6 +48,11 @@ This is an early version. The vocabulary has gone through four rounds and may st
   gives a case, and each form left to a reading, is tested on a small spec, with the whole list of its cases; so are
   nevers that together hold wherever a possibility does, and conditions too many to work out at once. New, and
   untried in use: no builder has written tests under them yet.
+- **The names read from the tests** (`vademecum covered` without names): the answer is tested from values handed in,
+  the walk on trees written in a temporary directory (links, pipes, files it cannot read, other projects inside,
+  a file name that is not UTF-8, the C locale), and the markers on invented test files of Minitest, RSpec, pytest,
+  a TypeScript runner, Go, JUnit, ExUnit, Rust, Cucumber and tables in CSV, JSON and YAML, with what is taken
+  wrongly and what is missed pinned. New, and untried in use.
 
 ## Known weaknesses
 
@@ -68,8 +73,15 @@ This is an early version. The vocabulary has gone through four rounds and may st
   action creates a membership) has to be a sentence.
 - Two answers print awkwardly: a condition on several other things under `unless:`, and a setting used as
   a condition of `starts_as`.
-- A mark is somebody's word, and nothing checks it. `vademecum covered` says which scenarios are tested, from the
-  names you give it, and does not read the marks.
+- A mark is somebody's word, and nothing checks it but the names on the tests, which are words too. `vademecum
+  covered` reads names and runs nothing: a marker counts above a test that is empty, skipped or failing, in
+  a comment or in a pasted list, and code that reads like a case's name (`if send.owner.allowed:`) counts as one.
+- `vademecum covered` finds test files by where they stand and how they are named, and misses other layouts:
+  integration tests of Maven and Gradle not named `*Test` (`src/it/java/GetPaidIT.java`), tables in Go's
+  `testdata/`, `Tests/` with a capital (Swift, .NET), Perl's `t/*.t`, and Rust's tests inside source files. A name
+  the program puts together while it runs is not read, nor one written with a letter and a combining mark
+  (decomposed, as names copied from macOS file names may be): `ę` written as `e` and its ogonek breaks the name.
+- A case whose situation the built system cannot produce gets no test, so `vademecum covered` keeps it as not named.
 - The mark stands on scenarios only. An action, a rule or an event written for a draft carries none and reads as
   fact: `vademecum who` answers for an action of a draft as if the system did it.
 - The name of a permission case is made of the names of its conditions in the order the line says them: reordering
@@ -86,6 +98,6 @@ This is an early version. The vocabulary has gone through four rounds and may st
 
 ## Not built yet
 
-An export of the spec as data, generators for issues and end-to-end tests, coverage read from real tests (the tool
-lists the permission cases and does not read whether a test carries them), the marks in the answers of `who`, `may`
-and `about` an action and in the drawings, and `covered` set against the marks.
+An export of the spec as data, generators for issues and end-to-end tests, the marks in the answers of `who`, `may`
+and `about` an action and in the drawings, a strict form of `covered` for CI, names given on standard input, and,
+from names given (`covered NAME…`), the same answer as from the tests, with cases.

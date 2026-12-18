@@ -24,6 +24,7 @@ vademecum scenario NAME    a scenario or a journey as a story: each step with wh
                            when never and what follows; the events, rules, limits and questions along the way
 vademecum gaps             where the spec is silent
 vademecum cases [NAME]     the permission cases of the spec, or of a scenario, a journey or an action
+vademecum covered          which scenarios and cases the test files of the project name, and which they do not
 ```
 
 The tool needs no gems and finds its own Ruby (the Ruby 4.0 that mise has installed, or else `ruby` on the path, 3.4
@@ -107,7 +108,7 @@ lists the scenarios in progress and the drafts, with the open questions.
 The mark comes off in the same change as the code. That change is done when:
 
 - the end-to-end test that carries the scenario's name passes (the name goes on it once nothing of the scenario
-  waits for an answer: [Names you can rely on](#names-you-can-rely-on));
+  waits for an answer: [Tests that carry the names](#tests-that-carry-the-names));
 - every answer given along the way, wherever it was given (in the conversation, in an issue), is in the spec as
   a sentence, and its question is removed;
 - `status:` is off the scenario;
@@ -132,9 +133,8 @@ those goes too.
 
 ## Names you can rely on
 
-- The name of a **scenario** is stable. Use it for issues and for end-to-end tests, one test per scenario, so that
-  `vademecum covered NAME…` can say which scenarios and journeys are tested. The name goes on the test once nothing
-  of the scenario waits for an answer; until then `vademecum covered` lists it as not covered, which is true.
+- The name of a **scenario** is stable. Use it for issues and for end-to-end tests, one test per scenario, which
+  carries it as `scenario :NAME` ([Tests that carry the names](#tests-that-carry-the-names)).
 - The name of an **action** is one business verb for the whole product. One action is often one operation of your
   interface, and it does not have to be.
 - **Limits** carry numbers and units. Take the number from the spec, not from a constant in older code.
@@ -158,9 +158,10 @@ test of that allowed case.
 - The one named is that actor, or has that role and the roles it is (`is:`), and no other role. Where a role is also
   another, the words say whom a refusal is about: "`:member` who is not `:administrator` may not" is a member without
   the administrator's role.
-- The name stands verbatim, in a title or a comment: a dot cannot stand in an identifier in most languages. An
-  `allowed` test checks that the action is carried out, a `refused` test that nothing was carried out: a refusal
-  alone passes on a system that does nothing.
+- The name stands verbatim, whole and on one line, in a title, a comment or a row of a table: a dot cannot stand
+  in an identifier in most languages ([Tests that carry the names](#tests-that-carry-the-names)). An `allowed` test
+  checks that the action is carried out, a `refused` test that nothing was carried out: a refusal alone passes on
+  a system that does nothing.
 - A question about the action, about what it acts on, about a name in its conditions or about who acts holds all the
   cases of the action until the owner answers: write no test under them yet. The tool prints the questions about the
   action in full, and counts the others, with `vademecum about NAME` for each name they are about.
@@ -176,6 +177,89 @@ test of that allowed case.
 - What is listed under "Left to a reading" (a condition written as a sentence, and the forms the list names) has no
   case: read it in the spec, and where it is not clear, ask the owner and wait. What follows an action, rules and
   limits give no cases at all; their tests are yours to write from the spec.
+
+## Tests that carry the names
+
+`vademecum covered`, run from the root of the project without names, reads the project's test files and sets the
+names on them against the spec:
+
+- each scenario done or in progress, and a draft when a test file names it, with the places where the test files
+  read name it, or the note that none of them does;
+- each action, with how many of its cases the test files read name and which they do not; for an action whose cases
+  no test should carry yet (an open question holds them, or only drafts use the action), where they are named
+  instead. The actions an open question holds are counted, and listed only where a test file names one of their
+  cases;
+- a marker `scenario :NAME` for which the spec has no scenario, and the name of a case that the spec does not have
+  but whose first part is an action and second an actor or a role of the spec, each with its place. Other dotted
+  names are not taken for the names of cases, and nothing is said of them.
+
+It reads text and runs nothing, so it cannot tell whether a test under a name passes, or tests what the name says.
+Its last line says so.
+
+It reads two markers, each whole on one line of a test file, wherever it stands on that line (a comment, a title,
+a string, a row of a table):
+
+- `scenario :NAME` on the end-to-end test of a scenario: the word `scenario` in lower case, a space, a colon and the
+  name as the spec writes it. It goes on the test once nothing of the scenario waits for an answer; until then the
+  answer lists it among those no test file that was read names, which is true.
+- the name of a permission case, with its dots, as `vademecum cases` prints it.
+
+A name the program puts together while it runs (`f"issue.{who}.refused"`, a loop over a table of actors) is not
+read. Neither are RSpec metadata (`scenario: :get_paid`), tags (`@get_paid`), pytest marks or the title of a Gherkin
+scenario: put the marker in a comment next to them. A marker in a comment counts like any other, also above a test
+that is skipped or empty, so it goes on a test that walks the scenario's steps. In the accounting example
+(`get_paid` is one of its scenarios, `issue.owner.outside.refused` one of its cases):
+
+```text
+# test/system/get_paid_test.rb (Minitest)
+# scenario :get_paid
+test "the owner gets paid for the work done" do
+test "issue.owner.outside.refused" do
+
+# spec/system/get_paid_spec.rb (RSpec)
+it "the owner gets paid for the work done" do  # scenario :get_paid
+it "issue.owner.outside.refused" do
+
+# tests/test_invoices.py (pytest)
+def test_get_paid(page):  # scenario :get_paid
+def test_an_owner_outside_the_company_cannot_issue():  # issue.owner.outside.refused
+
+// e2e/get-paid.spec.ts (Playwright, Jest, Vitest, Mocha)
+test("the owner gets paid for the work done", async ({ page }) => {  // scenario :get_paid
+test("issue.owner.outside.refused", async () => {
+
+// invoice_test.go (Go)
+func TestGetPaid(t *testing.T) { // scenario :get_paid
+t.Run("issue.owner.outside.refused", func(t *testing.T) {
+
+// src/test/java/com/example/InvoiceTest.java (JUnit)
+@Test void getPaid() { // scenario :get_paid
+@Test @DisplayName("issue.owner.outside.refused") void ownerOutsideCannotIssue() {
+
+# features/get_paid.feature (Cucumber)
+# scenario :get_paid
+Scenario: The owner gets paid for the work done
+Scenario Outline: An owner outside the company may not issue an invoice
+  Examples:
+    | case                        |
+    | issue.owner.outside.refused |
+```
+
+The test files are found, not given: the files below a directory named `test`, `tests`, `spec`, `specs`, `e2e`,
+`__tests__`, `cypress` or `playwright`, and the files named like a test (`*_test.*`, `*.test.*`, `test_*.*`,
+`*_spec.*`, `*.spec.*`, `*Test.*`, `*.feature` and a few more); when it reads none, the answer says all it looked
+for. It does not enter hidden directories or dependencies (`node_modules`, `site-packages` and a few more), nor,
+outside a test directory, build output (`vendor`, `build`, `dist`, `tmp` and a few more), and it follows no link.
+Documents and reports (`*.md`, `*.txt`, lock files and a few more) are not read, and those in a test directory are
+counted. Files over 1 MB, files with a zero byte (binary, or UTF-16), files and directories it cannot read, links in
+a test directory or named like one or like a test file, and other projects (a directory with a `.git` of its own, or
+with a `vademecum/` of its own when it is no test directory and lies in none) are not read either: the first row of
+the answer names them, and a name on them is not counted.
+
+The test files are read only when the spec stands directly in the current directory. For a spec elsewhere (`DIR`)
+none is read, and the answer says what to do; for a spec that is one file there, the files that stand next to it are
+not read as tests. Given names, `vademecum covered NAME…` reads no file: the names are the scenarios you have
+covered, and it says their share.
 
 ## What the spec does not tell you
 
