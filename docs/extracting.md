@@ -257,7 +257,10 @@ Write a short report for the owner, in their language:
   it); of how many statements, how many were confirmed, partly right, refuted and not in the code, and how many
   things the code does that the file did not say. The other areas were not checked: offer the owner the same for
   them.
-- **Open questions:** the `question` lines, the important ones first.
+- **Open questions:** the `question` lines, the important ones first, each with the answer you would give and why,
+  where you have one, written into the spec as `recommended:` with `because:`; where you have none, say so. Never
+  `assumed:`: in a spec described from code, what the code does is a sentence (ground rule 1), or one of the proposals
+  below.
 - **Gaps:** the output of `vademecum gaps`, by kind.
 - **Proposals:** every sentence that is your reading and not a fact from the code, above all scenario goals and
   journeys. The owner confirms or rewrites them.

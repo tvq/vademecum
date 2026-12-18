@@ -636,8 +636,8 @@ module Vademecum
       def row(kase, width, at) = "  #{kase.name.ljust(width)}  #{kase.words}#{"   (#{at.join(", ")})" if at}"
       def located(kase, doing) = kase.lines.all? { it.equal?(doing) } ? nil : kase.lines.map(&:at).uniq
 
-      # The questions about the action, in full; how many are about what it acts on, its conditions and who acts, with
-      # the commands that list them, one for each name, on rows of their own.
+      # The questions about the action, in full, each with its answer recommended or assumed; how many are about what it
+      # acts on, its conditions and who acts, with the commands that list them, one for each name, on rows of their own.
       def asked_near(doing)
         own   = questions_about(doing.name)
         names = [*reached([doing]), *permits(doing).flat_map(&:who),
@@ -652,7 +652,10 @@ module Vademecum
                   packed("    ", [*"#{asked} about what it acts on, its conditions or who acts".split,
                                   *items(tallies, "(", "):")], 6)
                 end
-        [*own.flat_map { fit("    ", "question about this name: #{it.text}", 6, it.at) },
+        [*own.flat_map do |question|
+           [*fit("    ", "question about this name: #{question.text}", 6, question.at),
+            *answer_lines(question).flat_map { fit("      ", it, 8) }]
+         end,
          *(more.any? ? [*tally, *commands(hit.map { "vademecum about #{it}" })] : [])]
       end
 

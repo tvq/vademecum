@@ -27,16 +27,19 @@ The guides and examples ship with this skill:
   one area checked against the code as step 6 of the guide says: by an agent that did not write it where you can
   start one, otherwise by yourself, and say which in the report.
 - **A new project with no code and no spec yet** ("start it spec first"): read `words.md`, then follow `starting.md`.
-  The person is the only source: write what they said, make a `question` of what the next step needs and they have
-  not said, and take nothing from what similar products do. Show them the product sentence and the actors first;
-  then one scenario at a time, read back to them through the tool with its questions, and built only once they have
-  confirmed it, as `building.md` says.
+  The person is the only source of statements: write what they said; ask what the next step needs with the answer
+  you recommend, where you have one (where you have none, say so), and write their answer, until then a `question`.
+  What similar products do is for your recommendation, never a statement. Show them the product sentence and the
+  actors first; then one scenario at a time, read back to them through the tool with its questions, and built only
+  once they have confirmed it, as `building.md` says.
 - **A question about a system that has a spec** (who may do it, what happens when, what is this thing): ask the
   tool, and answer with what it says and the file and line it gives. Do not answer from the code or from memory.
-- **Building or changing software that has a spec:** follow `building.md`.
+- **Building or changing software that has a spec:** follow `building.md`, and hand the work back with its report
+  ("When you hand the work back").
 - **A system with a spec, and a new feature or initiative to describe before it is built:** follow "A new feature,
   written now and built later" in `building.md`. Ask the tool about the names it touches first; the person and the
-  spec are the only sources. Each new scenario starts as a draft, and its name is what the later builder is handed.
+  spec are the only sources of statements. Each new scenario starts as a draft, and its name is what the later
+  builder is handed.
 - **"Show me / draw":** `vademecum draw`, see `visualizing.md`. Asked to show a scenario, the states of a thing or
   the map in a terminal session, print its sketch (`vademecum sketch scenario NAME`) and show it to the person
   unchanged, in a fenced code block: outside a fence the numbered rows become a list and the columns collapse.
@@ -46,9 +49,13 @@ The guides and examples ship with this skill:
 In a project that has a spec, the plugin's hook prints `vademecum status` when the session starts; without the hook,
 run it. Put what waits to the person, in this order:
 
-1. the open questions: a few at a time, in the order `vademecum status` lists them; the aim is that none stays open;
-2. the scenarios in progress (`status: :in_progress`): is each one finished?
-3. the drafts (`status: :draft`): do we go on with them?
+1. the questions under "Assumed without the owner": the code already does what each says and nobody has decided it;
+   ask them to confirm it or say what holds instead;
+2. the other open questions: a few at a time, in the order `vademecum status` lists them, each with the answer you
+   recommend and why, where you have one; where you have none, say so (a `recommended:` under one is that answer);
+   the aim is that none stays open;
+3. the scenarios in progress (`status: :in_progress`): is each one finished?
+4. the drafts (`status: :draft`): do we go on with them?
 
 Do not move a mark on your own: the person says so, or the change that builds the scenario takes it off. A draft
 they want built becomes `:in_progress`. What to do when they say one in progress is finished, and how to drop a draft
@@ -89,7 +96,9 @@ mistake in the spec nor a fault to work around in the spec, and the spec has not
 ## Three rules that hold everywhere
 
 1. **Never guess.** "Not stated" means nobody has decided. A name the tool does not know is not in the spec. In
-   both cases say so, ask the person and wait for the answer; do not fill the hole yourself. What follows when they
+   both cases say so, ask the person with the answer you recommend and why, where you have one (where you have none,
+   say so), and wait for the answer: a recommendation is not an answer, so build nothing on it, and do not fill the
+   hole yourself. What follows when they
    do not know yet, or nobody can be asked, is in `building.md`, "When the spec has no answer".
 2. **Never invent a sentence.** When writing a spec, what you cannot back with something you read (in a new project,
    something the person said) becomes a `question`, and what the spec leaves open stays a visible gap.

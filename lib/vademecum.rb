@@ -28,7 +28,8 @@ module Vademecum
               many: %i[is], starts_as: %i[if unless], action: CRUD + %i[from to by if unless also_outside via],
               event: CRUD + %i[from to via], allow: %i[if unless also_outside], never: %i[if unless],
               effect: %i[creates changes deletes to sets clears via if unless only], scenario: %i[status],
-              step: %i[if], journey: %i[through], rule: %i[source], limit: %i[per], setting: %i[by default] }.freeze
+              step: %i[if], journey: %i[through], rule: %i[source], limit: %i[per], setting: %i[by default],
+              question: %i[recommended assumed] }.freeze
   # The marks of a scenario that the system does not do (yet). A scenario without status: is done: the system does it.
   MARKS   = { draft: "not agreed with the owner yet; the system does not do it",
               in_progress: "agreed, the owner said to build it; the system does not do it yet" }.freeze
@@ -286,6 +287,23 @@ module Vademecum
           raise Error, "#{here}: #{word} does not take #{key}:.#{hint(key, known).sub(/:(\w+)\?/, '\1:?')} " \
                        "It takes: #{known.map { "#{it}:" }.join(", ")}"
         end
+        answered!(word, opts, here)
+      end
+
+      # The answers a question may carry, neither of them a statement: recommended:, the answer the agent would choose,
+      # on which nothing is built; assumed:, what the code does meanwhile, though nobody has decided it. Checked after
+      # the options a word does not take, so that a rule with recommended: is told that it takes none. Each is
+      # a sentence, also when it is given as nil, and a question carries one of them at most.
+      def answered!(word, opts, here)
+        return unless word == :question
+
+        given = OPTIONS.fetch(:question).select { opts.key?(it) }
+        given.each do |key|
+          raise Error, "#{here}: #{key}: takes a quoted sentence that is not empty" unless
+            opts[key].is_a?(String) && !opts[key].empty?
+        end
+        raise Error, "#{here}: question takes recommended: or assumed:, not both: recommended: is an answer nothing " \
+                     "is built on, assumed: what the code already does" if given.size > 1
       end
   end
 end

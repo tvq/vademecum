@@ -23,8 +23,11 @@ class HookTest < Minitest::Test
   SH     = ENV.fetch("PATH").split(File::PATH_SEPARATOR).map { File.join(it, "sh") }.find { File.executable?(it) }
   HEAD   = "What follows is the status of this project's business spec, in vademecum/ (vademecum status):"
   ASK    = "Below is what waits. Tell the person, and ask about it in this order: first put the open questions to " \
-           "them, a few at a time, in the order they are listed (the aim is that none stays open); then ask whether " \
-           "each scenario in progress is finished; then whether to go on with the drafts."
+           "them, a few at a time, in the order they are listed (the aim is that none stays open): those under " \
+           "\"Assumed without the owner\" first, to confirm, or to say what holds instead; then the others, each " \
+           "with the answer you recommend and why, where you have one; a recommendation is not an answer: build " \
+           "nothing on it; then ask whether each scenario in progress is finished; then whether to go on with the " \
+           "drafts."
   FAILED = "Tell the person that vademecum could not say what waits, and why (below)."
   SHOWN  = 10_000   # what Claude Code shows the agent of what a hook prints; beyond it, only a short preview
   NOTES  = <<~RUBY
@@ -102,6 +105,59 @@ class HookTest < Minitest::Test
     assert_equal [HEAD, ASK, "Open questions: 81. Scenarios in progress: 1. Drafts: 0.",
                   "The whole list is too long to show here: it is in vademecum status, run in the project."]
                    .join("\n") + "\n", out
+  end
+
+  # Cut down, the answer keeps the questions assumed without the owner after its numbers, when they fit: the code
+  # already does what each says. Those that do not fit leave the numbers alone, as above.
+  def test_a_long_answer_keeps_what_was_assumed_without_the_owner
+    many = (1..80).map do
+      %(question "Is note #{it} kept for the whole team, and who may still read it once its writer has left?", ) +
+        "about: :note#{%(, assumed: "yes, for as long as the team exists") if [7, 40].include?(it)}\n"
+    end
+    here = project(NOTES + many.join)
+    whole = answer(here)
+    assert_operator whole.size, :>, SHOWN
+    assumed = whole.split("\n\n")[1]
+    assert assumed.start_with?("Assumed without the owner (2): "), assumed
+    out, err, status = start(here)
+    assert_equal [0, ""], [status.exitstatus, err]
+    assert_equal [HEAD, ASK, "Open questions: 81 (assumed without the owner 2). Scenarios in progress: 1. Drafts: 0.",
+                  "", assumed, "",
+                  "The whole list is too long to show here: it is in vademecum status, run in the project."]
+                   .join("\n") + "\n", out
+    assert_equal 5, assumed.lines.size
+
+    huge = (1..80).map do
+      %(question "Is note #{it} kept for the whole team, and who may still read it once its writer has left?", ) +
+        %(about: :note, assumed: "yes, for as long as the team exists, and #{"then some more " * 4}"\n)
+    end
+    out, = start(project(NOTES + huge.join))
+    assert_equal [HEAD, ASK, "Open questions: 81 (assumed without the owner 80). Scenarios in progress: 1. Drafts: 0.",
+                  "The whole list is too long to show here: it is in vademecum status, run in the project."]
+                   .join("\n") + "\n", out
+  end
+
+  # The group is kept up to 7,000 characters, so that with the numbers, the heading and the sentence to the agent it
+  # stays within what Claude Code shows: at 7,000 it is kept, at 7,001 it is not.
+  def test_the_assumed_group_is_kept_up_to_seven_thousand_characters
+    plain = (1..80).map do
+      %(question "Is note #{it} kept for the whole team, and who may still read it once its writer has left?", ) +
+        "about: :note\n"
+    end
+    with = lambda do |size|
+      project(NOTES + %(question "Is a note kept?", about: :note, assumed: "#{"y" * size}"\n) + plain.join)
+    end
+    group = ->(here) { answer(here).split("\n\n")[1] }
+    size = 7000 - group.(with.(1)).size + 1
+    [[size, true], [size + 1, false]].each do |chars, kept|
+      here = with.(chars)
+      assert_equal kept ? 7000 : 7001, group.(here).size
+      out, err, status = start(here)
+      assert_equal [0, ""], [status.exitstatus, err]
+      assert_operator out.size, :<, SHOWN
+      assert_equal kept, out.include?("\n\n#{group.(here)}\n\nThe whole list is too long"), chars
+      assert_includes out, "\nOpen questions: 82 (assumed without the owner 1). Scenarios in progress: 1. Drafts: 0.\n"
+    end
   end
 
   # A spec that does not load, or vademecum that cannot run here: the tool's own words, and the session goes on. A

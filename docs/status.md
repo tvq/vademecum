@@ -7,7 +7,7 @@ This is an early version. The vocabulary has gone through four rounds and may st
 
 ## What has been tested
 
-- **The loader:** 123 deliberate mistakes that cover every word and option; each stops loading at the right line
+- **The loader:** 131 deliberate mistakes that cover every word and option; each stops loading at the right line
   with a message that says what is wrong. A Ruby file that is not a spec file, next to the spec or in place of it,
   stops loading before any file runs; a file that cannot be read is named in one line.
 - **The command line:** the launcher is tested with stand-ins for mise and Ruby on an otherwise empty path: which
@@ -31,9 +31,9 @@ This is an early version. The vocabulary has gone through four rounds and may st
   a written description all at once, so no real conversation was tested. One agent wrote the spec: it loaded with
   no gaps and 12 questions. A second agent built the program from the spec alone, with nobody to answer: its 28
   tests pass, and it made 21 business decisions on its own. For 14 of them the spec had a `question` nobody had
-  answered; `vademecum gaps` pointed at none. The guides now say: ask, and wait for the answer. The guides as they
-  are now are untried; details in [`starting.md`](starting.md#how-far-this-has-been-tested). A test keeps its worked
-  example loading.
+  answered; `vademecum gaps` pointed at none. The guides now say: ask, with the answer you recommend, and wait for the
+  answer. The guides as they are now are untried; details in
+  [`starting.md`](starting.md#how-far-this-has-been-tested). A test keeps its worked example loading.
 - **Writing a new feature into a spec before it is built** (a section of [`building.md`](building.md)): tried once,
   in the same run. The second agent wrote one feature into the spec and built it itself. Nobody confirmed it, two of
   the builder's own readings went into the spec as statements, and it accounts for 6 of the 21 decisions and 4 of
@@ -41,6 +41,9 @@ This is an early version. The vocabulary has gone through four rounds and may st
 - **The marks and the status** (`status: :draft` and `status: :in_progress` on a scenario, `vademecum status`, and
   the plugin's hook that prints it when a session starts): new, and untried in use.
 - **The sketches** (`vademecum sketch`, the drawings as plain text for a terminal): new, and untried in use.
+- **Recommendations and assumptions on a question** (`recommended:` and `assumed:`), their order in `vademecum
+  status`, and the report of what the agent asked and decided
+  ([`building.md`](building.md#when-you-hand-the-work-back)): new, and untried in use.
 - **The permission cases** (`vademecum cases`): the cases of the choir in the README and all 27 of the accounting
   example are tested by name and in order against lists written by hand; of accounting, the words as printed are
   compared for four actions (every case of `issue` and of `book`, the allowed case of `mark_paid` and of
@@ -73,6 +76,9 @@ This is an early version. The vocabulary has gone through four rounds and may st
   action creates a membership) has to be a sentence.
 - Two answers print awkwardly: a condition on several other things under `unless:`, and a setting used as
   a condition of `starts_as`.
+- `recommended:` and `assumed:` are the word of whoever wrote them, like a mark, and so is the report of what the
+  agent asked and decided: the tool counts what is written, and cannot tell whether a question was put to anybody or
+  what the code does. A decision the agent did not notice it was making is in no record.
 - A mark is somebody's word, and nothing checks it but the names on the tests, which are words too. `vademecum
   covered` reads names and runs nothing: a marker counts above a test that is empty, skipped or failing, in
   a comment or in a pasted list, and code that reads like a case's name (`if send.owner.allowed:`) counts as one.

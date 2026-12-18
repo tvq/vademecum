@@ -97,7 +97,7 @@ one; the business owner does it”.
 | `rule :n, "sentence"` | a rule | `about:` → any name. `source: "…"` is a source from outside, for example an act of law. |
 | `limit :n, "sentence", 10, :attempts` | a limit | A unit from the list. `per: [3, :minutes]`. `about:` → any name. |
 | `setting :n, "sentence", by: :who, default: …` | a setting | `by:` → an actor or a role. |
-| `question "question?"` | none | `about:` → any name. |
+| `question "question?"` | none | `about:` → any name. `recommended:` or `assumed:`: a sentence; not both. |
 
 Units of a limit: `seconds`, `minutes`, `hours`, `days`, `characters`, `kilobytes`, `attempts`, `requests`, `queries`.
 
@@ -153,7 +153,9 @@ Units of a limit: `seconds`, `minutes`, `hours`, `days`, `characters`, `kilobyte
 | `only: [...]` | With `effect`: only these values can be chosen. |
 | `also_outside: true` | With `by:` and `allow`: also somebody who does not belong to the place. |
 | `status: :draft`, `status: :in_progress` | With `scenario`. `:draft`: not agreed with the owner yet; the system does not do it. `:in_progress`: agreed, the owner said to build it; the system does not do it yet. No `status:`: the system does it. |
-| `because: "…"`, `about: :name` | Why; what it is about. They go with every word that claims something. `about:` may also point at a name in an entity: a state, a kind, a feature, a flag or a piece of information (`about: :involvement`). |
+| `recommended: "…"` | With `question`: the answer whoever asked the owner would choose, as put to them. Not a statement: nothing is built on it. |
+| `assumed: "…"` | With `question`: what the code does meanwhile, though nobody has decided it. Not a statement: the question stays open, and nothing more is built on it. Not together with `recommended:`. You build on an assumption only where the owner allowed it for the project ([`building.md`](building.md#when-the-spec-has-no-answer)); otherwise nothing is built on an open question, and it carries `recommended:`. A decision found in the code that nobody made is recorded with `assumed:` too, for the owner to confirm or undo. Never in a spec described from code: there what the code does is a statement. |
+| `because: "…"`, `about: :name` | Why; what it is about. They go with every word that claims something. With a `question` that has `recommended:` or `assumed:`, `because:` says why that answer. `about:` may also point at a name in an entity: a state, a kind, a feature, a flag or a piece of information (`about: :involvement`). |
 
 ## Rules
 
@@ -197,6 +199,8 @@ Units of a limit: `seconds`, `minutes`, `hours`, `days`, `characters`, `kilobyte
     another area (entering a room before reading) does not move the scenario: a scenario goes across several areas
     when its goal lies in several.
 13. The business level: no data types, screens or addresses. A short lambda only in a formula (`formula`).
+14. A `question` claims nothing, and neither does its `recommended:` or `assumed:`: a gap next to it stays a gap, the
+    cases of an action it is about wait, and it counts as open wherever the tool counts questions.
 
 ## What the tool looks for by itself
 
@@ -222,7 +226,7 @@ Three kinds of answers: what the spec says; “not stated” (the name is there,
 
 ```
 vademecum check                 # whether it loads and is consistent; how many gaps; what waits, in numbers
-vademecum status                # what waits: open questions, scenarios in progress, drafts; how many gaps
+vademecum status                # what waits: open questions (assumed: first), scenarios in progress, drafts; how many gaps
 vademecum about NAME            # all about a name: definition; who creates, reads, changes, deletes; rules, limits, questions
 vademecum who ACTION            # who may and under what condition
 vademecum may WHO               # what this actor or this role may do
