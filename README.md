@@ -203,6 +203,10 @@ claude plugin marketplace add tvq/vademecum
 claude plugin install vademecum@vademecum
 ```
 
+Run from inside a running session, by Claude for one, these two commands install the plugin without loading it
+there: it loads once you type `/reload-plugins` or start a new session. Until then Claude has neither the guides nor
+`vademecum` on its path: it asks you for one of the two and waits.
+
 Then say what you want, in your own words. The sentences below are examples and have not been tried as written.
 
 | You have | Say to Claude | The guide it follows |
@@ -219,8 +223,9 @@ With another coding agent, clone this repository and tell it: "Read `<path to va
 follow it", or the guide for your case. For one Claude Code session from a clone:
 `claude --plugin-dir <path to vademecum>`.
 
-Claude Code does not update a plugin from a marketplace unless you turn that on (so its documentation says):
-`claude plugin marketplace update vademecum`, then `claude plugin update vademecum@vademecum` and `/reload-plugins`.
+The plugin carries a version, the one `vademecum --version` prints, and an installed copy moves on only when that
+version changes, not with every commit; Claude Code does not update it on its own unless you turn that on (so its
+documentation says). To update it: `claude plugin update vademecum@vademecum`, then start a new session.
 
 ## See it drawn
 

@@ -6,11 +6,12 @@
 # The launcher runs with a PATH that holds only stubs written here, so the real mise and ruby are never asked. The
 # program asked in this process gets a cache and a temporary directory of the test's own, so no page is written into
 # the user's.
-# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 37 child processes)
+# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 38 child processes)
 
 require "minitest/autorun"
 require "digest"
 require "fileutils"
+require "json"
 require "open3"
 require "pathname"
 require "prism"
@@ -195,6 +196,18 @@ class CliTest < Minitest::Test
     assert_equal 2, status.exitstatus, err
     assert_includes err, ":no such name is not a name in the spec"
     assert_equal ["path", NO_GEMS, File.realpath(PROGRAM), "about", "no such name", spec], called
+  end
+
+  # The version, where there is no spec too, is that of the program and of the plugin's manifest; the marketplace
+  # entry carries none, so that the manifest's is the only one.
+  def test_the_version
+    out, err, status = launch("--version", path: [stubs])   # in @dir, which has no vademecum/
+    assert_equal [0, ""], [status.exitstatus, err]
+    manifest, marketplace = %w[plugin marketplace].map do
+      JSON.parse(File.read(File.join(ROOT, ".claude-plugin", "#{it}.json"), encoding: Encoding::UTF_8))
+    end
+    assert_equal ["vademecum #{Vademecum::VERSION}\n", Vademecum::VERSION], [out, manifest["version"]]
+    assert_equal [false], marketplace["plugins"].map { it.key?("version") }
   end
 
   def test_a_sketch_through_the_launcher

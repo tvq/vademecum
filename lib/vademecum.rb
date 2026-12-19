@@ -8,6 +8,8 @@ require "rbconfig"
 # made up at run time. Before any file runs, every file is parsed: only words may stand at its top level. Where a
 # word stands is checked as it is said; what it points at, once every file is in.
 module Vademecum
+  VERSION = "0.0.1"   # vademecum --version prints it; .claude-plugin/plugin.json carries the same, and a test checks it
+
   Error       = Class.new(StandardError)
   Unknown     = Class.new(Error)           # a name the spec does not know: whoever asked must not guess
   Unavailable = Class.new(StandardError)   # this Ruby lacks what vademecum needs: no mistake in the spec

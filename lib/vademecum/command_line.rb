@@ -37,6 +37,7 @@ module Vademecum
         #{"#{SKETCH} [DIR]".ljust(26)} every drawing as plain text for a terminal, one after another
         #{"#{SKETCH} KIND [NAME] [DIR]".ljust(26)} one of them, as after draw: scenario NAME, states NAME, map [NAME]
         #{"#{PAGE} [NAME] [DIR]".ljust(26)} the spec, or one name, as one HTML page for a browser; prints where it is
+        --version                  which version of vademecum this is
       Exit codes: 0 answered (also "not stated"), 1 the spec does not load, 2 the spec does not know a name,
       64 wrong usage, 69 vademecum cannot run here (the message says why), #{UNWRITTEN} the page could not be written.
     TEXT
@@ -45,6 +46,10 @@ module Vademecum
 
     # env decides where a page goes and now when it says it was written; the tests hand in their own.
     def self.run(args, here: Dir.pwd, out: $stdout, err: $stderr, env: ENV, now: Time.now)
+      if args == ["--version"]   # asks no spec, so it answers anywhere
+        out.puts "vademecum #{VERSION}"
+        return 0
+      end
       command, names, dir, bare = parse(args)
       unless command
         err.puts USAGE

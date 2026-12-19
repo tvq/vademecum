@@ -21,6 +21,10 @@ be left out: the tool reads `vademecum/` in the current directory (`vademecum ch
 `page` with one argument, and in `draw map` or `sketch map` with one argument after `map`, the last argument is
 `DIR` only when written as a path (`./vademecum`); otherwise it is a name. Run it without arguments for help.
 
+A plugin you install with `claude plugin install` from inside the running session is not loaded in it: it loads once
+the person types `/reload-plugins` or starts a new session, which you cannot do for them. Ask them for one of the two
+and wait; until then neither the skill nor `vademecum` on the path is there.
+
 ## If you are changing vademecum itself
 
 - **The vocabulary is the owner's.** Do not add, rename or redefine a word, an option or a unit on your own. Propose
