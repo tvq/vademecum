@@ -25,6 +25,10 @@ A plugin you install with `claude plugin install` from inside the running sessio
 the person types `/reload-plugins` or starts a new session, which you cannot do for them. Ask them for one of the two
 and wait; until then neither the skill nor `vademecum` on the path is there.
 
+When vademecum itself seems at fault, say so and offer to report it on `tvq/vademecum`, as the skill says in
+[A problem with vademecum itself](skills/vademecum/SKILL.md#a-problem-with-vademecum-itself): only with the person's
+yes to the exact text, and with nothing from their project in it.
+
 ## If you are changing vademecum itself
 
 - **The vocabulary is the owner's.** Do not add, rename or redefine a word, an option or a unit on your own. Propose

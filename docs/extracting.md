@@ -303,7 +303,8 @@ At the start of a session run `vademecum status` and tell the person what waits.
 ## What the vocabulary cannot say yet
 
 Write these as the nearest thing that is true, and list them in the hand-over report. They are limits of the tool,
-not questions for the owner of the system.
+not questions for the owner of the system. A limit you meet that is not listed here is a problem of vademecum: offer
+to report it, as [A problem with vademecum itself](../skills/vademecum/SKILL.md#a-problem-with-vademecum-itself) says.
 
 - A limit counts in a fixed list of units (seconds, minutes, hours, days, characters, kilobytes, attempts, requests,
   queries). For another unit (messages, people, megabytes), write a `rule` with the number in its sentence.

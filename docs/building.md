@@ -128,6 +128,10 @@ without you (0)" is a claim: it says you looked at each of these in each action 
 in". The number under "Decided without you" is the number of `assumed:` this change added, as the change to
 `vademecum/` and `vademecum status` show.
 
+Where vademecum itself was at fault on the way (a wrong answer, an error that misled, a word it lacks), say so after
+the report and offer to report it, as
+[A problem with vademecum itself](../skills/vademecum/SKILL.md#a-problem-with-vademecum-itself) says.
+
 ## A new feature, written now and built later
 
 A new feature or a larger initiative goes into the spec before any code, written with the person who wants it, so

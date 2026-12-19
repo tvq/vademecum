@@ -111,3 +111,28 @@ directory took the page (the message names each with its reason); the spec was r
 2. **Never invent a sentence.** When writing a spec, what you cannot back with something you read (in a new project,
    something the person said) becomes a `question`, and what the spec leaves open stays a visible gap.
 3. **The spec is at business level.** No tables, classes, endpoints, screens or data types in it.
+
+## A problem with vademecum itself
+
+A wrong answer, an error that misleads, a word the vocabulary lacks (beyond those `extracting.md` lists under "What
+the vocabulary cannot say yet"), the launcher failing, or the person complaining about the tool: when vademecum
+itself seems at fault, not the spec and not the project, say so, and offer, once for each problem, to report it on
+`tvq/vademecum`.
+
+1. Look for it first: `gh issue list -R tvq/vademecum --state all --search "WORDS"`. If it is there, give the person
+   its link instead of opening another.
+2. Write the issue from scratch, and show the person its exact title and body. The body holds the output of
+   `vademecum --version`; the command; what was expected and what was printed; and a minimal spec with invented names
+   that reproduces it, run again in a scratch directory, so that what was printed comes from that spec. Nothing from
+   the person's project goes in: no names, sentences, paths or numbers of it.
+3. Open it only once they say yes to that title and body. From inside any project:
+
+   ```
+   gh issue create -R tvq/vademecum --title "TITLE" --body-file - <<'EOF'
+   BODY
+   EOF
+   ```
+
+   Without `gh`, or without a login (`gh auth status` says so), give them `https://github.com/tvq/vademecum/issues`
+   to look there first, and `https://github.com/tvq/vademecum/issues/new?template=problem.md` with the title and body
+   to paste.
