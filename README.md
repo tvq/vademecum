@@ -232,7 +232,8 @@ the Marketplaces tab, or with `"autoUpdate": true` on its entry under `extraKnow
 is off for a marketplace you add yourself, nothing in the plugin can turn it on, and a new version, fetched in the
 background, loads in the next session or after `/reload-plugins`. Where `DISABLE_UPDATES`, `DISABLE_AUTOUPDATER` or
 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set to 1, as a Claude Code installed from a package may do, this stays
-off unless `FORCE_AUTOUPDATE_PLUGINS=1` is set as well (so its documentation says).
+off and the toggle in `/plugin` is not shown, unless `FORCE_AUTOUPDATE_PLUGINS=1` is set as well (so its
+documentation says).
 
 ## See it drawn
 

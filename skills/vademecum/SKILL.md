@@ -120,26 +120,27 @@ the vocabulary cannot say yet"), the launcher failing, or the person complaining
 itself seems at fault, not the spec and not the project, say so, and offer, once for each problem, to report it on
 `tvq/vademecum`.
 
-1. Reproduce it away from the project. Make a scratch directory outside it (`mktemp -d` prints its path), write
-   a minimal spec with invented names into `vademecum/main.rb` there, and run the command in that directory. The
-   issue shows that command and what it printed there, never what the project printed. Write the home directory as
-   `~` where an answer holds it: the message when there is no spec, the `Written:` line of `page` and the messages
-   of exit code 69 name absolute paths.
-2. Look for it first: `gh issue list -R tvq/vademecum --state all --search 'WORDS'`. If it is there, give the person
-   its link instead of opening another.
+1. Reproduce it away from the project. Make a scratch directory outside it: `mktemp -d` prints its path; if that
+   path is inside the project, as when the project's environment sets `TMPDIR` there, use
+   `mktemp -d /tmp/vademecum.XXXXXX` instead. Write a minimal spec with invented names into `vademecum/main.rb`
+   there, and run the command in that directory. The issue shows that command and what it printed there, never what
+   the project printed. Write the home directory as `~` where an answer holds it: the message when there is no spec,
+   the `Written:` line of `page` and the messages of exit code 69 name absolute paths.
+2. Look for it first: `gh issue list -R github.com/tvq/vademecum --state all --search 'WORDS'`, with the host
+   written, so that a `GH_HOST` set in the project does not send it to another server. If it is there, give the
+   person its link instead of opening another.
 3. Write the issue from scratch. The title, like `WORDS`, is plain words in single quotes: no backticks, no `$`, no
    quotes in it. The body goes into a file in the scratch directory, `issue.md`, and holds the output of
    `vademecum --version` (when the launcher itself fails, with exit code 69, and cannot answer it, the `version` in
-   the plugin's `.claude-plugin/plugin.json`); the command; what was expected and what was printed; and the minimal
-   spec. Nothing from the person's project goes in: no names, sentences, paths or numbers of it.
+   `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`); the command; what was expected and what was printed; and the
+   minimal spec. Nothing from the person's project goes in: no names, sentences, paths or numbers of it.
 4. Show the person that title and the whole of that file, as they will be sent, and open the issue only once they
-   say yes to them. From anywhere, with `FILE` the full path of that file (the directory `mktemp -d` printed, then
-   `/issue.md`):
+   say yes to them. From anywhere, with `FILE` the full path of that file (the scratch directory, then `/issue.md`):
 
    ```
-   gh issue create -R tvq/vademecum --title 'TITLE' --body-file 'FILE'
+   gh issue create -R github.com/tvq/vademecum --title 'TITLE' --body-file 'FILE'
    ```
 
-   Without `gh`, or without a login (`gh auth status` says so), give them `https://github.com/tvq/vademecum/issues`
-   to look there first, and `https://github.com/tvq/vademecum/issues/new?template=problem.md` with the title and
-   the file to paste.
+   Without `gh`, or without a login (`gh auth status -h github.com` says so), give them
+   `https://github.com/tvq/vademecum/issues` to look there first, and
+   `https://github.com/tvq/vademecum/issues/new?template=problem.md` with the title and the file to paste.
