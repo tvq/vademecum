@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
-# The command line. The launcher finds a Ruby that can run vademecum, starts it without RubyGems, installs nothing and
-# tells mise not to install; the program refuses a Ruby that is too old in words a reader can act on; arguments and
-# exit codes pass through untouched; the directory of the spec is optional.
+# The command line. The launcher finds a Ruby that can run vademecum, starts it without RubyGems and with text taken as
+# UTF-8, installs nothing and tells mise not to install; the program refuses a Ruby that is too old in words a reader
+# can act on; arguments and exit codes pass through untouched; the directory of the spec is optional.
 # The launcher runs with a PATH that holds only stubs written here, so the real mise and ruby are never asked. The
 # program asked in this process gets a cache and a temporary directory of the test's own, so no page is written into
 # the user's.
-# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 39 child processes)
+# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 43 child processes)
 
 require "minitest/autorun"
 require "digest"
@@ -28,6 +28,7 @@ class CliTest < Minitest::Test
   EXAMPLE  = File.join(ROOT, "examples", "accounting")
   RUBY     = RbConfig.ruby   # the Ruby this test runs on: every stub hands over to it
   NO_GEMS  = "--disable-gems"   # how the launcher starts Ruby: without RubyGems, so that no installed gem stands in
+  UTF8     = %w[-E UTF-8]       # and with text taken as UTF-8, whatever the locale
   LOADS    = "The spec loads and is consistent"
   CANNOT   = "vademecum cannot run here"
   NEEDS    = "#{CANNOT}: it needs Ruby 3.4 or newer"
@@ -74,7 +75,7 @@ class CliTest < Minitest::Test
     assert_equal 0, status.exitstatus, err
     assert_includes out, LOADS
     assert_equal "mise", called.first, "the Ruby 4.0 of mise goes first, before ruby on the path"
-    assert_equal ["mise", NO_GEMS, File.realpath(PROGRAM), "check", EXAMPLE], called, "without RubyGems"
+    assert_equal ["mise", NO_GEMS, *UTF8, File.realpath(PROGRAM), "check", EXAMPLE], called, "without RubyGems"
     assert_equal ["mise"], starts, "Ruby starts once: nothing is tried before it"
     assert_equal "/\nwhere ruby@4.0\n", File.read(File.join(@dir, "mise-asked")),
                  "mise is asked from / so that the project's own mise configuration plays no part"
@@ -195,7 +196,35 @@ class CliTest < Minitest::Test
     _, err, status = launch("about", "no such name", spec, path: [stubs])
     assert_equal 2, status.exitstatus, err
     assert_includes err, ":no such name is not a name in the spec"
-    assert_equal ["path", NO_GEMS, File.realpath(PROGRAM), "about", "no such name", spec], called
+    assert_equal ["path", NO_GEMS, *UTF8, File.realpath(PROGRAM), "about", "no such name", spec], called
+  end
+
+  # Under the C locale, usual in containers and CI, Ruby would take the path of the spec and the names asked for as
+  # bytes. Started by the launcher, it takes them as UTF-8: a spec in a directory whose name is not ASCII keeps its
+  # lines, and a name that is not ASCII is found, or said to be unknown with the name that was meant.
+  def test_under_the_c_locale_paths_and_names_that_are_not_ascii
+    here = File.join(@dir, "półka").tap { FileUtils.mkdir_p(File.join(it, "vademecum")) }
+    File.write(File.join(here, "vademecum", "main.rb"), NOTES + <<~RUBY)
+      define :żółw, "a note that waits", in: :board
+      rule :length, "how long a note may be", about: :note do
+        formula ->(words:) { words * 2 }   # twice — for now
+        example words: 1, gives: 2
+      end
+    RUBY
+    bad = File.join(@dir, "zła półka").tap { FileUtils.mkdir_p(it) }
+    File.write(File.join(bad, "main.rb"), %(product :notes, "a team's notes"\nrul :x, "a rule"\n))
+    c = { "LC_ALL" => "C", "LANG" => nil, "LC_CTYPE" => nil, "LANGUAGE" => nil }
+    line = NOTES.lines.size + 1
+    formula = "formula ->(words:) { words * 2 }   # twice — for now   (main.rb:#{line + 2})\n"
+    asked = { %w[about żółw] => [0, :out, ":żółw — define (main.rb:#{line})\n"],
+              %w[about length] => [0, :out, formula],
+              %w[about żółwik] => [2, :err, ":żółwik is not a name in the spec. Did you mean :żółw?\n"],
+              ["check", bad] => [1, :err, "main.rb:2: there is no word rul. Did you mean rule?\n"] }
+    asked.each do |args, (code, to, said)|
+      out, err, status = launch(*args, path: [stubs], env: c, chdir: here)
+      assert_equal code, status.exitstatus, "#{args.join(" ")}: #{err}"
+      assert_includes({ out:, err: }.fetch(to), said, args.join(" "))
+    end
   end
 
   # The version, where there is no spec too, is that of the program and of the plugin's manifest; the marketplace
