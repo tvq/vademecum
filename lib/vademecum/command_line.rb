@@ -56,9 +56,10 @@ module Vademecum
         return 64
       end
       if dir.nil? && !File.directory?(File.join(here, SPEC))
-        err.puts "There is no spec in this directory (no directory #{File.join(here, SPEC)}). Give the directory " \
-                 "of the spec as the last argument: vademecum #{args.join(" ")} DIR. To start one here, write " \
-                 "#{File.join(SPEC, MAIN)}; vademecum's docs/starting.md says how.", *slash(args, bare, here)
+        err.puts "There is no #{SPEC}/ here (no directory #{File.join(here, SPEC)}). Run vademecum from the root of " \
+                 "the project, or give the directory of the spec as the last argument: vademecum #{args.join(" ")} " \
+                 "DIR. To start a spec, write #{File.join(SPEC, MAIN)} at the root of the project; vademecum's " \
+                 "docs/starting.md says how.", *slash(args, bare, here)
         return 1
       end
 

@@ -314,7 +314,7 @@ class CliTest < Minitest::Test
     FileUtils.mv(File.join(here, "vademecum"), File.join(here, "notes"))   # a spec under another name, none in vademecum/
     code, _, err = ask("covered", "share", "notes", here:)
     assert_equal 1, code
-    assert_includes err, "There is no spec in this directory"
+    assert_includes err, "There is no vademecum/ here"
     assert_includes err, "write it with a slash: vademecum covered share ./notes"
   end
 
@@ -322,8 +322,9 @@ class CliTest < Minitest::Test
     code, out, err = ask("check", here: @dir)
     assert_equal [1, ""], [code, out]
     assert_equal 1, err.lines.size
-    ["There is no spec in this directory", File.join(@dir, "vademecum"), "as the last argument",
-     "To start one here, write vademecum/main.rb", "docs/starting.md"].each do
+    ["There is no vademecum/ here (no directory #{File.join(@dir, "vademecum")})",
+     "Run vademecum from the root of the project, or give the directory of the spec as the last argument",
+     "To start a spec, write vademecum/main.rb at the root of the project", "docs/starting.md"].each do
       assert_includes err, it
     end
   end
@@ -563,7 +564,7 @@ class CliTest < Minitest::Test
     FileUtils.mkdir_p([bad, gem])
     File.write(File.join(bad, "main.rb"), %(product :notes, "a team's notes"\nrul :x, "a rule"\n))
     File.write(File.join(gem, "main.rb"), %(product :notes, "a team's notes"\ngem "rails"\n))
-    { ["check", { chdir: @dir }] => [1, "There is no spec in this directory"],
+    { ["check", { chdir: @dir }] => [1, "There is no vademecum/ here"],
       ["check", bad, { chdir: here }] => [1, "main.rb:2: there is no word rul. Did you mean rule?"],
       ["check", gem, { chdir: here }] => [1, "main.rb:2: this is Ruby's gem, not a statement of a spec, and no file"],
       ["about", "nte", { chdir: here }] => [2, ":nte is not a name in the spec. Did you mean :note?"],
