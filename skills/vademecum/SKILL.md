@@ -92,6 +92,7 @@ vademecum draw                      every diagram of the spec as one Markdown do
 vademecum draw scenario|states|map [NAME]
 vademecum sketch [scenario|states|map [NAME]]   the same drawings as plain text, for a terminal
 vademecum page [NAME]               the spec, or one name, as one HTML page for a browser; prints where it is
+vademecum --version                 which version of vademecum this is
 ```
 
 Exit codes: 0 answered (also "not stated"), 1 the spec does not load (the message names the file and line), 2 the

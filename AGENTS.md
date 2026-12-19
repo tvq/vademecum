@@ -55,6 +55,10 @@ yes to the exact text, and with nothing from their project in it.
   temporary one) and exits with 73 when no directory takes it; the page, when opened, loads one script from a CDN. The
   version and the hash of that script stand in `Book::MERMAID` (`lib/vademecum/page.rb`) and change only together,
   after the checklist in [`docs/visualizing.md`](docs/visualizing.md#a-new-version-of-mermaid).
+- **The version.** A change meant to reach installed plugins raises `Vademecum::VERSION` (`lib/vademecum.rb`) and
+  the `version` in `.claude-plugin/plugin.json` together; a test keeps them equal. Claude Code moves an installed
+  plugin on only when that version changes, however many commits there are. The tag `vX.Y.Z` is put on `main` after
+  the merge.
 - **Style:** current Ruby (`it`, endless methods, `Data.define`, pattern matching), immutable values, lines of about
   120 characters, no dependencies beyond the standard library.
 - **Tests:** `for test in test/*_test.rb; do ruby "$test" || break; done`. Every deliberate mistake in
