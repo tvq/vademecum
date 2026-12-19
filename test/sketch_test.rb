@@ -344,7 +344,8 @@ class SketchTest < Minitest::Test
 
   # The sketches docs/visualizing.md shows are what the tool prints for them today.
   def test_the_guide_shows_what_the_tool_prints
-    block = File.read(File.join(ROOT, "docs", "visualizing.md"))[/^\$ vademecum sketch .*?(?=^```$)/m]
+    guide = File.read(File.join(ROOT, "docs", "visualizing.md"), encoding: Encoding::UTF_8)
+    block = guide[/^\$ vademecum sketch .*?(?=^```$)/m]
     parts = block.to_s.split(/^(?=\$ )/)
     refute_empty parts, "a sample in docs/visualizing.md"
     parts.each do |part|

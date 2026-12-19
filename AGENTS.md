@@ -21,6 +21,14 @@ be left out: the tool reads `vademecum/` in the current directory (`vademecum ch
 `page` with one argument, and in `draw map` or `sketch map` with one argument after `map`, the last argument is
 `DIR` only when written as a path (`./vademecum`); otherwise it is a name. Run it without arguments for help.
 
+A plugin you install with `claude plugin install` from inside the running session is not loaded in it: it loads once
+the person types `/reload-plugins` or starts a new session, which you cannot do for them. Ask them for one of the two
+and wait; until then neither the skill nor `vademecum` on the path is there.
+
+When vademecum itself seems at fault, say so and offer to report it on `tvq/vademecum`, as the skill says in
+[A problem with vademecum itself](skills/vademecum/SKILL.md#a-problem-with-vademecum-itself): only with the person's
+yes to the exact text, and with nothing from their project in it.
+
 ## If you are changing vademecum itself
 
 - **The vocabulary is the owner's.** Do not add, rename or redefine a word, an option or a unit on your own. Propose
@@ -47,6 +55,10 @@ be left out: the tool reads `vademecum/` in the current directory (`vademecum ch
   temporary one) and exits with 73 when no directory takes it; the page, when opened, loads one script from a CDN. The
   version and the hash of that script stand in `Book::MERMAID` (`lib/vademecum/page.rb`) and change only together,
   after the checklist in [`docs/visualizing.md`](docs/visualizing.md#a-new-version-of-mermaid).
+- **The version.** A change meant to reach installed plugins raises `Vademecum::VERSION` (`lib/vademecum.rb`) and
+  the `version` in `.claude-plugin/plugin.json` together; a test keeps them equal. Claude Code moves an installed
+  plugin on only when that version changes, however many commits there are. The tag `vX.Y.Z` is put on `main` after
+  the merge.
 - **Style:** current Ruby (`it`, endless methods, `Data.define`, pattern matching), immutable values, lines of about
   120 characters, no dependencies beyond the standard library.
 - **Tests:** `for test in test/*_test.rb; do ruby "$test" || break; done`. Every deliberate mistake in

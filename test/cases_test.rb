@@ -55,7 +55,7 @@ class CasesTest < Minitest::Test
   # The choir of the README, and the accounting example: the lists of the design, with from: in the words.
 
   def test_the_choir
-    readme = File.read(File.join(ROOT, "README.md"))[/^```ruby\n(.*?)^```/m, 1]
+    readme = File.read(File.join(ROOT, "README.md"), encoding: Encoding::UTF_8)[/^```ruby\n(.*?)^```/m, 1]
     book = tiny(readme, "")
     assert_equal %w[plan_rehearsal.conductor.allowed plan_rehearsal.singer.refused reply.singer.allowed
                     reply.conductor.refused see_answers.conductor.allowed see_answers.singer.refused], all(book)
@@ -136,7 +136,7 @@ class CasesTest < Minitest::Test
 
     TEXT
     head = BOOKS["accounting"].cases[/^Write one test per case.*?allowed case\./m]
-    guide = File.read(File.join(ROOT, "docs", "building.md"))
+    guide = File.read(File.join(ROOT, "docs", "building.md"), encoding: Encoding::UTF_8)
     assert_includes flat(guide), flat(head), "the guide says it in the same words"
     assert_includes BOOKS["campfire"].cases, <<~TEXT, "a spec with roles"
           allowed case.

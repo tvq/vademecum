@@ -53,7 +53,7 @@ class DocsTest < Minitest::Test
   # with "vademecum " without "$ ". A Mermaid block stands under a comment that names the command that draws it.
   def test_the_readme_prints_what_the_tool_answers_on_its_spec
     fences   = fenced(README)
-    commands = File.readlines(README).count { it.lstrip.start_with?("$ vademecum ") }
+    commands = File.readlines(README, encoding: Encoding::UTF_8).count { it.lstrip.start_with?("$ vademecum ") }
     replayed = 0
     fences.each do |fence|
       bare = fence.body.lines.find { it.lstrip.start_with?("vademecum ") }
@@ -121,7 +121,7 @@ class DocsTest < Minitest::Test
     # The fenced blocks of a Markdown file, paired line by line: a line that starts with three backticks opens a block,
     # whatever follows them, and the next such line closes it.
     def fenced(file)
-      lines = File.readlines(file, chomp: true)
+      lines = File.readlines(file, chomp: true, encoding: Encoding::UTF_8)
       marks = lines.each_index.select { lines[it].start_with?("```") }
       assert marks.size.even?, "#{File.basename(file)}: a fence that is never closed"
       marks.each_slice(2).map do |from, to|

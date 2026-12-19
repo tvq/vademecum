@@ -1,4 +1,6 @@
 {
   "name": "vademecum",
-  "description": "Spec-driven development in which your coding agent asks and you decide: one business-level spec of your whole system, written with you, or derived from your code for you to confirm. A local tool checks that its names connect, answers questions from it and draws it, and the guides tell your coding agent to ask you where the spec is silent, not to guess."
+  "version": "0.0.1",
+  "description": "Spec-driven development in which your coding agent asks and you decide: one business-level spec of your whole system, written with you, or derived from your code for you to confirm. A local tool checks that its names connect, answers questions from it and draws it, and the guides tell your coding agent to ask you where the spec is silent, not to guess.",
+  "author": { "name": "Tomasz Kuc", "url": "https://github.com/tvq" }
 }

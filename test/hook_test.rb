@@ -47,7 +47,7 @@ class HookTest < Minitest::Test
   # One command hook for SessionStart when a session starts, resumes or is cleared; not after compaction, in the
   # middle of a task, where being told to ask about what waits would stop the agent's work.
   def test_hooks_json_runs_one_command_when_a_session_starts_and_not_after_compaction
-    hooks = JSON.parse(File.read(HOOKS))
+    hooks = JSON.parse(File.read(HOOKS, encoding: Encoding::UTF_8))
     assert_equal({ "hooks" => { "SessionStart" => [{ "matcher" => "startup|resume|clear",
                                                      "hooks" => [{ "type" => "command", "command" => command,
                                                                    "timeout" => 30 }] }] } }, hooks)
@@ -70,7 +70,7 @@ class HookTest < Minitest::Test
     assert_equal [0, ""], [status.exitstatus, err]
     assert_equal [HEAD, ASK, answer(here)].join("\n") + "\n", out
     assert_includes out, "#{ASK}\nOpen questions: 1. Scenarios in progress: 1. Drafts: 0.\n"
-    by_hand = Open3.capture3(plain, SCRIPT, unsetenv_others: true, chdir: here)
+    by_hand = capture(plain, SCRIPT, unsetenv_others: true, chdir: here)
     assert_equal [out, "", 0], [*by_hand.first(2), by_hand.last.exitstatus]
   end
 
@@ -182,7 +182,8 @@ class HookTest < Minitest::Test
   end
 
   private
-    def command = JSON.parse(File.read(HOOKS)).dig("hooks", "SessionStart", 0, "hooks", 0, "command")
+    def command = JSON.parse(File.read(HOOKS, encoding: Encoding::UTF_8))
+                      .dig("hooks", "SessionStart", 0, "hooks", 0, "command")
 
     # A project, with this spec in vademecum/ or without a spec.
     def project(spec = nil, name = "project")
@@ -206,7 +207,13 @@ class HookTest < Minitest::Test
     # The command of hooks.json, run by sh as Claude Code runs it, with the variables it sets, from another directory.
     def start(here, path: [stubs], root: ROOT)
       env = plain(path).merge("CLAUDE_PLUGIN_ROOT" => root, "CLAUDE_PROJECT_DIR" => here)
-      Open3.capture3(env, SH, "-c", command, unsetenv_others: true, chdir: @dir)
+      capture(env, SH, "-c", command, unsetenv_others: true, chdir: @dir)
+    end
+
+    # A child process: [out, err, status], out and err taken as UTF-8, as vademecum writes them, whatever the locale.
+    def capture(*command, **options)
+      out, err, status = Open3.capture3(*command, **options)
+      [out.force_encoding(Encoding::UTF_8), err.force_encoding(Encoding::UTF_8), status]
     end
 
     def plain(path = [stubs])

@@ -203,6 +203,10 @@ claude plugin marketplace add tvq/vademecum
 claude plugin install vademecum@vademecum
 ```
 
+When Claude runs these two commands inside a session, the plugin is installed but not loaded in that session: type
+`/reload-plugins`, or start a new session, before you go on. Until then Claude has neither the guides nor
+`vademecum` on its path.
+
 Then say what you want, in your own words. The sentences below are examples and have not been tried as written.
 
 | You have | Say to Claude | The guide it follows |
@@ -219,8 +223,17 @@ With another coding agent, clone this repository and tell it: "Read `<path to va
 follow it", or the guide for your case. For one Claude Code session from a clone:
 `claude --plugin-dir <path to vademecum>`.
 
-Claude Code does not update a plugin from a marketplace unless you turn that on (so its documentation says):
-`claude plugin marketplace update vademecum`, then `claude plugin update vademecum@vademecum` and `/reload-plugins`.
+The plugin carries a version, the one `vademecum --version` prints, and an installed copy moves on only when that
+version changes, not with every commit. To update it: `claude plugin update vademecum@vademecum`, then start a new
+session.
+
+Claude Code updates it on its own once you turn auto-update on for the `vademecum` marketplace (in `/plugin`, on
+the Marketplaces tab, or with `"autoUpdate": true` on its entry under `extraKnownMarketplaces` in your settings): it
+is off for a marketplace you add yourself, nothing in the plugin can turn it on, and a new version, fetched in the
+background, loads in the next session or after `/reload-plugins`. Where `DISABLE_UPDATES`, `DISABLE_AUTOUPDATER` or
+`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set to 1, as a Claude Code installed from a package may do, this stays
+off and the toggle in `/plugin` is not shown, unless `FORCE_AUTOUPDATE_PLUGINS=1` is set as well (so its
+documentation says).
 
 ## See it drawn
 
@@ -301,10 +314,11 @@ starts.
 In a project the tool reads the spec in `vademecum/` (and `covered`, the names on the project's tests); a spec
 elsewhere goes last, as `DIR`. It answers with `check`,
 `status`, `about`, `who`, `may`, `scenario`, `gaps`, `covered`, `cases` and `stats`, and draws with `draw` and
-`sketch`; `page` writes the spec, or one name, as a page for a browser, the one file the tool writes. What each one
-answers: [`docs/words.md`](docs/words.md#what-the-tool-answers), or `vademecum` with no arguments. Exit codes:
-0 answered (also "not stated"), 1 the spec does not load, 2 the spec does not know the name, 64 wrong usage,
-69 vademecum cannot run here, 73 the page could not be written.
+`sketch`; `page` writes the spec, or one name, as a page for a browser, the one file the tool writes;
+`vademecum --version` prints its version. What each one answers:
+[`docs/words.md`](docs/words.md#what-the-tool-answers), or `vademecum` with no arguments. Exit codes: 0 answered
+(also "not stated"), 1 the spec does not load, 2 the spec does not know the name, 64 wrong usage, 69 vademecum
+cannot run here, 73 the page could not be written.
 
 From a clone, try them on the [examples](examples/README.md): `bin/vademecum status examples/campfire` shows the
 22 open questions in the spec of a whole team chat product, 10 files and 322 statements, derived from its code and

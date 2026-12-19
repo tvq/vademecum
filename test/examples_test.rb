@@ -18,7 +18,8 @@ class ExamplesTest < Minitest::Test
   def test_the_drawn_documents_are_current
     NAMES.each do |name|
       drawn = File.join(EXAMPLES, name, "DIAGRAMS.md")
-      assert_equal book(name).draw.strip, File.read(drawn).strip, "#{name}: draw it again (see AGENTS.md)"
+      assert_equal book(name).draw.strip, File.read(drawn, encoding: Encoding::UTF_8).strip,
+                   "#{name}: draw it again (see AGENTS.md)"
     end
   end
 

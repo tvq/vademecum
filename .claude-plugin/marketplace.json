@@ -1,6 +1,7 @@
 {
   "name": "vademecum",
   "owner": { "name": "Tomasz Kuc" },
+  "description": "The marketplace of vademecum, from its own repository: it holds one plugin, vademecum.",
   "plugins": [
     {
       "name": "vademecum",

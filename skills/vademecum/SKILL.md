@@ -92,6 +92,7 @@ vademecum draw                      every diagram of the spec as one Markdown do
 vademecum draw scenario|states|map [NAME]
 vademecum sketch [scenario|states|map [NAME]]   the same drawings as plain text, for a terminal
 vademecum page [NAME]               the spec, or one name, as one HTML page for a browser; prints where it is
+vademecum --version                 which version of vademecum this is
 ```
 
 Exit codes: 0 answered (also "not stated"), 1 the spec does not load (the message names the file and line), 2 the
@@ -111,3 +112,35 @@ directory took the page (the message names each with its reason); the spec was r
 2. **Never invent a sentence.** When writing a spec, what you cannot back with something you read (in a new project,
    something the person said) becomes a `question`, and what the spec leaves open stays a visible gap.
 3. **The spec is at business level.** No tables, classes, endpoints, screens or data types in it.
+
+## A problem with vademecum itself
+
+A wrong answer, an error that misleads, a word the vocabulary lacks (beyond those `extracting.md` lists under "What
+the vocabulary cannot say yet"), the launcher failing, or the person complaining about the tool: when vademecum
+itself seems at fault, not the spec and not the project, say so, and offer, once for each problem, to report it on
+`tvq/vademecum`.
+
+1. Reproduce it away from the project. Make a scratch directory outside it: `mktemp -d` prints its path; if that
+   path is inside the project, as when the project's environment sets `TMPDIR` there, use
+   `mktemp -d /tmp/vademecum.XXXXXX` instead. Write a minimal spec with invented names into `vademecum/main.rb`
+   there, and run the command in that directory. The issue shows that command and what it printed there, never what
+   the project printed. Write the home directory as `~` where an answer holds it: the message when there is no spec,
+   the `Written:` line of `page` and the messages of exit code 69 name absolute paths.
+2. Look for it first: `gh issue list -R github.com/tvq/vademecum --state all --search 'WORDS'`, with the host
+   written, so that a `GH_HOST` set in the project does not send it to another server. If it is there, give the
+   person its link instead of opening another.
+3. Write the issue from scratch. The title, like `WORDS`, is plain words in single quotes: no backticks, no `$`, no
+   quotes in it. The body goes into a file in the scratch directory, `issue.md`, and holds the output of
+   `vademecum --version` (when the launcher itself fails, with exit code 69, and cannot answer it, the `version` in
+   `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`); the command; what was expected and what was printed; and the
+   minimal spec. Nothing from the person's project goes in: no names, sentences, paths or numbers of it.
+4. Show the person that title and the whole of that file, as they will be sent, and open the issue only once they
+   say yes to them. From anywhere, with `FILE` the full path of that file (the scratch directory, then `/issue.md`):
+
+   ```
+   gh issue create -R github.com/tvq/vademecum --title 'TITLE' --body-file 'FILE'
+   ```
+
+   Without `gh`, or without a login (`gh auth status -h github.com` says so), give them
+   `https://github.com/tvq/vademecum/issues` to look there first, and
+   `https://github.com/tvq/vademecum/issues/new?template=problem.md` with the title and the file to paste.

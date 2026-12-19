@@ -37,6 +37,7 @@ module Vademecum
         #{"#{SKETCH} [DIR]".ljust(26)} every drawing as plain text for a terminal, one after another
         #{"#{SKETCH} KIND [NAME] [DIR]".ljust(26)} one of them, as after draw: scenario NAME, states NAME, map [NAME]
         #{"#{PAGE} [NAME] [DIR]".ljust(26)} the spec, or one name, as one HTML page for a browser; prints where it is
+        --version                  which version of vademecum this is
       Exit codes: 0 answered (also "not stated"), 1 the spec does not load, 2 the spec does not know a name,
       64 wrong usage, 69 vademecum cannot run here (the message says why), #{UNWRITTEN} the page could not be written.
     TEXT
@@ -45,15 +46,20 @@ module Vademecum
 
     # env decides where a page goes and now when it says it was written; the tests hand in their own.
     def self.run(args, here: Dir.pwd, out: $stdout, err: $stderr, env: ENV, now: Time.now)
+      if args == ["--version"]   # asks no spec, so it answers anywhere
+        out.puts "vademecum #{VERSION}"
+        return 0
+      end
       command, names, dir, bare = parse(args)
       unless command
         err.puts USAGE
         return 64
       end
       if dir.nil? && !File.directory?(File.join(here, SPEC))
-        err.puts "There is no spec in this directory (no directory #{File.join(here, SPEC)}). Give the directory " \
-                 "of the spec as the last argument: vademecum #{args.join(" ")} DIR. To start one here, write " \
-                 "#{File.join(SPEC, MAIN)}; vademecum's docs/starting.md says how.", *slash(args, bare, here)
+        err.puts "There is no #{SPEC}/ here (no directory #{File.join(here, SPEC)}). Run vademecum from the root of " \
+                 "the project, or give the directory of the spec as the last argument: vademecum #{args.join(" ")} " \
+                 "DIR. To start a spec, write #{File.join(SPEC, MAIN)} at the root of the project; vademecum's " \
+                 "docs/starting.md says how.", *slash(args, bare, here)
         return 1
       end
 

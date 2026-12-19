@@ -8,6 +8,8 @@ require "rbconfig"
 # made up at run time. Before any file runs, every file is parsed: only words may stand at its top level. Where a
 # word stands is checked as it is said; what it points at, once every file is in.
 module Vademecum
+  VERSION = "0.0.1"   # vademecum --version prints it; .claude-plugin/plugin.json carries the same, and a test checks it
+
   Error       = Class.new(StandardError)
   Unknown     = Class.new(Error)           # a name the spec does not know: whoever asked must not guess
   Unavailable = Class.new(StandardError)   # this Ruby lacks what vademecum needs: no mistake in the spec
@@ -46,9 +48,10 @@ module Vademecum
     def at   = "#{File.basename(file)}:#{line}"
     def to_s = "#{source}   (#{at})"
 
-    # The statement as it reads in the spec. A formula is code, so it is quoted from the file.
+    # The statement as it reads in the spec. A formula is code, so it is quoted from the file, read as UTF-8 as Ruby
+    # reads the file itself, whatever the locale says.
     def source
-      return File.readlines(file)[line - 1].strip if word == :formula
+      return File.readlines(file, encoding: Encoding::UTF_8)[line - 1].strip if word == :formula
 
       plain = FREE.include?(word) ? args - opts.keys : args
       "#{word} #{[*plain.map { Vademecum.literal(it) }, *opts.map { "#{_1}: #{Vademecum.literal(_2)}" }].join(", ")}"
