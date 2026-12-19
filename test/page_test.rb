@@ -105,7 +105,7 @@ class PageTest < Minitest::Test
     end
   end
 
-  CHOIR = File.read(File.join(ROOT, "README.md"))[/^```ruby\n(.*?)^```$/m, 1]
+  CHOIR = File.read(File.join(ROOT, "README.md"), encoding: Encoding::UTF_8)[/^```ruby\n(.*?)^```$/m, 1]
   BOOKS = { campfire: Vademecum.load(File.join(ROOT, "examples", "campfire")),
             accounting: Vademecum.load(File.join(ROOT, "examples", "accounting")),
             choir: spec("main.rb" => CHOIR), hostile: spec("main.rb" => HOSTILE, "zone.rb" => ZONE),
@@ -256,7 +256,9 @@ class PageTest < Minitest::Test
     assert_match(%r{\Ahttps://cdn\.jsdelivr\.net/npm/mermaid@\d+\.\d+\.\d+/dist/mermaid\.min\.js\z}, MERMAID[:url])
     assert_match(%r{\Asha384-[A-Za-z0-9+/]{64}\z}, MERMAID[:integrity])
     assert MERMAID.frozen?
-    lib = Dir[File.join(ROOT, "lib", "**", "*.rb")].sum { File.read(it).scan(/mermaid@|sha384-/).size }
+    lib = Dir[File.join(ROOT, "lib", "**", "*.rb")].sum do
+      File.read(it, encoding: Encoding::UTF_8).scan(/mermaid@|sha384-/).size
+    end
     assert_equal 2, lib, "the version and the hash stand once, in Book::MERMAID"
     assert_includes WHOLE.fetch(:choir), %(<script src="#{MERMAID[:url]}" integrity="#{MERMAID[:integrity]}" ) +
                                          %(crossorigin="anonymous"></script>)

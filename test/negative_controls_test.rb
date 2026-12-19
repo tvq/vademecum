@@ -474,7 +474,8 @@ class NegativeControlsTest < Minitest::Test
 
   # Plain methods only, and what the spec says cannot change after loading (a formula is code, so it is not frozen).
   def test_no_magic_and_nothing_mutable
-    code = Dir[File.join(ROOT, "{lib,bin,hooks}", "**", "*")].select { File.file?(it) }.flat_map { File.readlines(it) }
+    files = Dir[File.join(ROOT, "{lib,bin,hooks}", "**", "*")].select { File.file?(it) }
+    code  = files.flat_map { File.readlines(it, encoding: Encoding::UTF_8) }
     assert_empty code.grep_v(/\A\s*#/).grep(/method_missing|define_method|\beval\b|instance_eval|class_eval|send\(/)
     said = Vademecum.load(File.join(ROOT, SPECS.fetch(:campfire))).said
     assert said.all? { Ractor.shareable?(it) }
@@ -510,7 +511,7 @@ class NegativeControlsTest < Minitest::Test
       Dir.mktmpdir("vademecum-control") do |dir|
         FileUtils.cp_r(File.join(ROOT, SPECS.fetch(spec), "."), dir)
         path = File.join(dir, file)
-        source = File.read(path)
+        source = File.read(path, encoding: Encoding::UTF_8)
         return "#{what}: the text occurs #{source.scan(text).size} times in #{file}" unless source.scan(text).size == 1
 
         line ||= source[0...source.index(text)].count("\n") + 1

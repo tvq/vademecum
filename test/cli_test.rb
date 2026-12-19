@@ -6,7 +6,7 @@
 # The launcher runs with a PATH that holds only stubs written here, so the real mise and ruby are never asked. The
 # program asked in this process gets a cache and a temporary directory of the test's own, so no page is written into
 # the user's.
-# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 38 child processes)
+# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 39 child processes)
 
 require "minitest/autorun"
 require "digest"
@@ -379,14 +379,14 @@ class CliTest < Minitest::Test
     file = Dir[File.join(@dir, "cache", "vademecum", "*", "index.html")].first.to_s
     assert_match(%r{/cache/vademecum/notes-\h{8}/index\.html\z}, file)
     assert_equal ["Written: #{file}", "Open it in a browser: file://#{file}"], out.lines(chomp: true)
-    assert_equal Vademecum.load(File.join(here, "vademecum")).page(written: "2026-12-18 11:40"), File.read(file)
+    assert_equal Vademecum.load(File.join(here, "vademecum")).page(written: "2026-12-18 11:40"), text(file)
     modes = [file, File.dirname(file), File.dirname(file, 2)].map { File.stat(it).mode & 0o777 }
     assert_equal [0o600, 0o700, 0o700], modes, "the page and the directories above it are the user's alone"
     assert_equal ["index.html"], Dir.children(File.dirname(file)), "nothing left beside it"
     assert_empty Dir.children(here) - ["vademecum"], "nothing written into the project"
 
     assert_equal [0, out, ""], ask(PAGE, "share", here:), "every page of a spec is written into the same file"
-    assert_includes File.read(file), "<title>notes: share</title>"
+    assert_includes text(file), "<title>notes: share</title>"
     other = File.join(@dir, "other").tap { FileUtils.cp_r(here, it) }   # a spec of the same name elsewhere
     refute_equal out, ask(PAGE, here: other)[1], "two specs of one name: two pages"
 
@@ -508,12 +508,12 @@ class CliTest < Minitest::Test
     here = project
     assert_equal 0, ask(PAGE, here:).first
     file = Dir[File.join(@dir, "cache", "vademecum", "*", "index.html")].first
-    before = File.read(file)
+    before = text(file)
     File.write(File.join(here, "vademecum", "main.rb"), "#{NOTES}rul :x, \"a rule\"\n")
     code, out, err = ask(PAGE, here:)
     assert_equal [1, ""], [code, out]
     assert_includes err, "The spec does not load"
-    assert_equal before, File.read(file), "the page there stays as it was"
+    assert_equal before, text(file), "the page there stays as it was"
 
     File.write(File.join(here, "vademecum", "main.rb"), NOTES)
     code, out, err = ask(PAGE, "nte", here:)
@@ -522,7 +522,7 @@ class CliTest < Minitest::Test
     code, _, err = ask(PAGE, "vademecum", here:)
     assert_equal 2, code
     assert_includes err, "write it with a slash: vademecum #{PAGE} ./vademecum"
-    assert_equal before, File.read(file)
+    assert_equal before, text(file)
     assert_equal [0, ask(PAGE, here:)[1], ""], ask(PAGE, "./vademecum", here:)
     assert_equal ask(PAGE, here:), ask(PAGE, "notes", here:), "the product's own name: the whole spec"
   end
@@ -552,7 +552,7 @@ class CliTest < Minitest::Test
   # The program as its own process
 
   def test_the_program_reads_the_spec_in_the_current_directory
-    out, err, status = Open3.capture3(RUBY, PROGRAM, "about", "note", chdir: project)
+    out, err, status = capture(RUBY, PROGRAM, "about", "note", chdir: project)
     assert_equal 0, status.exitstatus, err
     assert_includes out, ":note"
   end
@@ -570,28 +570,44 @@ class CliTest < Minitest::Test
       ["about", "nte", { chdir: here }] => [2, ":nte is not a name in the spec. Did you mean :note?"],
       ["about", { chdir: here }] => [64, "Usage:"] }.each do |(*args, options), (code, said)|
       [[NO_GEMS], []].each do |flags|
-        _, err, status = Open3.capture3(RUBY, *flags, PROGRAM, *args, **options)
+        _, err, status = capture(RUBY, *flags, PROGRAM, *args, **options)
         assert_equal code, status.exitstatus, "#{[*flags, *args].join(" ")}: #{err}"
         assert_includes err, said, flags.join
       end
     end
   end
 
+  # Under the C locale, usual in containers and CI, a formula is quoted from its file as Ruby read it, in UTF-8.
+  def test_under_the_c_locale_a_formula_that_is_not_ascii_is_quoted_as_it_stands
+    spec = File.join(@dir, "shop").tap { FileUtils.mkdir_p(it) }
+    File.write(File.join(spec, "main.rb"), <<~RUBY)
+      product :shop, "a shop"
+      rule :total, "what a basket costs" do
+        formula ->(net:, tax:) { net + tax }   # net — before tax
+        example net: 1, tax: 2, gives: 3
+      end
+    RUBY
+    env = { "LC_ALL" => "C", "LANG" => nil, "LC_CTYPE" => nil, "LANGUAGE" => nil }
+    out, err, status = capture(env, RUBY, NO_GEMS, PROGRAM, "about", "total", spec)
+    assert_equal [0, ""], [status.exitstatus, err]
+    assert_includes out, "    formula ->(net:, tax:) { net + tax }   # net — before tax   (main.rb:3)\n"
+  end
+
   # Started as the launcher starts it, without RubyGems, with a home of the test's own: what writes the page loads.
   def test_the_program_writes_the_page_without_rubygems
     env = { "HOME" => File.join(@dir, "home"), "XDG_CACHE_HOME" => File.join(@dir, "cache"),
             "TMPDIR" => File.join(@dir, "tmp") }
-    out, err, status = Open3.capture3(env, RUBY, NO_GEMS, PROGRAM, PAGE, "share", chdir: project)
+    out, err, status = capture(env, RUBY, NO_GEMS, PROGRAM, PAGE, "share", chdir: project)
     assert_equal 0, status.exitstatus, err
     file = out[/\AWritten: (.*)$/, 1].to_s
     assert file.start_with?(File.join(@dir, "cache", "vademecum", "notes-")), out
-    assert_includes File.read(file), "<title>notes: share</title>"
+    assert_includes text(file), "<title>notes: share</title>"
   end
 
   def test_a_ruby_older_than_3_4_is_turned_away_before_anything_is_read
     old = 'at_exit { print $LOADED_FEATURES.grep(%r{/lib/vademecum}).join(" ") }; ' \
           'Object.send(:remove_const, :RUBY_VERSION); RUBY_VERSION = "3.3.0"; load ARGV.shift'
-    out, err, status = Open3.capture3(RUBY, "-W0", "-e", old, PROGRAM, "check", EXAMPLE)   # warnings off: still said
+    out, err, status = capture(RUBY, "-W0", "-e", old, PROGRAM, "check", EXAMPLE)   # warnings off: still said
     assert_equal 69, status.exitstatus, err
     assert_empty out, "nothing of vademecum may be required before the version check"
     assert_operator err.lines.size, :<=, 2
@@ -621,7 +637,7 @@ class CliTest < Minitest::Test
     FileUtils.mkdir_p(fake)
     File.write(File.join(fake, "prism.rb"), %(raise LoadError, "cannot load such file -- prism"\n))
     [[NO_GEMS], []].each do |flags|   # as the launcher starts it, and with RubyGems
-      out, err, status = Open3.capture3(RUBY, *flags, "-I", fake, PROGRAM, "check", EXAMPLE)
+      out, err, status = capture(RUBY, *flags, "-I", fake, PROGRAM, "check", EXAMPLE)
       assert_equal [69, ""], [status.exitstatus, out], err
       assert_equal 1, err.lines.size, err
       ["#{CANNOT}: Ruby #{RUBY_VERSION} at #{RUBY} cannot load Prism", "Ruby 3.4 or newer",
@@ -640,12 +656,12 @@ class CliTest < Minitest::Test
                  "action :x, \"to x\", reads: :note, by: :writr" => ":writr is not an actor or a role.\n" }
     mistakes.each do |line, said|
       File.write(File.join(bad, "main.rb"), "#{NOTES}#{line}\n")
-      out, err, status = Open3.capture3(RUBY, NO_GEMS, "-I", fake, PROGRAM, "check", bad)
+      out, err, status = capture(RUBY, NO_GEMS, "-I", fake, PROGRAM, "check", bad)
       assert_equal [1, "", "The spec does not load:\n"], [status.exitstatus, out, err.lines.first], err
       assert_includes err, "main.rb:#{NOTES.lines.size + 1}: #{said}"
       assert_equal 2, err.lines.size, err
     end
-    _, err, status = Open3.capture3(RUBY, NO_GEMS, "-I", fake, PROGRAM, "about", "nte", chdir: project)
+    _, err, status = capture(RUBY, NO_GEMS, "-I", fake, PROGRAM, "about", "nte", chdir: project)
     assert_equal [2, ":nte is not a name in the spec.\n"], [status.exitstatus, err.lines.first], err
   end
 
@@ -675,6 +691,7 @@ class CliTest < Minitest::Test
     def called = File.readlines(log, chomp: true)
     def starts = File.readlines(File.join(@dir, "starts"), chomp: true)   # every start of a stub ruby, in order
     def exported(who) = File.read(File.join(@dir, "env-#{who}"))   # what the launcher handed on, as export -p lists it
+    def text(path) = File.read(path, encoding: Encoding::UTF_8)   # a page, read as UTF-8, as vademecum writes it
 
     # An executable shell script.
     def stub(dir, name, body)
@@ -716,6 +733,12 @@ class CliTest < Minitest::Test
     # bin/vademecum, or a command found on the path, with nothing on the path but the given directories.
     def launch(*args, path:, command: LAUNCHER, env: {}, chdir: @dir)
       env = ENV.to_h.slice("HOME", "LANG", "LC_ALL", "TMPDIR").merge(env, "PATH" => path.join(File::PATH_SEPARATOR))
-      Open3.capture3(env, command, *args, unsetenv_others: true, chdir:)
+      capture(env, command, *args, unsetenv_others: true, chdir:)
+    end
+
+    # A child process: [out, err, status], out and err taken as UTF-8, as vademecum writes them, whatever the locale.
+    def capture(*command, **options)
+      out, err, status = Open3.capture3(*command, **options)
+      [out.force_encoding(Encoding::UTF_8), err.force_encoding(Encoding::UTF_8), status]
     end
 end
