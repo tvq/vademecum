@@ -213,7 +213,7 @@ for a person to judge.
 | Nobody creates the thing | No action, event or effect has `creates: :invoice`. This applies to things and places, not to actors. |
 | It is not known how one stops belonging to the place | Nobody deletes the thing from `through:`. |
 | Everybody in a given role belongs to the place | `accessed_by` without `through:`. |
-| It is not known what happens to dependents on deletion | An action has `deletes: :customer`, an invoice points at the customer as its buyer, and no effect of that action speaks about the invoice. The same for things that live in the deleted one (`in:`) or are its (`of:`). |
+| It is not known what happens to dependents on deletion | An action has `deletes: :customer`, an invoice points at the customer as its buyer, and no effect of that action speaks about the invoice. The same for things that live in the deleted one (`in:`) or are its (`of:`). A `one` makes a dependent, also with `optional: true`: the invoice is left without its buyer. A `many` does not: when an invoice is deleted, the customer's `many :invoices` (any number, also none) still holds. |
 | A link with no number on the other side | An invoice has `one :buyer, is: :customer`, and the customer does not say how many invoices may point at it. |
 | A state that nothing leads to | No action, event or effect has `to: :paid`. This applies to the states of an entity's life; the initial state, a state from `starts_as` and a state that an action creates the thing in (`creates:` with `if:`) are reached from the start. |
 | A state or a kind without a sentence | `states :draft, :issued, :paid`. |

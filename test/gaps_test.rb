@@ -168,6 +168,27 @@ class GapsTest < Minitest::Test
                  found.map { [it.name, it.detail] }
   end
 
+  # A one says there is exactly one (with optional: true, one or none): deleting what it points at leaves the holder
+  # without it. A many says any number, also none: deleting one of them leaves the holder as it was.
+  def test_only_a_one_makes_a_dependent
+    drop = <<~RUBY
+      action :delete_note, "to delete a note", deletes: :note, by: :writer
+      action :drop_topic, "to drop a topic", deletes: :topic, by: :writer
+      scenario :clear, :writer, "to clear away" do
+        step :writer, :delete_note
+        step :writer, :drop_topic
+      end
+    RUBY
+    [%(many :entries, "the notes on this topic", is: :note), "many :note"].each do |many|
+      topic = %(define :topic, "a topic" do\n  #{many}\nend\n) + TOPIC + drop
+      ["", ", optional: true"].each do |optional|
+        found = book([%(  one :subject, "the topic of a note", is: :topic#{optional}\n), topic]).gaps
+        assert_equal [[:orphans, :drop_topic, ":drop_topic deletes :topic, and no effect says what happens to :note"]],
+                     found.map { [it.kind, it.name, it.detail] }, "#{many}#{optional}"
+      end
+    end
+  end
+
   def test_a_question_marks_each_gap_asked
     KINDS.each do |kind, (name, _, _, asked)|
       spec = book(asked)
