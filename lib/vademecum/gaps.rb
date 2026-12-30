@@ -10,8 +10,12 @@ module Vademecum
            one_sided: "A link with no number on the other side", unreachable: "A state that nothing leads to",
            unnamed: "A state or a kind without a sentence", no_scenario: "An action outside the scenarios" }.freeze
 
+  # One kind of gap with those found, in the order of GAPS; a kind with none is there too.
+  GapKind = Data.define(:kind, :label, :found)
+
   class Book
     def gaps  = @gaps ||= [*uncreated, *no_leaving, *open_door, *orphans, *one_sided, *unreachable, *unnamed, *no_scenario]
+    def gap_kinds  = GAPS.map { |kind, label| GapKind.new(kind:, label:, found: gaps.select { it.kind == kind }) }
     def asked(gap) = questions_about(gap.name)
 
     # The actions and events that do this to the thing, and the effects that say so.

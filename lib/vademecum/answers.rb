@@ -16,7 +16,7 @@ module Vademecum
     def summary
       "The spec loads and is consistent: files #{files.size}, statements #{said.size}, names #{@intro.size}, " \
         "names in entities #{@local.size}.\nGaps: #{gaps.size}; a question about the same name stands next to " \
-        "#{gaps.count { asked(it).any? }} of them. Details: vademecum gaps DIR.\n#{waiting} What waits: vademecum " \
+        "#{gaps.count { asked(it).any? }} of them. Details: vademecum gaps DIR.\n#{waiting(waits)} What waits: vademecum " \
         "status DIR."
     end
 
@@ -160,33 +160,25 @@ module Vademecum
     # scenario with the number of questions along its way, as its story counts them. Whether a scenario in progress is
     # finished, the tool cannot tell: it only reads the spec.
     def status
-      progress, drafts, questions = marked(:in_progress), marked(:draft), lines(:question)
+      waits = self.waits
+      waits => { progress:, drafts:, assumed:, questions: }
       gaps_line = "Gaps: #{gaps.size}. Details: vademecum gaps DIR."
-      if [progress, drafts, questions].all?(&:empty?)
-        return [waiting, "Nothing waits: no question is open, and the system does every scenario.", gaps_line]
+      if [progress, drafts, assumed, questions].all?(&:empty?)
+        return [waiting(waits), "Nothing waits: no question is open, and the system does every scenario.", gaps_line]
                .join("\n")
       end
 
-      ways = (progress + drafts).to_h { [it, along(it).questions] }
-      held = (progress + drafts).flat_map { ways[it] }.uniq   # those of the scenarios in progress first
-      tag = lambda do |question|
-        on = { "in progress" => progress, "draft" => drafts }.filter_map do |kind, among|
-          names = among.select { ways[it].include?(question) }.map(&:name)
-          "#{kind} #{syms(names)}" if names.any?
-        end
-        "[#{on.join("; ")}] "
+      row = ->(it) { "  :#{it.line.name}, as :#{it.line.args[1]} — #{it.line.text}; questions along the way " \
+                     "(#{it.questions.size})   (#{it.line.at})" }
+      shown = lambda do |asked|
+        on  = { "in progress" => asked.progress, "draft" => asked.drafts }.reject { |_, names| names.empty? }
+        tag = "[#{on.map { |kind, names| "#{kind} #{syms(names)}" }.join("; ")}] " if on.any?
+        ["  #{tag}#{asked_line(asked.line)}", *answer_lines(asked.line).map { "      #{it}" }]
       end
-      row = ->(line) { "  :#{line.name}, as :#{line.args[1]} — #{line.text}; questions along the way " \
-                       "(#{ways[line].size})   (#{line.at})" }
-      shown = lambda do |question|
-        ["  #{tag.(question) if held.include?(question)}#{asked_line(question)}",
-         *answer_lines(question).map { "      #{it}" }]
-      end
-      assumed, others = [*held, *(questions - held)].partition { it.opts.key?(:assumed) }
-      out = [waiting]
+      out = [waiting(waits)]
       out += ["", "Assumed without the owner (#{assumed.size}): something is built on each. Confirm it, or say what " \
                   "holds instead.", *assumed.flat_map(&shown)] if assumed.any?
-      out += ["", "Questions (#{others.size}):", *others.flat_map(&shown)] if others.any?
+      out += ["", "Questions (#{questions.size}):", *questions.flat_map(&shown)] if questions.any?
       out += ["", "Scenarios in progress (#{progress.size}): #{meaning(:in_progress)}", *progress.map(&row),
               "Whether one of them is finished, the tool cannot tell: the tracker or the owner can. " \
               "#{move(:in_progress, "its line")}"] if progress.any?
@@ -199,9 +191,9 @@ module Vademecum
       out = ["Gaps: #{gaps.size}; a question about the same name stands next to #{gaps.count { asked(it).any? }} of them. " \
              "These are not errors: here the spec is silent. A statement in the spec closes a gap; whether the " \
              "question is about this very gap is for a person to judge."]
-      GAPS.each do |kind, label|
-        found = gaps.select { it.kind == kind }
-        out << "" << "#{label} (#{found.size})#{found.empty? ? ": none" : ":"}"
+      gap_kinds.each do |kind|
+        found = kind.found
+        out << "" << "#{kind.label} (#{found.size})#{found.empty? ? ": none" : ":"}"
         found.each do |gap|
           out << "  :#{gap.name} — #{gap.detail}   (#{gap.line.at})"
           out.concat(asked(gap).flat_map do |question|
@@ -290,15 +282,13 @@ module Vademecum
 
       # The first line of status, and one line of check. Of the open questions, how many carry an answer, by its kind,
       # where there are any.
-      def waiting
-        questions = lines(:question)
-        labels = { assumed: "assumed without the owner", recommended: "with a recommendation" }
-        kinds = labels.filter_map do |key, label|
-          found = questions.count { it.opts.key?(key) }
-          "#{label} #{found}" if found.positive?
-        end
-        "Open questions: #{questions.size}#{" (#{kinds.join(", ")})" if kinds.any?}. Scenarios in progress: " \
-          "#{marked(:in_progress).size}. Drafts: #{marked(:draft).size}."
+      def waiting(waits)
+        waits => { progress:, drafts:, assumed:, questions: }
+        kinds = { "assumed without the owner" => assumed.size,
+                  "with a recommendation" => questions.count { it.line.opts.key?(:recommended) } }
+                .select { |_, count| count.positive? }.map { |label, count| "#{label} #{count}" }
+        "Open questions: #{(assumed + questions).size}#{" (#{kinds.join(", ")})" if kinds.any?}. Scenarios in " \
+          "progress: #{progress.size}. Drafts: #{drafts.size}."
       end
 
       # A question in status: the question, what it is about, where it stands.
