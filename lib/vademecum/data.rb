@@ -4,20 +4,32 @@ module Vademecum
   # What a spec says in values that JSON has: a name as a string, a sentence as it is written, and anything else as an
   # object that says what it is. Each is mapped here by hand: JSON would write whatever it does not know as its to_s.
   module Plain
-    def self.name(value)  = value&.to_s
-    def self.names(value) = Vademecum.list(value).map(&:to_s)
+    # Text as UTF-8, which JSON is: a byte that is none, or a letter that has none, becomes U+FFFD. A string of bytes
+    # is read as UTF-8.
+    def self.text(string)
+      return if string.nil?
+
+      utf8 = Encoding::UTF_8
+      read = if string.encoding == Encoding::BINARY then string.dup.force_encoding(utf8)
+             else string.encode(utf8, invalid: :replace, undef: :replace)
+             end
+      read.scrub
+    end
+
+    def self.name(value)  = text(value&.to_s)
+    def self.names(value) = Vademecum.list(value).map { name(it) }
 
     # The conditions under if: or unless:, one term each; all of them hold at once, also those of one { … }. The block
     # says what a name is, { sort:, entity: }, given the name and, inside { … }, whose it is.
     def self.terms(value)
       Vademecum.list(value).flat_map do |condition|
         case condition
-        when Symbol then [{ name: condition.to_s, **yield(condition, nil) }]
+        when Symbol then [{ name: name(condition), **yield(condition, nil) }]
         when Hash
           condition.map do |other, is|
-            { entity: other.to_s, values: Vademecum.list(is).map { { name: it.to_s, sort: yield(it, other)[:sort] } } }
+            { entity: name(other), values: Vademecum.list(is).map { { name: name(it), sort: yield(it, other)[:sort] } } }
           end
-        else [{ text: condition }]
+        else [{ text: text(condition) }]
         end
       end
     end
@@ -25,23 +37,24 @@ module Vademecum
     # A value the spec is free to choose: an amount, a default, an input of an example.
     def self.value(given)
       case given
-      when nil, true, false, Integer, String then given
+      when nil, true, false, Integer then given
+      when String   then text(given)
       when Float    then given.finite? ? given : { ruby: given.inspect }   # JSON has no infinity
       when Rational then { rational: [given.numerator, given.denominator] }
-      when Symbol   then { name: given.to_s }
+      when Symbol   then { name: name(given) }
       when Array    then given.map { value(it) }
-      when Hash     then given.to_h { |key, held| [key.to_s, value(held)] }
-      else { ruby: given.inspect }
+      when Hash     then given.to_h { |key, held| [name(key), value(held)] }
+      else { ruby: text(given.inspect) }
       end
     end
   end
 
   class Book
     # The whole spec as one JSON document, for other programs to read. json is required here, where it is used, so that
-    # no other answer waits for it.
+    # no other answer waits for it. A value of the spec may be a list as deep as it likes.
     def data
       require "json"
-      JSON.pretty_generate(Records.new(self).to_h)
+      JSON.pretty_generate(Records.new(self).to_h, max_nesting: 0)
     end
   end
 
@@ -59,11 +72,13 @@ module Vademecum
         externals: all(:external).map { named(it) }, entities: all(:place, :define).map { entity(it) },
         actions: all(:action).map { action(it) }, events: all(:event).map { doing(it) },
         scenarios: all(:scenario).map { scenario(it) }, journeys: all(:journey).map { journey(it) },
-        rules: [], limits: [], settings: [], questions: [], status: {}, gaps: [], covered: {} }
+        rules: all(:rule).map { rule(it) }, limits: all(:limit).map { limit(it) },
+        settings: all(:setting).map { setting(it) }, questions: all(:question).map { question(it) },
+        status: {}, gaps: [], covered: {} }
     end
 
     # Where a statement stands: its file below the directory of the spec, and its lines there.
-    def position(line) = { file: @book.path_of(line), line: line.line, last_line: line.last_line }
+    def position(line) = { file: Plain.text(@book.path_of(line)), line: line.line, last_line: line.last_line }
 
     private
       def all(*words) = @book.lines(*words)
@@ -72,10 +87,10 @@ module Vademecum
       # In kinds and states because: and about: would be values.
       def record(line, **own)
         said = %i[kinds states].include?(line.word) ? {} : line.opts
-        { **own, because: said[:because], about: Plain.names(said[:about]), area: Plain.name(line.area),
+        { **own, because: Plain.value(said[:because]), about: Plain.names(said[:about]), area: Plain.name(line.area),
           at: position(line) }
       end
-      def named(line, **own) = record(line, name: Plain.name(line.name), text: line.text, **own)
+      def named(line, **own) = record(line, name: Plain.name(line.name), text: Plain.text(line.text), **own)
 
       def inner(line, *words) = words.flat_map { @book.inner(line, it) }
 
@@ -119,13 +134,13 @@ module Vademecum
       end
 
       # A value that a kinds or states line lists, with the sentence it has there or nil.
-      def value(line, name, **own) = { name: Plain.name(name), text: line.opts[name], **own }
+      def value(line, name, **own) = { name: Plain.name(name), text: Plain.text(line.opts[name]), **own }
 
       def transition(move)
         line, doing = move.line, @book.doing_of(move.line)
         record(line, from: Plain.names(move.from), to: Plain.names(move.to),
-                     through: { word: Plain.name(doing.word), name: Plain.name(doing.name) }, said_by: Plain.name(line.word),
-                     **conditions(line, @book.thing_of(doing)))
+                     through: { word: Plain.name(doing.word), name: Plain.name(doing.name) },
+                     said_by: Plain.name(line.word), **conditions(line, @book.thing_of(doing)))
       end
 
       def touch(line)
@@ -152,7 +167,7 @@ module Vademecum
         who, action = line.args
         thing = @book.thing_of(@book.intro(action)) if action.is_a?(Symbol)
         record(line, number:, who: Plain.name(who), action: (Plain.name(action) if action.is_a?(Symbol)),
-                     text: line.text, if: terms(line.opts[:if], thing),
+                     text: Plain.text(line.text), if: terms(line.opts[:if], thing),
                      effects: @book.follows(line).map { effect(it, thing) })
       end
 
@@ -191,7 +206,7 @@ module Vademecum
       # action or event it follows.
       def effect(line, thing)
         verb, entity = line.opts.slice(*CRUD).first
-        record(line, text: line.text, verb: Plain.name(verb), entity: Plain.name(entity),
+        record(line, text: Plain.text(line.text), verb: Plain.name(verb), entity: Plain.name(entity),
                      **%i[to sets clears].to_h { [it, Plain.names(line.opts[it])] }, via: Plain.name(line.opts[:via]),
                      **conditions(line, thing), only: Plain.names(line.opts[:only]))
       end
@@ -203,10 +218,29 @@ module Vademecum
         Plain.terms(value) { |name, other| @book.sense(name, other || thing).to_h.transform_values { Plain.name(it) } }
       end
 
-      # within is the statement in whose block it stands: nil, for the vocabulary has a question at the top level only.
+      def rule(line)
+        named(line, source: (Plain.text(@book.source(line)) if line.opts[:source]),
+                    formulas: inner(line, :formula).map { record(it, text: Plain.text(it.code).strip) },
+                    examples: inner(line, :example).map { example(it) })
+      end
+
+      def example(line)
+        record(line, inputs: Plain.value(line.opts.except(:gives, :because, :about)),
+                     gives: Plain.value(line.opts[:gives]))
+      end
+
+      def limit(line)
+        amount, unit = line.args[2..]
+        per, time = line.opts[:per]
+        named(line, amount: Plain.value(amount), unit: Plain.name(unit),
+                    per: ({ amount: Plain.value(per), unit: Plain.name(time) } if time))
+      end
+
+      def setting(line) = named(line, by: Plain.names(line.opts[:by]), default: Plain.value(line.opts[:default]))
+
       def question(line)
-        within = line.within && { word: Plain.name(line.within.word), name: Plain.name(line.within.name) }
-        record(line, text: line.text, recommended: line.opts[:recommended], assumed: line.opts[:assumed], within:)
+        record(line, text: Plain.text(line.text), recommended: Plain.text(line.opts[:recommended]),
+                     assumed: Plain.text(line.opts[:assumed]))
       end
   end
 end
