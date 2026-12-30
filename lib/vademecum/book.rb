@@ -24,13 +24,15 @@ module Vademecum
   class Book
     attr_reader :said, :files
 
-    def initialize(said, files)
-      @said, @files = said, files
+    def initialize(said, files, root)
+      @said, @files, @root = said, files, root
       @intro = said.select { NAMING.include?(it.word) }.group_by(&:name)
       @inner = said.group_by(&:within)
       @local = said.select { it.within && ENTITY.include?(it.within.word) }.flat_map { locals_in(it) }.freeze
     end
 
+    # The file of a statement as a path below the directory of the spec: two files may share a base name.
+    def path_of(statement)       = statement.file.delete_prefix(File.join(@root, ""))
     def intro(name)              = @intro[name]&.first
     def sort(name)               = intro(name)&.word
     def names(*words)            = (@names ||= {})[words] ||= @intro.keys.select { words.include?(sort(it)) }.freeze

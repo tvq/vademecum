@@ -109,7 +109,7 @@ module Vademecum
       @ends = files.to_h { [it, ends(examine(it, it.delete_prefix(File.join(root, ""))))] }
       @said, @open = [], []
       files.each { read(it) }
-      Book.new(@said.freeze, files.freeze).check!
+      Book.new(@said.freeze, files.freeze, root.freeze).check!
     ensure
       @said = @open = @file = @area = @ends = nil
     end
