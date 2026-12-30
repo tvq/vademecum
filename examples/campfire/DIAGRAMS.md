@@ -12,10 +12,12 @@ flowchart LR
   n_guest(["guest"])
   n_user(["user<br/>as member, administrator, bot"])
   subgraph a_bots["bots"]
+    direction TB
     n_bot_key["bot_key"]
     n_webhook["webhook"]
   end
   subgraph a_conversation["conversation"]
+    direction TB
     n_message["message<br/>in room"]
     n_mention["mention"]
     n_attachment["attachment"]
@@ -24,20 +26,25 @@ flowchart LR
     n_custom_emoji["custom_emoji"]
   end
   subgraph a_identity["identity"]
+    direction TB
     n_session["session<br/>of user"]
     n_sign_in_link["sign_in_link"]
   end
   subgraph a_notifications["notifications"]
+    direction TB
     n_push_subscription["push_subscription<br/>of user"]
   end
   subgraph a_rooms["rooms"]
+    direction TB
     n_room["room<br/>place"]
     n_membership["membership<br/>in room<br/>of user"]
   end
   subgraph a_search["search"]
+    direction TB
     n_query["query"]
   end
   subgraph a_setup["setup"]
+    direction TB
     n_account["account"]
     n_join_code["join_code"]
     n_import["import"]

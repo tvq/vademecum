@@ -263,6 +263,26 @@ class DrawTest < Minitest::Test
                  map.lines(chomp: true).grep(/-->|\.->/)
   end
 
+  # Boxes that no arrow joins stand one under another when the map runs across, and what is in them side by side when
+  # they run down. A name or a sentence with a direction in it, on a line of its own too, changes neither.
+  def test_a_map_runs_across_and_an_area_down
+    hostile = tiny(<<~'SPEC', <<~'AREA')
+      product :shop, "a shop"
+      actor :"buyer\n    direction RL", "somebody who buys"
+      define :"cup\n    direction BT\n", "a cup, direction RL", of: :"buyer\n    direction RL"
+    SPEC
+      area :"till\n    direction TB\n", "where orders are paid\ndirection BT"
+      define :"order\n    direction TB", "what was bought", in: :"cup\n    direction BT\n",
+             of: :"buyer\n    direction RL"
+    AREA
+    { CAMPFIRE => 7, BOOKS.last => 0, hostile => 1 }.each do |book, areas|
+      rows = book.draw(:map).lines(chomp: true)
+      assert_equal "flowchart LR", rows.first
+      assert_equal ["    direction TB"] * areas, rows.grep(DIRECTION), "one direction for each area, and no other"
+      assert_inert rows.join("\n")
+    end
+  end
+
   # Whose a thing is and what it lives in are on the map of its area too, though no arrow leads there.
   def test_the_things_named_by_a_mark_are_drawn
     drawn = ->(name) { CAMPFIRE.draw(:map, name).scan(/^ +n_(\w+)[\[(]/).flatten.sort }
@@ -420,7 +440,12 @@ class DrawTest < Minitest::Test
     def assert_inert(text)
       text.lines(chomp: true).drop(1).each do |line|
         assert_match STATEMENT, line, "no line of a name or a sentence's own"
-        refute_match DIRECTION, line, "no direction of a name or a sentence" unless line == "    direction TB"
+      end
+      # The one direction there may be is the first line of a box: an area of a map or a scenario of a journey.
+      text.lines(chomp: true).each_cons(2) do |above, line|
+        next assert_equal("    direction TB", line) if above.match?(/\A  subgraph [ag]_/)
+
+        refute_match DIRECTION, line, "no direction of a name or a sentence"
       end
       refute_match(/[<>]/, text.gsub(%r{<br/>|->>|-->|\.->}, ""), "no markup")
       refute_match(/%%|\$\$|\[\[|`|fa[bklrs]?:fa-|\r/, text, "no directive, math, choice, Markdown string or icon")

@@ -83,6 +83,11 @@ The map of an area holds what the area defines, what lives in its places, and wh
 in a mark, each in the box of its own area: the map of `rooms` shows `message` in a box `conversation`. The map of
 a place does the same for what lives in it.
 
+The map runs across (`flowchart LR`) and every area runs down (`direction TB`). Mermaid sets what no arrow joins beside
+that way, so the areas stand one under another, and what an area defines stands in a row, or in two or three under a
+newer Mermaid: a map to scroll down, at a width a page can show. An arrow over the border of an area makes Mermaid
+pass over the direction of that area: its things then stand one under another.
+
 A map of a whole product is an overview, good for the first five minutes. For working on one chapter, draw the
 area: `vademecum draw map rooms`. A map with few arrows and marks says something too: the spec names things without
 saying how they are tied together.

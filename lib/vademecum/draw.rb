@@ -220,12 +220,16 @@ module Vademecum
          *life.lost.map { "  note right of s_#{ident(it)}: nothing leads here" }].join("\n")
       end
 
+      # The map runs across and an area down: what no arrow joins, Mermaid sets beside that way, so the areas stand one
+      # under another and what an area defines in a row. A row of areas would be too wide for the page to be read.
       def chart(scope = nil)
         map = chart_of(scope)
         ["flowchart LR",
          *map.areas.flat_map do |area, found|
            body = found.map { node(it) }
-           area ? [%(  subgraph a_#{ident(area)}["#{inert(area)}"]), *body.map { "  #{it}" }, "  end"] : body
+           next body unless area
+
+           [%(  subgraph a_#{ident(area)}["#{inert(area)}"]), "    direction TB", *body.map { "  #{it}" }, "  end"]
          end,
          *map.ties.map do |from, to, label, dotted|
            %(  n_#{ident(from)} #{dotted ? "-." : "--"} "#{inert(label)}" #{dotted ? ".->" : "-->"} n_#{ident(to)})

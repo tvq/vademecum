@@ -216,7 +216,8 @@ class PageTest < Minitest::Test
       elements(page).select { it.attrs["class"] == "mermaid" }.map(&:text).each do |drawn|
         refute_match(/[<>]|%%/, drawn.gsub(%r{<br/>|->>|-->|\.->}, ""), "no < or > but draw's own <br/> and arrows")
         refute_match(/^\s*(click|link|links|callback|%%|style|classDef|class)\b/, drawn, "no statement of a spec's own")
-        refute_match(/`|\$\$|\[\[|fa[bklrs]?:fa-|\r|direction[[:space:]]+(?!TB$)(?:TB|BT|RL|LR|TD)/i, drawn,
+        rest = drawn.gsub(/^(  subgraph [ag]_.*\n)    direction TB$/, '\1')
+        refute_match(/`|\$\$|\[\[|fa[bklrs]?:fa-|\r|direction[[:space:]]+(?:TB|BT|RL|LR|TD)/i, rest,
                      "no Markdown string, math, choice, icon or direction of a spec's own")
       end
     end
