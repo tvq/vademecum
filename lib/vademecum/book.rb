@@ -2,7 +2,9 @@
 
 module Vademecum
   # One possibility: by: in the header or one allow line in the block; or one never line. With every condition.
-  Permit = Data.define(:who, :ifs, :unlesses, :also_outside, :line)
+  Permit = Data.define(:who, :ifs, :unlesses, :also_outside, :line) do
+    def bare? = ifs.empty? && unlesses.empty?   # no condition of its own
+  end
 
   # A name that lives inside one entity: a kind, a state, a feature and its values, a flag, a piece of information.
   Local = Data.define(:owner, :name, :sort, :line)

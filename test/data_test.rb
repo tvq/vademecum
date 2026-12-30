@@ -163,6 +163,79 @@ class DataTest < Minitest::Test
     end
   end
 
+  def test_every_action_and_event_is_there_with_what_it_does_and_all_that_follows
+    BOOKS.each_value do |book|
+      data = read(book)
+      { "actions" => :action, "events" => :event }.each do |key, word|
+        assert_equal book.lines(word).map { |line|
+          verb, entity = line.opts.slice(*Vademecum::CRUD).first.map(&:to_s)
+          [line.name.to_s, word.to_s, verb, entity, line.opts[:via]&.to_s, book.effects(line).map(&:text)]
+        }, data[key].map { [*it.values_at("name", "word", "verb", "entity", "via"), it["effects"].map { |e| e["text"] }] }
+      end
+      assert_equal book.said.count { it.word == :effect },
+                   data.values_at("actions", "events").flatten.sum { it["effects"].size }
+    end
+  end
+
+  # Against the prose of `who`: a row for each name of each possibility, the gate, and a row for each never.
+  def test_who_may_is_what_the_prose_of_who_says
+    BOOKS.each_value do |book|
+      read(book)["actions"].each do |action|
+        prose = book.who(action["name"].to_sym)
+        may   = prose[/^Who may:\n(.*?)^(?:Never|Nobody else)/m, 1].lines
+        never = prose[/^Never \(wins.*?\n(.*?)^Nobody else/m, 1].to_s.lines
+        assert_equal may.size, action["allow"].sum { it["who"].size }, action["name"]
+        assert_equal never.size, action["never"].size, action["name"]
+        assert_equal !action["gate"].nil?, may.any? { it.include?("belong to :#{action["gate"]}") }, action["name"]
+        assert_equal may.count { it.include?("  no conditions") },
+                     action["allow"].select { it["always"] }.sum { it["who"].size }, action["name"]
+      end
+    end
+  end
+
+  def test_the_moves_the_conditions_and_the_reasons_of_an_action
+    issue = named(read(BOOKS[:accounting])["actions"], "issue")
+    assert_equal ["changes", "invoice", ["draft"], ["issued"], ["owner"], [], [], false, "company"],
+                 issue.values_at("verb", "entity", "from", "to", "by", "if", "unless", "also_outside", "gate")
+    edit = named(read(BOOKS[:campfire])["actions"], "edit_room")
+    assert_equal [[], "room"], edit.values_at("by", "gate")
+    assert_equal [[["member"], ["administrator"], [{ "name" => "creator" }], false], [["administrator"], [], [], false]],
+                 edit["allow"].map { it.values_at("who", "heirs", "if", "always") }
+    assert_equal [[[{ "name" => "direct" }], [], "the participants agreed to a private conversation, not to one whose " \
+                                                 "circle someone will later widen", 40]],
+                 edit["never"].map { [*it.values_at("if", "unless", "because"), it["at"]["line"]] }
+  end
+
+  # One possibility in the header is a record of allow like one in the block, so that who may is read in one place.
+  def test_a_possibility_says_who_else_gets_it_and_whether_it_always_holds
+    actions = shop(<<~'SPEC')["actions"].to_h { [it["name"], it] }
+      define :sale, "what somebody bought", in: :till
+      define :poster, "a poster in the window"
+      action :sell, "to sell", creates: :sale, by: :junior
+      action :look, "to look at the sales", reads: :sale do
+        allow :senior, also_outside: true, because: "the senior closes the shop", about: :till
+        allow :clerk, unless: "it is noon"
+      end
+      action :hang, "to hang a poster", creates: :poster, by: [:junior, :senior]
+      action :drop, "to drop a poster", deletes: :poster, by: :clerk, if: "it is torn"
+    SPEC
+    seen = actions.transform_values { |action| action["allow"].map { it.values_at("who", "heirs", "also_outside", "always") } }
+    assert_equal({ "sell" => [[["junior"], ["senior"], false, false]],
+                   "look" => [[["senior"], [], true, true], [["clerk"], %w[junior senior], false, false]],
+                   "hang" => [[%w[junior senior], [], false, true]],
+                   "drop" => [[["clerk"], %w[junior senior], false, false]] }, seen)
+    assert_equal [["junior"], actions["sell"]["at"]], [actions["sell"]["by"], actions["sell"]["allow"].first["at"]]
+    assert_equal({ "who" => ["senior"], "heirs" => [], "if" => [], "unless" => [], "also_outside" => true,
+                   "always" => true, "because" => "the senior closes the shop", "about" => ["till"], "area" => nil,
+                   "at" => { "file" => "main.rb", "line" => 13, "last_line" => 13 } }, actions["look"]["allow"].first)
+  end
+
+  def test_an_event_has_no_word_on_who_may
+    event = named(read(BOOKS[:campfire])["events"], "webhook_answers")
+    assert_equal %w[name text word verb entity from to via effects because about area at], event.keys
+    assert_equal ["creates", "message", 1], [*event.values_at("verb", "entity"), event["effects"].size]
+  end
+
   def test_names_are_a_list_of_strings
     assert_equal [[], ["a"], %w[a b]], [nil, :a, %i[a b]].map { Plain.names(it) }
   end

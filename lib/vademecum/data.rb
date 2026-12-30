@@ -50,11 +50,12 @@ module Vademecum
     def initialize(book) = @book = book
 
     def to_h
-      { format: FORMAT, vademecum: VERSION, product: named(all(:product).first), areas: all(:area).map { named(it) },
-        actors: all(:actor).map { actor(it) }, externals: all(:external).map { named(it) }, entities: [],
-        actions: [], events: [], scenarios: all(:scenario).map { scenario(it) },
-        journeys: all(:journey).map { journey(it) }, rules: [], limits: [], settings: [], questions: [],
-        status: {}, gaps: [], covered: {} }
+      { format: FORMAT, vademecum: VERSION, product: named(all(:product).first),
+        areas: all(:area).map { named(it) }, actors: all(:actor).map { actor(it) },
+        externals: all(:external).map { named(it) }, entities: [],
+        actions: all(:action).map { action(it) }, events: all(:event).map { doing(it) },
+        scenarios: all(:scenario).map { scenario(it) }, journeys: all(:journey).map { journey(it) },
+        rules: [], limits: [], settings: [], questions: [], status: {}, gaps: [], covered: {} }
     end
 
     # Where a statement stands: its file below the directory of the spec, and its lines there.
@@ -90,6 +91,31 @@ module Vademecum
 
       def journey(line)
         named(line, hero: Plain.name(line.args[1]), through: Plain.names(line.opts[:through]))
+      end
+
+      # What an action and an event both say. The effects are all of them, those said in other areas too.
+      def doing(line, **own)
+        named(line, word: Plain.name(line.word), verb: Plain.name(@book.crud_of(line)),
+                    entity: Plain.name(@book.thing_of(line)), from: Plain.names(line.opts[:from]),
+                    to: Plain.names(line.opts[:to]), via: Plain.name(line.opts[:via]), **own,
+                    effects: @book.effects(line).map { effect(it) })
+      end
+
+      # by, if, unless and also_outside are the header as it is written; allow is every possibility, that of the header
+      # too, so that who may is read in one place.
+      def action(line)
+        doing(line, by: Plain.names(line.opts[:by]), **conditions(line), also_outside: line.opts[:also_outside] == true,
+                    gate: Plain.name(@book.gate(line)), allow: @book.permits(line).map { possibility(it, line) },
+                    never: @book.nevers(line).map { record(it.line, **conditions(it.line)) })
+      end
+
+      # heirs are the roles that get it without being named: the roles of a named actor, and those that are also
+      # a named role (is:). always: it has no condition, and no place that one must belong to for it.
+      def possibility(permit, action)
+        heirs = permit.who.flat_map { @book.heirs(it) }.uniq - permit.who
+        record(permit.line, who: Plain.names(permit.who), heirs: Plain.names(heirs), **conditions(permit.line),
+                            also_outside: permit.also_outside,
+                            always: permit.bare? && (permit.also_outside || @book.gate(action).nil?))
       end
 
       # verb and entity are nil when the effect names no thing that it touches.
