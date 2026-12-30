@@ -4,7 +4,7 @@ require "rbconfig"
 
 # Loads a spec written in the words of docs/words.md. A spec file is Ruby made of bare words: Kernel#load runs
 # it wrapped in Vocabulary, so no word needs a receiver. Every word is a plain method that records one immutable
-# Statement with its file and line: nothing is evaluated from a string, there is no method_missing and no method is
+# Statement with its file and lines: nothing is evaluated from a string, there is no method_missing and no method is
 # made up at run time. Before any file runs, every file is parsed: only words may stand at its top level. Where a
 # word stands is checked as it is said; what it points at, once every file is in.
 module Vademecum
@@ -42,7 +42,8 @@ module Vademecum
   TIME    = %i[seconds minutes hours days].freeze
   UNITS   = (TIME + %i[characters kilobytes attempts requests queries]).freeze
 
-  Statement = Data.define(:word, :args, :opts, :within, :area, :file, :line) do
+  # line and last_line: where its source text starts and ends in the file, its block included.
+  Statement = Data.define(:word, :args, :opts, :within, :area, :file, :line, :last_line) do
     def name = args.first.is_a?(Symbol) ? args.first : nil
     def text = args.find { it.is_a?(String) }
     def at   = "#{File.basename(file)}:#{line}"
@@ -104,18 +105,20 @@ module Vademecum
               end
       raise Error, "#{path}: there are no spec files here" if files.empty?
 
-      files.each { examine(it, it.delete_prefix(File.join(root, ""))) }   # all of them before the first one runs
+      # All of them before the first one runs.
+      @ends = files.to_h { [it, ends(examine(it, it.delete_prefix(File.join(root, ""))))] }
       @said, @open = [], []
       files.each { read(it) }
       Book.new(@said.freeze, files.freeze).check!
     ensure
-      @said = @open = @file = @area = nil
+      @said = @open = @file = @area = @ends = nil
     end
 
     def say(word, args, **opts, &block)
       raise Error, "the words of a spec work only inside Vademecum.load" unless @said
 
-      line = caller_locations.find { it.path == @file }&.lineno
+      place = caller_locations.find { it.path == @file }
+      line = place&.lineno
       here = "#{File.basename(@file)}:#{line}"
       placed!(word, args, opts, here)
       raise Error, "#{here}: #{word} does not open a block (do … end); these do: #{INSIDE.keys.join(", ")}" if
@@ -123,7 +126,7 @@ module Vademecum
 
       @area, @first = (word == :area ? args.first : @area), false
       statement = Statement.new(word:, args: args.freeze, opts: opts.freeze, within: @open.last, area: @area,
-                                file: @file, line:)
+                                file: @file, line:, last_line: last_line(word, place))
       @said << (statement = word == :formula ? statement : Ractor.make_shareable(statement))   # a formula is code
       return statement unless block
 
@@ -173,6 +176,7 @@ module Vademecum
       # file, most likely in a directory that is not a spec, so it is named as such and not taken for misspelt words.
       # A near miss keeps it a spec file: told to take it out, a reader would delete a fact for a typing mistake. The
       # hints hold both for a stray line or file in a real spec and for a directory that is not a spec at all.
+      # Returns the parsed file.
       def examine(file, shown)
         result = parse(file, shown)
         if (error = result.errors.min_by { it.location.start_offset })
@@ -198,6 +202,35 @@ module Vademecum
                          "#{stray("remove this line")}"
           end
         end
+        result.value
+      end
+
+      # Where the statements of a parsed file end: the last line of each call of a word, by the word and the line it
+      # starts on, and there by the id Prism gave the call. Only numbers are kept, not the tree. A heredoc stands below
+      # the call it belongs to, so its closing line counts too. The tree is walked without recursion: a long chain of
+      # + in a sentence is a deep one.
+      def ends(tree)
+        nodes = [tree]
+        nodes.each { nodes.concat(it.compact_child_nodes) }
+        heredocs = nodes.select { it.respond_to?(:heredoc?) && it.heredoc? }
+        nodes.select { word?(it) }.each_with_object({}) do |node, found|
+          span = node.location
+          last = heredocs.select { it.location.start_offset.between?(span.start_offset, span.end_offset) }
+                         .map { it.closing_loc.start_line }.push(span.end_line).max
+          (found[[node.name, span.start_line]] ||= {})[node.node_id] = last
+        end
+      end
+
+      # The last line of the statement said at a place in the file that runs. Ruby compiles a file from the tree Prism
+      # gives, so the place knows the id of its call, which tells two calls of one word on one line apart. A Ruby that
+      # does not tell the id gives the first of them, and a word that is not found on its line ends where it starts.
+      def last_line(word, place)
+        ends = @ends.dig(@file, [word, place&.lineno]) or return place&.lineno
+        ends[node_id(place)] || ends.values.first
+      end
+
+      def node_id(place)
+        RubyVM::AbstractSyntaxTree.node_id_for_backtrace_location(place) if defined?(RubyVM::AbstractSyntaxTree)
       end
 
       def word?(node) = node.is_a?(Prism::CallNode) && node.receiver.nil? && Vocabulary.method_defined?(node.name)
