@@ -432,7 +432,7 @@ module Vademecum
 
       def short(line)
         return ":#{line.name} (event)" if line.word == :event
-        return "effect of :#{(line.within || intro(line.name)).name}: “#{line.text}”" if line.word == :effect
+        return "effect of :#{doing_of(line).name}: “#{line.text}”" if line.word == :effect
 
         who = permits(line).map do |permit|
           [*permit.who.map { ":#{it}" }, *permit.ifs.map { Vademecum.literal(it) },

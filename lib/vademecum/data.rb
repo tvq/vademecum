@@ -8,12 +8,15 @@ module Vademecum
     def self.names(value) = Vademecum.list(value).map(&:to_s)
 
     # The conditions under if: or unless:, one term each; all of them hold at once, also those of one { … }. The block
-    # says what a name is: { sort:, entity: }.
+    # says what a name is, { sort:, entity: }, given the name and, inside { … }, whose it is.
     def self.terms(value)
       Vademecum.list(value).flat_map do |condition|
         case condition
-        when Symbol then [{ name: condition.to_s, **yield(condition) }]
-        when Hash   then condition.map { |other, is| { entity: other.to_s, values: names(is) } }
+        when Symbol then [{ name: condition.to_s, **yield(condition, nil) }]
+        when Hash
+          condition.map do |other, is|
+            { entity: other.to_s, values: Vademecum.list(is).map { { name: it.to_s, sort: yield(it, other)[:sort] } } }
+          end
         else [{ text: condition }]
         end
       end
@@ -53,7 +56,7 @@ module Vademecum
     def to_h
       { format: FORMAT, vademecum: VERSION, product: named(all(:product).first),
         areas: all(:area).map { named(it) }, actors: all(:actor).map { actor(it) },
-        externals: all(:external).map { named(it) }, entities: [],
+        externals: all(:external).map { named(it) }, entities: all(:place, :define).map { entity(it) },
         actions: all(:action).map { action(it) }, events: all(:event).map { doing(it) },
         scenarios: all(:scenario).map { scenario(it) }, journeys: all(:journey).map { journey(it) },
         rules: [], limits: [], settings: [], questions: [], status: {}, gaps: [], covered: {} }
@@ -63,16 +66,72 @@ module Vademecum
     def position(line) = { file: @book.path_of(line), line: line.line, last_line: line.last_line }
 
     private
-      def all(word) = @book.lines(word)
+      def all(*words) = @book.lines(*words)
 
       # The record of a statement: what is its own, then what every statement may say, and where it stands.
+      # In kinds and states because: and about: would be values.
       def record(line, **own)
-        { **own, because: line.opts[:because], about: Plain.names(line.opts[:about]), area: Plain.name(line.area),
+        said = %i[kinds states].include?(line.word) ? {} : line.opts
+        { **own, because: said[:because], about: Plain.names(said[:about]), area: Plain.name(line.area),
           at: position(line) }
       end
       def named(line, **own) = record(line, name: Plain.name(line.name), text: line.text, **own)
 
-      def actor(line) = named(line, roles: @book.inner(line, :role).map { named(it, is: Plain.name(it.opts[:is])) })
+      def inner(line, *words) = words.flat_map { @book.inner(line, it) }
+
+      def actor(line)
+        named(line, roles: inner(line, :role).map { named(it, is: Plain.name(it.opts[:is])) }, **being(line))
+      end
+
+      # place is where it lives, climbing in:; nil for one that lives nowhere, also for a place, which is not its own.
+      def entity(line)
+        place = Vademecum.list(line.opts[:in]).first&.then { @book.place_of(it) }
+        named(line, word: Plain.name(line.word), in: Plain.names(line.opts[:in]), of: Plain.names(line.opts[:of]),
+                    place: Plain.name(place), place_area: (Plain.name(@book.intro(place).area) if place),
+                    accessed_by: inner(line, :accessed_by).map { door(it) },
+                    kinds: inner(line, :kinds).flat_map { |kinds| kinds.args.map { value(kinds, it, at: position(kinds)) } },
+                    **being(line))
+      end
+
+      def door(line) = record(line, who: Plain.names(line.args), through: Plain.name(line.opts[:through]))
+
+      # What an actor, a place and a thing may all say of themselves, and what moves and touches them.
+      def being(line)
+        life, features = inner(line, :states).partition { @book.life?(it) }
+        { links: @book.inner(line).select { %i[one many].include?(it.word) }.map { link(it) },
+          states: life.flat_map { |states| listed(states, at: position(states)) },
+          starts_as: inner(line, :starts_as).map { record(it, value: Plain.name(it.name), **conditions(it, line.name)) },
+          features: features.map { named(it, values: listed(it)) }, flags: inner(line, :flag).map { named(it) },
+          transitions: @book.moves_of(line).map { transition(it) },
+          touching: CRUD.to_h { |verb| [verb, @book.touching(verb, line.name).map { touch(it) }] } }
+      end
+
+      # target is the entity it leads to: that under is:, or the one a bare name names; nil for information.
+      def link(line)
+        target = @book.target(line)
+        named(line, word: Plain.name(line.word), is: Plain.name(line.opts[:is]), target: Plain.name(target),
+                    optional: line.opts[:optional] == true, sort: target ? "link" : "info")
+      end
+
+      # The values of a life or of a feature; initial is the one it starts as when no condition says otherwise.
+      def listed(states, **own)
+        @book.listed(states).map { value(states, it, initial: it == @book.initial(states), **own) }
+      end
+
+      # A value that a kinds or states line lists, with the sentence it has there or nil.
+      def value(line, name, **own) = { name: Plain.name(name), text: line.opts[name], **own }
+
+      def transition(move)
+        line, doing = move.line, @book.doing_of(move.line)
+        record(line, from: Plain.names(move.from), to: Plain.names(move.to),
+                     through: { word: Plain.name(doing.word), name: Plain.name(doing.name) }, said_by: Plain.name(line.word),
+                     **conditions(line, @book.thing_of(doing)))
+      end
+
+      def touch(line)
+        doing = @book.doing_of(line)
+        { word: Plain.name(doing.word), name: Plain.name(doing.name), said_by: Plain.name(line.word), at: position(line) }
+      end
 
       def scenario(line)
         steps = @book.inner(line, :step).each.with_index(1).map { |step, number| step(step, number) }
@@ -141,7 +200,7 @@ module Vademecum
       def conditions(line, thing) = %i[if unless].to_h { [it, terms(line.opts[it], thing)] }
 
       def terms(value, thing)
-        Plain.terms(value) { |name| @book.sense(name, thing).to_h.transform_values { Plain.name(it) } }
+        Plain.terms(value) { |name, other| @book.sense(name, other || thing).to_h.transform_values { Plain.name(it) } }
       end
 
       # within is the statement in whose block it stands: nil, for the vocabulary has a question at the top level only.

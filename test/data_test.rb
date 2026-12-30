@@ -156,7 +156,7 @@ class DataTest < Minitest::Test
     marked, thrown = close["effects"]
     assert_equal({ "text" => "the sale is marked", "verb" => "changes", "entity" => "sale", "to" => [],
                    "sets" => ["late"], "clears" => [], "via" => nil,
-                   "if" => [{ "entity" => "sale", "values" => %w[open closed] }], "unless" => [{ "text" => "it is noon" }],
+                   "if" => [{ "entity" => "sale", "values" => %w[open closed].map { { "name" => it, "sort" => "state" } } }], "unless" => [{ "text" => "it is noon" }],
                    "only" => [], "because" => "the owner asks", "about" => ["till"], "area" => nil,
                    "at" => { "file" => "main.rb", "line" => 15, "last_line" => 16 } }, marked)
     assert_equal ["deletes", "sale", ["open"]], thrown.values_at("verb", "entity", "only")
@@ -247,16 +247,128 @@ class DataTest < Minitest::Test
     assert_equal ["creates", "message", 1], [*event.values_at("verb", "entity"), event["effects"].size]
   end
 
+  def test_every_place_and_thing_is_there_with_where_it_lives_and_whose_it_is
+    BOOKS.each_value do |book|
+      data = read(book)["entities"]
+      assert_equal book.lines(:place, :define).map { [it.word.to_s, it.name.to_s, it.text] },
+                   data.map { it.values_at("word", "name", "text") }
+      data.each do |entity|
+        prose = book.about(entity["name"].to_sym)
+        assert_equal !entity["place"].nil?, prose.include?("\nAccess: only those who belong to :#{entity["place"]} ")
+        assert_equal entity["in"].any?, prose.include?("\nWhere it lives (in:): #{syms(entity["in"])}")
+      end
+    end
+    entities = read(BOOKS[:campfire])["entities"].to_h { [it["name"], it] }
+    assert_equal ["conversation", ["room"], "room", "rooms"], entities["message"].values_at("area", "in", "place", "place_area")
+    assert_equal ["conversation", ["message"], "room", "rooms"], entities["boost"].values_at("area", "in", "place", "place_area")
+    assert_equal [[], nil, nil], entities["room"].values_at("in", "place", "place_area"), "a place does not live in itself"
+    assert_equal ["user"], entities["membership"]["of"]
+    door = entities["room"]["accessed_by"].first
+    assert_equal [%w[member bot], "membership", 4], [*door.values_at("who", "through"), door["at"]["line"]]
+  end
+
+  def test_an_entity_says_its_kinds_its_life_its_features_and_its_flags
+    entities = read(BOOKS[:campfire])["entities"].to_h { [it["name"], it] }
+    at = { "file" => "rooms.rb", "line" => 5, "last_line" => 7 }
+    assert_equal %w[open closed direct], entities["room"]["kinds"].map { it["name"] }
+    assert_equal({ "name" => "closed", "text" => "only the people chosen by whoever manages the room belong to it", "at" => at },
+                 entities["room"]["kinds"][1])
+    membership = entities["membership"]
+    feature = membership["features"].first
+    assert_equal [[], "involvement"], [membership["states"], feature["name"]]
+    assert_equal [["mentions", true], ["everything", false], ["nothing", false], ["invisible", false]],
+                 feature["values"].map { it.values_at("name", "initial") }
+    assert_equal "no notifications", feature["values"][2]["text"]
+    assert_equal %w[unread present], membership["flags"].map { it["name"] }
+    start = membership["starts_as"].first
+    assert_equal ["everything", [{ "entity" => "room", "values" => [{ "name" => "direct", "sort" => "kind" }] }], []],
+                 start.values_at("value", "if", "unless")
+    invoice = named(read(BOOKS[:accounting])["entities"], "invoice")
+    assert_equal [["draft", true], ["issued", false], ["paid", false]],
+                 invoice["states"].map { it.values_at("name", "initial") }
+    assert_equal [["one", "buyer", "the buyer", "customer", "customer", false, "link"],
+                  ["many", "lines", "the lines: what was sold, the net price and the VAT rate", nil, nil, false, "info"]],
+                 invoice["links"].map { it.values_at("word", "name", "text", "is", "target", "optional", "sort") }
+    company = named(read(BOOKS[:accounting])["entities"], "company")
+    assert_equal [["owner", nil, nil, "owner", "link"]],
+                 company["links"].map { it.values_at("name", "text", "is", "target", "sort") }
+  end
+
+  def test_an_actor_says_what_an_entity_says
+    user = named(read(BOOKS[:campfire])["actors"], "user")
+    assert_equal [["name", false], ["description", true], ["avatar", true]], user["links"].map { it.values_at("name", "optional") }
+    assert_equal [["active", nil, true], ["deactivated", nil, false], ["banned", nil, false]],
+                 user["states"].map { it.values_at("name", "text", "initial") }
+    assert_equal [["deactivate", ["active"], ["deactivated"]], ["ban", ["active"], ["banned"]], ["unban", ["banned"], ["active"]]],
+                 user["transitions"].map { [it["through"]["name"], *it.values_at("from", "to")] }
+    assert_equal %w[ban change_credentials change_role deactivate edit_bot edit_profile reset_bot_key reset_password unban],
+                 user["touching"]["changes"].map { it["name"] }.sort
+  end
+
+  # Against `about`: as many for each verb as it prints, and against the drawing: the same moves.
+  def test_what_touches_an_entity_and_moves_it_is_what_the_prose_and_the_drawing_say
+    BOOKS.each_value do |book|
+      read(book).values_at("actors", "entities").flatten.each do |entity|
+        prose = book.about(entity["name"].to_sym)
+        assert_equal Vademecum::CRUD.map(&:to_s), entity["touching"].keys
+        entity["touching"].each do |verb, found|
+          row = prose[/^#{Regexp.escape(Vademecum::Book::WHO[verb.to_sym])}: (.*)$/, 1]
+          names = found.map { "#{"effect of " if it["said_by"] == "effect"}:#{it["name"]}" }
+          assert_equal names, row.scan(/(?:\A|; )((?:effect of )?:\w+)/).flatten, "#{entity["name"]} #{verb}"
+        end
+        drawn = book.draw(:states, entity["name"].to_sym).lines.filter_map do
+          it.match(/\A  (?:s_)?(\w+) --> s_(\w+): (\w+)/)&.captures
+        end
+        moves = entity["transitions"].flat_map do |move|
+          (move["from"].empty? ? ["any"] : move["from"]).product(move["to"]).map { [*it, move["through"]["name"]] }
+        end
+        assert_equal drawn.sort, moves.uniq.sort, entity["name"]
+      end
+    end
+  end
+
+  # What the drawing cannot say: which statement moves it, and its conditions.
+  def test_a_transition_carries_the_statement_that_says_it
+    data = shop(<<~'SPEC')
+      define :sale, "what somebody bought", in: :till do
+        states :open, :closed, :void
+        states :mood, "how it went", :good, :bad
+        starts_as :closed
+      end
+      action :sell, "to sell", creates: :sale, by: :clerk
+      action :close, "to close", changes: :sale, to: :closed, by: :clerk, if: :open, unless: "it is noon"
+      action :count, "to count the money", changes: :till, by: :clerk do
+        effect "the sale is void", changes: :sale, to: :void, if: { sale: [:open, :closed] }, because: "it was wrong"
+        effect "it went badly", changes: :sale, to: :bad
+      end
+      event :night, "night falls", changes: :sale, to: :closed
+    SPEC
+    sale = data["entities"].last
+    assert_equal [["open", false], ["closed", true], ["void", false]], sale["states"].map { it.values_at("name", "initial") }
+    close, void, night = sale["transitions"]
+    assert_equal 3, sale["transitions"].size, "a value of a feature is no move of the life"
+    assert_equal [["open"], ["closed"], { "word" => "action", "name" => "close" }, "action", [term("open", "state", "sale")],
+                  [{ "text" => "it is noon" }]], close.values_at("from", "to", "through", "said_by", "if", "unless")
+    assert_equal [%w[open closed], ["void"], { "word" => "action", "name" => "count" }, "effect", "it was wrong", 17],
+                 [*void.values_at("from", "to", "through", "said_by", "because"), void["at"]["line"]]
+    assert_equal [[], { "word" => "event", "name" => "night" }, "event"], night.values_at("from", "through", "said_by")
+    assert_equal [["action", "close", "action", 15], ["action", "count", "effect", 17], ["action", "count", "effect", 18],
+                  ["event", "night", "event", 20]],
+                 sale["touching"]["changes"].map { [*it.values_at("word", "name", "said_by"), it["at"]["line"]] }
+  end
+
   def test_names_are_a_list_of_strings
     assert_equal [[], ["a"], %w[a b]], [nil, :a, %i[a b]].map { Plain.names(it) }
   end
 
   def test_a_condition_is_a_list_of_terms
-    terms = ->(value) { Plain.terms(value) { |name| { sort: "state", entity: "of_#{name}" } } }
+    terms = ->(value) { Plain.terms(value) { |name, other| { sort: "state", entity: other&.to_s || "of_#{name}" } } }
     assert_equal [], terms.(nil)
     assert_equal [{ name: "issued", sort: "state", entity: "of_issued" }], terms.(:issued)
     assert_equal [{ text: "it rains" }, { name: "own", sort: "state", entity: "of_own" }], terms.(["it rains", :own])
-    assert_equal [{ entity: "invoice", values: %w[issued paid] }, { entity: "user", values: ["active"] }],
+    state = ->(name) { { name:, sort: "state" } }
+    assert_equal [{ entity: "invoice", values: [state.("issued"), state.("paid")] },
+                  { entity: "user", values: [state.("active")] }],
                  terms.({ invoice: %i[issued paid], user: :active })
   end
 

@@ -106,30 +106,23 @@ module Vademecum
         end
       end
 
-      # The life of an entity: its states, what it starts as, and the actions and events that move it. A move that
-      # names no from: starts where its condition says the entity is (`if: :state` when the action is about this
-      # entity, `if: { entity: :state }` when it is about another one), otherwise in any state, so it is drawn once,
-      # from a box that stands for all of them. None without states. Worked out once for each entity.
+      # The life of an entity: its states, what it starts as, and the actions and events that move it. A move
+      # from any state is drawn once, from a box that stands for all of them. None without states. Worked out once for
+      # each entity.
       def life_of(entity)
         (@lives ||= {}.compare_by_identity)[entity] ||= begin
           states = values(entity.name, %i[state])
           return if states.empty?
 
-          moves = touching(:changes, entity.name).select { it.opts[:to] }
-          edges = moves.flat_map do |line|
-            doing = line.word == :effect ? (line.within || intro(line.name)) : line
-            conds = Vademecum.list(line.opts[:if])
-            own   = thing_of(doing) == entity.name ? conds.grep(Symbol) : []
-            given = (own + conds.grep(Hash).flat_map { Vademecum.list(it[entity.name]) }) & states
-            froms = line.opts[:from] ? Vademecum.list(line.opts[:from]) : given
+          moves = moves_of(entity)
+          edges = moves.flat_map do |move|
+            doing = doing_of(move.line)
             label = "#{doing.name}#{" (event)" if doing.word == :event}"
-            (Vademecum.list(line.opts[:to]) & states).flat_map do |to|
-              (froms.empty? ? [nil] : froms).map { [it, to, label] }
-            end
+            move.to.flat_map { |to| (move.from.empty? ? [nil] : move.from).map { [it, to, label] } }
           end
           first   = initial(inner(entity, :states).find { life?(it) })
           other   = (born(entity) & states) - [first]
-          reached = [first, *other, *moves.flat_map { Vademecum.list(it.opts[:to]) }]
+          reached = [first, *other, *moves.flat_map(&:to)]
           Ractor.make_shareable(Life.new(states:, starts: [first, *other], moves: edges.uniq, lost: states - reached))
         end
       end
