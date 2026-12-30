@@ -73,14 +73,6 @@ module Vademecum
     def effects(doing)
       inner(doing, :effect) + (@apart ||= grouped(lines(:effect).reject(&:within), &:name)).fetch(doing.name, [])
     end
-    # What follows when a step is taken, in the order of effects: the effects of its action without those said for
-    # another kind or state than the step is taken for. None for a step outside the system.
-    def follows(step)
-      return [] unless step.args[1].is_a?(Symbol)
-
-      doing = intro(step.args[1])
-      effects(doing).reject { beside?(it.opts[:if], it.opts[:unless], step, doing) }
-    end
     def known?(name)             = @intro.key?(name) || local_names.key?(name)   # nil, or no symbol, is no name
     # The questions whose about: names it, in the order of the spec.
     def questions_about(name)

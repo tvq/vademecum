@@ -52,7 +52,8 @@ module Vademecum
     def to_h
       { format: FORMAT, vademecum: VERSION, product: named(all(:product).first), areas: all(:area).map { named(it) },
         actors: all(:actor).map { actor(it) }, externals: all(:external).map { named(it) }, entities: [],
-        actions: [], events: [], scenarios: [], journeys: [], rules: [], limits: [], settings: [], questions: [],
+        actions: [], events: [], scenarios: all(:scenario).map { scenario(it) },
+        journeys: all(:journey).map { journey(it) }, rules: [], limits: [], settings: [], questions: [],
         status: {}, gaps: [], covered: {} }
     end
 
@@ -70,5 +71,41 @@ module Vademecum
       def named(line, **own) = record(line, name: Plain.name(line.name), text: line.text, **own)
 
       def actor(line) = named(line, roles: @book.inner(line, :role).map { named(it, is: Plain.name(it.opts[:is])) })
+
+      def scenario(line)
+        steps = @book.inner(line, :step).each.with_index(1).map { |step, number| step(step, number) }
+        @book.along(line) => { events:, rules:, questions: }
+        named(line, hero: Plain.name(line.args[1]), status: Plain.name(line.opts.fetch(:status, :done)),
+                    areas: Plain.names(@book.areas_of(line)), steps:,
+                    along: { events: events.map { Plain.name(it.name) }, rules: rules.map { Plain.name(it.name) },
+                             questions: questions.map { question(it) } })
+      end
+
+      # action is nil for a step outside the system: its text says what happens.
+      def step(line, number)
+        who, action = line.args
+        record(line, number:, who: Plain.name(who), action: (Plain.name(action) if action.is_a?(Symbol)),
+                     text: line.text, if: Plain.terms(line.opts[:if]), effects: @book.follows(line).map { effect(it) })
+      end
+
+      def journey(line)
+        named(line, hero: Plain.name(line.args[1]), through: Plain.names(line.opts[:through]))
+      end
+
+      # verb and entity are nil when the effect names no thing that it touches.
+      def effect(line)
+        verb, entity = line.opts.slice(*CRUD).first
+        record(line, text: line.text, verb: Plain.name(verb), entity: Plain.name(entity),
+                     **%i[to sets clears].to_h { [it, Plain.names(line.opts[it])] }, via: Plain.name(line.opts[:via]),
+                     **conditions(line), only: Plain.names(line.opts[:only]))
+      end
+
+      def conditions(line) = %i[if unless].to_h { [it, Plain.terms(line.opts[it])] }
+
+      # within is the statement in whose block it stands: nil, for the vocabulary has a question at the top level only.
+      def question(line)
+        within = line.within && { word: Plain.name(line.within.word), name: Plain.name(line.within.name) }
+        record(line, text: line.text, recommended: line.opts[:recommended], assumed: line.opts[:assumed], within:)
+      end
   end
 end

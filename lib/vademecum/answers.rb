@@ -106,11 +106,10 @@ module Vademecum
         line.word == :scenario ? story : ["#{i}. :#{part.name}#{tag}: #{part.text} (#{part.at})",
                                           *story.map { "   #{it}" }]
       end
-      doings = doings_of(line)
       along(line) => { events:, rules:, questions: asked }
       product = lines(:product).first.name
       whole = lines(:question).count { Vademecum.list(it.opts[:about]).then { it.empty? || it.include?(product) } }
-      areas = [line.area, *parts.map(&:area), *doings.map(&:area)].compact.uniq
+      areas = areas_of(line)
       [headline(line), "  areas: #{areas.empty? ? "the whole product" : syms(areas)}",
        "Story: as :#{line.args[1]} (#{intro(line.args[1])&.text}) I want #{line.text}.",
        line.word == :scenario ? "Steps:" : "Scenarios in order:", *steps,
@@ -122,6 +121,31 @@ module Vademecum
        "Questions along the way (#{asked.size}):",
        *asked.flat_map { ["    #{it.text}   (#{it.at})", *answer_lines(it).map { |line| "      #{line}" }] },
        *("Questions about the whole product (#{whole}): vademecum about #{product}" if whole.positive?)].join("\n")
+    end
+
+    # What stands along the way: the events that act on a thing the story touches, the rules and limits about any of
+    # it or of them, and the questions about any of that. Both the story (scenario) and status count from here.
+    def along(line)
+      touched = touched_by(line, parts_of(line))
+      events = lines(:event).select { touched.include?(thing_of(it)) }
+      touched += events.map(&:name)
+      about = ->(words) { lines(*words).select { (Vademecum.list(it.opts[:about]) & touched).any? } }
+      rules = about.(%i[rule limit])
+      touched += rules.map(&:name)   # a question about a rule on the way is a question on the way
+      Along.new(events:, rules:, questions: about.([:question]))
+    end
+
+    # The areas a scenario or a journey goes through: its own, those of its scenarios, those of the actions of its steps.
+    # None: it is about the whole product.
+    def areas_of(line) = [line, *parts_of(line), *doings_of(line)].filter_map(&:area).uniq
+
+    # The effects that follow when a step is taken, in the order of effects: those of its action, without the ones said
+    # for another kind or state than the step is taken for. None for a step outside the system.
+    def follows(step)
+      return [] unless step.args[1].is_a?(Symbol)
+
+      doing = intro(step.args[1])
+      effects(doing).reject { beside?(it.opts[:if], it.opts[:unless], step, doing) }
     end
 
     # Where things stand: how many questions are open, and which scenarios the system does not do yet. Every question
@@ -491,18 +515,6 @@ module Vademecum
 
       # A scenario is its own one part; a journey's parts are its scenarios, in order.
       def parts_of(line) = line.word == :scenario ? [line] : Vademecum.list(line.opts[:through]).map { intro(it) }
-
-      # What stands along the way: the events that act on a thing the story touches, the rules and limits about any of
-      # it or of them, and the questions about any of that. Both the story (scenario) and status count from here.
-      def along(line)
-        touched = touched_by(line, parts_of(line))
-        events = lines(:event).select { touched.include?(thing_of(it)) }
-        touched += events.map(&:name)
-        about = ->(words) { lines(*words).select { (Vademecum.list(it.opts[:about]) & touched).any? } }
-        rules = about.(%i[rule limit])
-        touched += rules.map(&:name)   # a question about a rule on the way is a question on the way
-        Along.new(events:, rules:, questions: about.([:question]))
-      end
 
       # What a scenario or a journey touches: itself and its hero, a journey's scenarios and their heroes, whoever takes
       # a step, the actions of the steps, the thing each of them acts on, and the names inside those things. Not what
