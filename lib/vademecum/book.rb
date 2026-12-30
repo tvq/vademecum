@@ -6,6 +6,9 @@ module Vademecum
     def bare? = ifs.empty? && unlesses.empty?   # no condition of its own
   end
 
+  # A statement that moves an entity through its life: from none of the states when it does from any.
+  Move = Data.define(:line, :from, :to)
+
   # A name that lives inside one entity: a kind, a state, a feature and its values, a flag, a piece of information.
   Local = Data.define(:owner, :name, :sort, :line)
 
@@ -134,6 +137,34 @@ module Vademecum
       place unless place.nil? || doing.word == :event || (crud_of(doing) == :creates && thing == place)
     end
 
+    # Is it the states line that says the life of an entity, not one of a feature?
+    def life?(line) = line.word == :states && !line.args[1].is_a?(String)
+
+    # The values that a states line lists: all of it for a life, what follows the name and sentence for a feature.
+    def listed(states) = states.args.drop(states.args[1].is_a?(String) ? 2 : 0)
+
+    # The initial one of them: the one chosen, or else the first one listed.
+    def initial(states) = chosen(states)&.name || listed(states).first
+
+    # The action or event that an effect belongs to; an action or an event itself.
+    def doing_of(line) = line.word == :effect ? line.within || intro(line.name) : line
+
+    # What moves an entity through its life, one Move for each statement that does. A move that names no from: starts
+    # where its condition says the entity is (`if: :state` when the action is about this entity, `if: { entity: :state }`
+    # when it is about another one), otherwise in any state.
+    def moves_of(entity)
+      states = values(entity.name, %i[state])
+      touching(:changes, entity.name).filter_map do |line|
+        to = Vademecum.list(line.opts[:to]) & states
+        next if to.empty?
+
+        conds = Vademecum.list(line.opts[:if])
+        own   = thing_of(doing_of(line)) == entity.name ? conds.grep(Symbol) : []
+        given = (own + conds.grep(Hash).flat_map { Vademecum.list(it[entity.name]) }) & states
+        Move.new(line:, from: line.opts[:from] ? Vademecum.list(line.opts[:from]) : given, to:)
+      end
+    end
+
     def permits(action)
       (@permits ||= {}.compare_by_identity)[action] ||= begin
         header = Vademecum.list(action.opts[:by])
@@ -211,11 +242,6 @@ module Vademecum
         end
       end
 
-      def life?(line) = line.word == :states && !line.args[1].is_a?(String)
-
-      # The values that a states line lists: all of it for a life, what follows the name and sentence for a feature.
-      def listed(states) = states.args.drop(states.args[1].is_a?(String) ? 2 : 0)
-
       # A line that names no condition: neither if: nor unless:, or an empty list of them.
       def bare?(line) = line.opts.values_at(:if, :unless).all? { Vademecum.list(it).empty? }
 
@@ -224,7 +250,6 @@ module Vademecum
       def chosen(states)
         inner(states.within, :starts_as).find { it.name && bare?(it) && listed(states).include?(it.name) }
       end
-      def initial(states) = chosen(states)&.name || listed(states).first
 
       # The product opens the spec: the first statement of its file, and of main.rb when there are several files.
       def rooted(product)

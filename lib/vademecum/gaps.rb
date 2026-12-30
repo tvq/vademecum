@@ -19,6 +19,9 @@ module Vademecum
       ((@touching ||= {})[key] ||= grouped(lines(:action, :event, :effect)) { it.opts[key] }).fetch(thing, [])
     end
 
+    # The entity that a one or a many leads to; nil for information.
+    def target(link) = link.text ? link.opts[:is] : link.name
+
     private
       def gap(kind, name, line, detail) = Gap.new(kind:, name:, line:, detail:)
 
@@ -62,8 +65,6 @@ module Vademecum
         linked = lines(:one).select { target(it) == thing }.map { it.within }
         (held + linked).map(&:name).uniq - [thing]
       end
-
-      def target(link) = link.text ? link.opts[:is] : link.name
 
       def one_sided
         links = lines(:one, :many).select { target(it) }
