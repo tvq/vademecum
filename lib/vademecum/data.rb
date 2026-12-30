@@ -7,11 +7,12 @@ module Vademecum
     def self.name(value)  = value&.to_s
     def self.names(value) = Vademecum.list(value).map(&:to_s)
 
-    # The conditions under if: or unless:, one term each; all of them hold at once, also those of one { … }.
+    # The conditions under if: or unless:, one term each; all of them hold at once, also those of one { … }. The block
+    # says what a name is: { sort:, entity: }.
     def self.terms(value)
       Vademecum.list(value).flat_map do |condition|
         case condition
-        when Symbol then [{ name: condition.to_s }]
+        when Symbol then [{ name: condition.to_s, **yield(condition) }]
         when Hash   then condition.map { |other, is| { entity: other.to_s, values: names(is) } }
         else [{ text: condition }]
         end
@@ -85,8 +86,10 @@ module Vademecum
       # action is nil for a step outside the system: its text says what happens.
       def step(line, number)
         who, action = line.args
+        thing = @book.thing_of(@book.intro(action)) if action.is_a?(Symbol)
         record(line, number:, who: Plain.name(who), action: (Plain.name(action) if action.is_a?(Symbol)),
-                     text: line.text, if: Plain.terms(line.opts[:if]), effects: @book.follows(line).map { effect(it) })
+                     text: line.text, if: terms(line.opts[:if], thing),
+                     effects: @book.follows(line).map { effect(it, thing) })
       end
 
       def journey(line)
@@ -98,35 +101,43 @@ module Vademecum
         named(line, word: Plain.name(line.word), verb: Plain.name(@book.crud_of(line)),
                     entity: Plain.name(@book.thing_of(line)), from: Plain.names(line.opts[:from]),
                     to: Plain.names(line.opts[:to]), via: Plain.name(line.opts[:via]), **own,
-                    effects: @book.effects(line).map { effect(it) })
+                    effects: @book.effects(line).map { effect(it, @book.thing_of(line)) })
       end
 
       # by, if, unless and also_outside are the header as it is written; allow is every possibility, that of the header
       # too, so that who may is read in one place.
       def action(line)
-        doing(line, by: Plain.names(line.opts[:by]), **conditions(line), also_outside: line.opts[:also_outside] == true,
-                    gate: Plain.name(@book.gate(line)), allow: @book.permits(line).map { possibility(it, line) },
-                    never: @book.nevers(line).map { record(it.line, **conditions(it.line)) })
+        thing = @book.thing_of(line)
+        doing(line, by: Plain.names(line.opts[:by]), **conditions(line, thing),
+                    also_outside: line.opts[:also_outside] == true, gate: Plain.name(@book.gate(line)),
+                    allow: @book.permits(line).map { possibility(it, line) },
+                    never: @book.nevers(line).map { record(it.line, **conditions(it.line, thing)) })
       end
 
       # heirs are the roles that get it without being named: the roles of a named actor, and those that are also
       # a named role (is:). always: it has no condition, and no place that one must belong to for it.
       def possibility(permit, action)
         heirs = permit.who.flat_map { @book.heirs(it) }.uniq - permit.who
-        record(permit.line, who: Plain.names(permit.who), heirs: Plain.names(heirs), **conditions(permit.line),
-                            also_outside: permit.also_outside,
+        record(permit.line, who: Plain.names(permit.who), heirs: Plain.names(heirs),
+                            **conditions(permit.line, @book.thing_of(action)), also_outside: permit.also_outside,
                             always: permit.bare? && (permit.also_outside || @book.gate(action).nil?))
       end
 
-      # verb and entity are nil when the effect names no thing that it touches.
-      def effect(line)
+      # verb and entity are nil when the effect names no thing that it touches. Its conditions are about the thing of the
+      # action or event it follows.
+      def effect(line, thing)
         verb, entity = line.opts.slice(*CRUD).first
         record(line, text: line.text, verb: Plain.name(verb), entity: Plain.name(entity),
                      **%i[to sets clears].to_h { [it, Plain.names(line.opts[it])] }, via: Plain.name(line.opts[:via]),
-                     **conditions(line), only: Plain.names(line.opts[:only]))
+                     **conditions(line, thing), only: Plain.names(line.opts[:only]))
       end
 
-      def conditions(line) = %i[if unless].to_h { [it, Plain.terms(line.opts[it])] }
+      # The conditions of a line, which are about this thing.
+      def conditions(line, thing) = %i[if unless].to_h { [it, terms(line.opts[it], thing)] }
+
+      def terms(value, thing)
+        Plain.terms(value) { |name| @book.sense(name, thing).to_h.transform_values { Plain.name(it) } }
+      end
 
       # within is the statement in whose block it stands: nil, for the vocabulary has a question at the top level only.
       def question(line)

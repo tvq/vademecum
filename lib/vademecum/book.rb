@@ -9,6 +9,10 @@ module Vademecum
   # A name that lives inside one entity: a kind, a state, a feature and its values, a flag, a piece of information.
   Local = Data.define(:owner, :name, :sort, :line)
 
+  # What a name in a condition is: its sort is :setting, :fixed (a condition word, one of FIXED) or one of VALUES, and
+  # then entity is the one it is a value of, else nil.
+  Sense = Data.define(:sort, :entity)
+
   VALUES = %i[kind state value flag role].freeze   # what a condition may name on a thing
   LOCAL = { kind: "a kind", state: "a state", feature: "a feature", value: "a value of a feature", flag: "a flag",
             info: "information", link: "a link", role: "a role" }.freeze
@@ -86,6 +90,15 @@ module Vademecum
     # The statement that says a value of an entity (its kinds or states line, its flag), or nil: two values said on one
     # line are of one family, and the entity has one of them at a time.
     def family(entity, value) = locals(value).find { it.owner == entity }&.line
+
+    # What a name under if: or unless: means where the condition is about this thing. The answers in words and the
+    # document of data both ask here.
+    def sense(name, thing)
+      return Sense.new(sort: :fixed, entity: nil) if FIXED.include?(name)
+      return Sense.new(sort: :setting, entity: nil) if sort(name) == :setting
+
+      Sense.new(sort: locals(name).find { it.owner == thing }&.sort || :role, entity: thing)
+    end
 
     # Kinds, states, feature values and flags of an entity; for an actor also its roles.
     def values(entity, sorts = VALUES)

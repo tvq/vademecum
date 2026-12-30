@@ -416,11 +416,16 @@ module Vademecum
         thing = thing_of(doing)
         case condition
         in String then "if #{condition}"
-        in :creator then "if they created it themselves (#{syms(makers(thing))})"
-        in :own then sort(thing) == :actor ? "if it is about themselves" : "if :#{thing} is theirs (of:)"
-        in Symbol if names(:setting).include?(condition) then "if the setting :#{condition} is on"
-        in Symbol if crud_of(doing) == :creates then "if the new :#{thing} is :#{condition}"
-        in Symbol then "if :#{thing} is :#{condition}"
+        in Symbol
+          case sense(condition, thing).sort
+          when :fixed
+            if condition == :creator then "if they created it themselves (#{syms(makers(thing))})"
+            elsif sort(thing) == :actor then "if it is about themselves"
+            else "if :#{thing} is theirs (of:)"
+            end
+          when :setting then "if the setting :#{condition} is on"
+          else "if #{"the new " if crud_of(doing) == :creates}:#{thing} is :#{condition}"
+          end
         in Hash then "if #{condition.map { |other, is| ":#{other} is #{either(is)}" }.join(" and ")}"   # one condition
         end
       end
