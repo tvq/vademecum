@@ -165,6 +165,18 @@ module Vademecum
       end
     end
 
+    # What an action that creates an entity says the new one is, where that is no initial state or value of it:
+    # [value, action].
+    def created_as(entity)
+      lists = inner(entity, :states)
+      later = lists.flat_map { listed(it) } - lists.map { initial(it) }
+      creating(entity.name).flat_map { |maker| (given(maker) & later).map { [it, maker] } }
+    end
+
+    # The places and things that live in it (in:) or are its (of:), and the one and many lines that lead to it.
+    def held_by(name)   = lines(:place, :define).select { it.opts.values_at(:in, :of).flatten.include?(name) }
+    def linked_to(name) = lines(:one, :many).select { target(it) == name }
+
     def permits(action)
       (@permits ||= {}.compare_by_identity)[action] ||= begin
         header = Vademecum.list(action.opts[:by])

@@ -58,6 +58,27 @@ module Vademecum
       end
     end
 
+    # The life of an entity: its states, what it starts as, and the actions and events that move it. A move
+    # from any state is drawn once, from a box that stands for all of them. None without states. Worked out once for
+    # each entity.
+    def life_of(entity)
+      (@lives ||= {}.compare_by_identity)[entity] ||= begin
+        states = values(entity.name, %i[state])
+        return if states.empty?
+
+        moves = moves_of(entity)
+        edges = moves.flat_map do |move|
+          doing = doing_of(move.line)
+          label = "#{doing.name}#{" (event)" if doing.word == :event}"
+          move.to.flat_map { |to| (move.from.empty? ? [nil] : move.from).map { [it, to, label] } }
+        end
+        first   = initial(inner(entity, :states).find { life?(it) })
+        other   = (born(entity) & states) - [first]
+        reached = [first, *other, *moves.flat_map(&:to)]
+        Ractor.make_shareable(Life.new(states:, starts: [first, *other], moves: edges.uniq, lost: states - reached))
+      end
+    end
+
     private
       # What a drawing of a kind is of: a scenario or a journey; an entity; the product (nil), an area or a place.
       def subject(kind, name)
@@ -103,27 +124,6 @@ module Vademecum
             who, action = step.args
             action.is_a?(Symbol) ? [who, intro(action).text, action] : [who, step.text, nil]
           end]
-        end
-      end
-
-      # The life of an entity: its states, what it starts as, and the actions and events that move it. A move
-      # from any state is drawn once, from a box that stands for all of them. None without states. Worked out once for
-      # each entity.
-      def life_of(entity)
-        (@lives ||= {}.compare_by_identity)[entity] ||= begin
-          states = values(entity.name, %i[state])
-          return if states.empty?
-
-          moves = moves_of(entity)
-          edges = moves.flat_map do |move|
-            doing = doing_of(move.line)
-            label = "#{doing.name}#{" (event)" if doing.word == :event}"
-            move.to.flat_map { |to| (move.from.empty? ? [nil] : move.from).map { [it, to, label] } }
-          end
-          first   = initial(inner(entity, :states).find { life?(it) })
-          other   = (born(entity) & states) - [first]
-          reached = [first, *other, *moves.flat_map(&:to)]
-          Ractor.make_shareable(Life.new(states:, starts: [first, *other], moves: edges.uniq, lost: states - reached))
         end
       end
 
