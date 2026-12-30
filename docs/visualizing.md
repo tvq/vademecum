@@ -24,7 +24,7 @@ drawing.
 | In what order does somebody get what they came for, and what does the system do each time? | Sequence diagram of one scenario | `vademecum draw scenario NAME` |
 | Which scenarios make up a longer way through the product? | A strip: the scenarios of a journey side by side, each with its steps | `vademecum draw scenario JOURNEY` |
 | How does a thing live: what does it start as, what moves it, where can it get stuck? | State diagram | `vademecum draw states NAME` |
-| What exists, where does it live, whose is it, what does it have? | Map: places as boxes around their things, areas as boxes around their places | `vademecum draw map [AREA or PLACE]` |
+| What exists, where does it live, whose is it, what does it have? | Map: areas as boxes around what they define, where a thing lives and whose it is under its name | `vademecum draw map [AREA or PLACE]` |
 | Who may do what? | Not a diagram: a table, one row per action, one column per role | in `vademecum draw` |
 | Everything at once, for a reader who opens the project | One Markdown document with all of the above | `vademecum draw > vademecum/DIAGRAMS.md` |
 | Everything at once, or one name, for a person who wants to see it now | One HTML page with all of the above and the answers | `vademecum page [NAME]` |
@@ -71,13 +71,21 @@ state listed, a `starts_as` without a condition says where it does start.
 
 ### The map
 
-Places are boxes around the things that live in them (`in:`), areas are boxes around their places and around their
-things that live nowhere. A dotted arrow says whose a thing is (`of:`); a solid arrow says what an entity has
-(`one`, `many`), with the name of the link. Actors have round corners and list their roles.
+An area is a box around what it defines, wherever that lives: Campfire's `message` lives in a room, and stands in
+`conversation`, the area that defines it, not in `rooms`. What no area defines stands outside every box. Where
+a thing lives (`in:`) and whose it is (`of:`) are marks under its name, `in room` and `of user`, one for each name;
+no box and no arrow repeats them. A place is a node like any other, with the mark `place`. A solid arrow says what an
+entity has (`one`, `many`), with the name of the link; a dotted arrow says who belongs to a place (`accessed_by`).
+Actors have round corners and list their roles. In a sketch the marks stand beside the name:
+`membership — in room, of user`.
+
+The map of an area holds what the area defines, what lives in its places, and what those things are tied to or name
+in a mark, each in the box of its own area: the map of `rooms` shows `message` in a box `conversation`. The map of
+a place does the same for what lives in it.
 
 A map of a whole product is an overview, good for the first five minutes. For working on one chapter, draw the
-area: `vademecum draw map rooms`. A map with few arrows says something too: the spec names things without saying
-how they are tied together.
+area: `vademecum draw map rooms`. A map with few arrows and marks says something too: the spec names things without
+saying how they are tied together.
 
 ### Permissions: a table
 
