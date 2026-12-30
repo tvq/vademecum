@@ -63,6 +63,106 @@ class DataTest < Minitest::Test
     assert_equal({ "file" => "main.rb", "line" => 2, "last_line" => 5 }, clerk["at"])
   end
 
+  # Every fact of a scenario against the prose of `scenario NAME` and the spec's own lines.
+  def test_every_scenario_is_there_with_its_hero_status_areas_and_steps
+    BOOKS.each_value do |book|
+      data = read(book)["scenarios"]
+      assert_equal book.names(:scenario).map(&:to_s), data.map { it["name"] }
+      data.each do |scenario|
+        line, prose = book.intro(scenario["name"].to_sym), book.scenario(scenario["name"].to_sym)
+        steps = book.inner(line, :step)
+        assert_equal [line.args[1].to_s, line.text, "done"], scenario.values_at("hero", "text", "status")
+        assert_includes prose, "\n  areas: #{scenario["areas"].empty? ? "the whole product" : syms(scenario["areas"])}\n"
+        assert_equal (1..steps.size).to_a, scenario["steps"].map { it["number"] }
+        assert_equal steps.map { [it.args[0].to_s, it.text, it.line] },
+                     scenario["steps"].map { [it["who"], it["text"], it["at"]["line"]] }
+        story = prose[/^Steps:\n.*?(?=^Events along the way)/m]
+        assert_equal story.scan(/^     then: /).size, scenario["steps"].sum { it["effects"].size }, scenario["name"]
+      end
+    end
+  end
+
+  def test_what_stands_along_a_scenario_is_what_its_prose_says
+    BOOKS.each_value do |book|
+      read(book)["scenarios"].each do |scenario|
+        prose, along = book.scenario(scenario["name"].to_sym), scenario["along"]
+        counts = prose.scan(/^(?:Events|Rules and limits|Questions) along the way \((\d+)\)/).flatten.map(&:to_i)
+        assert_equal counts, along.values_at("events", "rules", "questions").map(&:size), scenario["name"]
+        along["events"].each { assert_includes prose, "\n   :#{it}: " }
+        along["questions"].each { assert_includes prose, "\n    #{it["text"]}   (" }
+      end
+    end
+  end
+
+  # The drawing shows five of what follows a message and says how many more; the document leaves none out.
+  def test_a_step_carries_every_effect_the_drawing_chooses_for_it
+    post = named(read(BOOKS[:campfire])["scenarios"], "post_message")["steps"].first
+    assert_equal ["post", "member", 1], post.values_at("action", "who", "number")
+    effects = BOOKS[:campfire].effects(BOOKS[:campfire].intro(:post))
+    assert_operator effects.size, :>, Vademecum::Book::SHOWN + 1
+    assert_equal effects.map(&:text), post["effects"].map { it["text"] }
+    preview = post["effects"].find { it["via"] }
+    assert_equal ["web_page", nil, nil, "conversation"], preview.values_at("via", "verb", "entity", "area")
+    assert_includes post["effects"].map { it["at"]["file"] }, "bots.rb", "an effect said in another area"
+  end
+
+  def test_a_step_for_one_kind_leaves_out_what_follows_for_another
+    scenarios = read(BOOKS[:campfire])["scenarios"]
+    open, direct = %w[create_open_room start_direct_conversation].map { named(scenarios, it)["steps"].first }
+    assert_equal [[{ "name" => "open" }], [{ "name" => "direct" }]], [open["if"], direct["if"]]
+    said = "instead of a second room for the same set of people, the existing one opens"
+    assert_equal [false, true], [open, direct].map { |step| step["effects"].any? { it["text"] == said } }
+  end
+
+  def test_a_scenario_in_progress_a_step_outside_the_system_and_a_journey
+    data = shop(<<~'SPEC')
+      define :sale, "what somebody bought", in: :till do
+        states :open, :closed
+        flag :late, "it was made after hours"
+      end
+      action :sell, "to sell", creates: :sale, by: :clerk
+      action :close, "to close the till", changes: :sale, to: :closed, by: :clerk do
+        effect "the sale is marked", changes: :sale, sets: :late, if: { sale: [:open, :closed] }, unless: "it is noon",
+                                     because: "the owner asks", about: :till
+        effect "a sale is thrown away", deletes: :sale, only: :open
+      end
+      scenario :serve, :clerk, "to serve somebody", status: :in_progress, because: "that is the job" do
+        step :clerk, "says hello", because: "it is polite"
+        step :clerk, :close, "locks the drawer"
+      end
+      scenario :idle, :clerk, "to wait", status: :draft do
+        step :clerk, "waits"
+      end
+      journey :day, :junior, "to get through a day", through: [:idle, :serve]
+      question "Who counts the money?", about: :sale, assumed: "the clerk", because: "nobody said"
+    SPEC
+    serve, idle = data["scenarios"]
+    assert_equal ["in_progress", "that is the job", "draft"], [*serve.values_at("status", "because"), idle["status"]]
+    hello, close = serve["steps"]
+    assert_equal({ "number" => 1, "who" => "clerk", "action" => nil, "text" => "says hello", "if" => [], "effects" => [],
+                   "because" => "it is polite", "about" => [], "area" => nil,
+                   "at" => { "file" => "main.rb", "line" => 20, "last_line" => 20 } }, hello)
+    marked, thrown = close["effects"]
+    assert_equal({ "text" => "the sale is marked", "verb" => "changes", "entity" => "sale", "to" => [],
+                   "sets" => ["late"], "clears" => [], "via" => nil,
+                   "if" => [{ "entity" => "sale", "values" => %w[open closed] }], "unless" => [{ "text" => "it is noon" }],
+                   "only" => [], "because" => "the owner asks", "about" => ["till"], "area" => nil,
+                   "at" => { "file" => "main.rb", "line" => 15, "last_line" => 16 } }, marked)
+    assert_equal ["deletes", "sale", ["open"]], thrown.values_at("verb", "entity", "only")
+    question = serve["along"]["questions"].first
+    assert_equal ["Who counts the money?", nil, "the clerk", nil, "nobody said", ["sale"]],
+                 question.values_at("text", "recommended", "assumed", "within", "because", "about")
+    assert_equal ["day", "junior", "to get through a day", %w[idle serve]],
+                 data["journeys"].first.values_at("name", "hero", "text", "through")
+  end
+
+  def test_every_journey_is_there_with_its_scenarios_in_order
+    BOOKS.each_value do |book|
+      assert_equal book.lines(:journey).map { [it.name.to_s, it.args[1].to_s, it.opts[:through].map(&:to_s)] },
+                   read(book)["journeys"].map { it.values_at("name", "hero", "through") }
+    end
+  end
+
   def test_names_are_a_list_of_strings
     assert_equal [[], ["a"], %w[a b]], [nil, :a, %i[a b]].map { Plain.names(it) }
   end
@@ -92,6 +192,8 @@ class DataTest < Minitest::Test
 
   private
     def read(book) = JSON.parse(book.data)
+    def named(records, name) = records.find { it["name"] == name }
+    def syms(names) = names.map { ":#{it}" }.join(", ")
 
     def shop(more = "")
       Dir.mktmpdir("vademecum-data") do |dir|
