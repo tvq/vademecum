@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Where a statement stands: the lines it takes in its file. No command prints this yet; the specs here are invented.
+# Where a statement stands: its file below the directory of the spec, and the lines it takes there. No command prints this yet; the specs here are invented.
 # Run: ruby test/places_test.rb
 
 require "minitest/autorun"
@@ -97,6 +97,22 @@ class PlacesTest < Minitest::Test
                                             because: "it is so"
       end
     SPEC
+  end
+
+  def test_two_files_of_one_name_are_told_apart_by_their_path_below_the_spec
+    Dir.mktmpdir("vademecum-places") do |dir|
+      %w[sub other].each { FileUtils.mkdir(File.join(dir, it)) }
+      File.write(File.join(dir, "main.rb"), START)
+      File.write(File.join(dir, "sub", "same.rb"), %(rule :quiet, "nobody shouts"\n))
+      File.write(File.join(dir, "other", "same.rb"), %(rule :clean, "nobody eats"\n))
+      book = Vademecum.load(File.join(dir, ""))
+      assert_equal({ library: "main.rb", quiet: "sub/same.rb", clean: "other/same.rb" },
+                   %i[library quiet clean].to_h { [it, book.path_of(book.intro(it))] })
+      assert_equal %w[same.rb:1 same.rb:1], %i[quiet clean].map { book.intro(it).at }
+
+      alone = Vademecum.load(File.join(dir, "main.rb"))   # a spec of one file: below the directory it stands in
+      assert_equal "main.rb", alone.path_of(alone.intro(:library))
+    end
   end
 
   private
