@@ -30,6 +30,7 @@ module Vademecum
         covered [SCENARIO…] [DIR]  the scenarios and cases the test files here name; with scenarios given, their share
         #{"#{CASES} [NAME] [DIR]".ljust(26)} the permission cases to test, of the spec or a scenario, journey or action
         stats [DIR]                statements per word and file
+        data [DIR]                 the whole spec as one JSON document, for other programs
         draw [DIR]                 every diagram of the spec as one Markdown document (Mermaid)
         draw scenario NAME [DIR]   one diagram: a scenario or a journey
         draw states NAME [DIR]     one diagram: the states of an entity and what changes them
@@ -86,6 +87,7 @@ module Vademecum
                  when "status"   then book.status
                  when "covered"  then names.empty? ? book.covered_by(tests(dir, here)) : book.covered(*names)
                  when "stats"    then book.stats
+                 when "data"     then book.data
                  when "draw"     then book.draw(*names)
                  when SKETCH     then book.sketch(*names)
                  when CASES      then book.cases(names.first)
@@ -116,14 +118,14 @@ module Vademecum
       split = ->(given) { given ? [rest[...-1], rest.last] : [rest, nil] }    # [names, DIR]
       names, dir =
         case [verb, rest.size]
-        in ["check" | "gaps" | "status" | "stats", 0 | 1]        then split.(rest.size == 1)
-        in ["about" | "who" | "may" | "scenario", 1 | 2]         then split.(rest.size == 2)
-        in ["covered", _]                                        then split.(path)
-        in [CASES | PAGE, 0 | 1 | 2]                             then split.(rest.size == 2 || (open && path))
-        in ["draw", 0]                                           then split.(false)
-        in ["draw", 1] unless Book::DRAWINGS.include?(kind)      then split.(true)   # draw DIR
-        in ["draw", 2 | 3] if %i[scenario states].include?(kind) then split.(rest.size == 3)
-        in ["draw", 1 | 2 | 3] if kind == :map                   then split.(rest.size == 3 || (open && path))
+        in ["check" | "gaps" | "status" | "stats" | "data", 0 | 1] then split.(rest.size == 1)
+        in ["about" | "who" | "may" | "scenario", 1 | 2]           then split.(rest.size == 2)
+        in ["covered", _]                                          then split.(path)
+        in [CASES | PAGE, 0 | 1 | 2]                               then split.(rest.size == 2 || (open && path))
+        in ["draw", 0]                                             then split.(false)
+        in ["draw", 1] unless Book::DRAWINGS.include?(kind)        then split.(true)   # draw DIR
+        in ["draw", 2 | 3] if %i[scenario states].include?(kind)   then split.(rest.size == 3)
+        in ["draw", 1 | 2 | 3] if kind == :map                     then split.(rest.size == 3 || (open && path))
         else return nil
         end
       [command, names.map { it.delete_prefix(":").to_sym }, dir, (rest.last if open && !dir)]

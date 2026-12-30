@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
 # Where a statement stands: its file below the directory of the spec, and the lines it takes there. No command prints this yet; the specs here are invented.
-# Run: ruby test/places_test.rb
+# Run: ruby test/positions_test.rb
 
 require "minitest/autorun"
 require "fileutils"
 require "tmpdir"
 require_relative "../lib/vademecum"
 
-class PlacesTest < Minitest::Test
+class PositionsTest < Minitest::Test
   EXAMPLES = File.expand_path("../examples", __dir__)
 
   # The start of every spec below: nine lines, so what a test adds begins at line 10.
@@ -100,7 +100,7 @@ class PlacesTest < Minitest::Test
   end
 
   def test_two_files_of_one_name_are_told_apart_by_their_path_below_the_spec
-    Dir.mktmpdir("vademecum-places") do |dir|
+    Dir.mktmpdir("vademecum-positions") do |dir|
       %w[sub other].each { FileUtils.mkdir(File.join(dir, it)) }
       File.write(File.join(dir, "main.rb"), START)
       File.write(File.join(dir, "sub", "same.rb"), %(rule :quiet, "nobody shouts"\n))
@@ -117,7 +117,7 @@ class PlacesTest < Minitest::Test
 
   private
     def spec(more)
-      Dir.mktmpdir("vademecum-places") do |dir|
+      Dir.mktmpdir("vademecum-positions") do |dir|
         File.write(File.join(dir, "main.rb"), START + more)
         Vademecum.load(dir).said
       end
