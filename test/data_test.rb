@@ -94,6 +94,17 @@ class DataTest < Minitest::Test
     end
   end
 
+  def test_a_journey_says_the_areas_and_what_stands_along_the_way_like_a_scenario
+    BOOKS.each_value do |book|
+      read(book)["journeys"].each do |journey|
+        prose  = book.scenario(journey["name"].to_sym)
+        counts = prose.scan(/^(?:Events|Rules and limits|Questions) along the way \((\d+)\)/).flatten.map(&:to_i)
+        assert_includes prose, "\n  areas: #{journey["areas"].empty? ? "the whole product" : syms(journey["areas"])}\n"
+        assert_equal counts, journey["along"].values_at("events", "rules", "questions").map(&:size), journey["name"]
+      end
+    end
+  end
+
   # The drawing shows five of what follows a message and says how many more; the document leaves none out.
   def test_a_step_carries_every_effect_the_drawing_chooses_for_it
     post = named(read(BOOKS[:campfire])["scenarios"], "post_message")["steps"].first

@@ -76,11 +76,16 @@ module Vademecum
 
       def scenario(line)
         steps = @book.inner(line, :step).each.with_index(1).map { |step, number| step(step, number) }
+        named(line, hero: Plain.name(line.args[1]), status: Plain.name(line.opts.fetch(:status, :done)), steps:,
+                    **way(line))
+      end
+
+      # Where a scenario or a journey goes, and what stands along it.
+      def way(line)
         @book.along(line) => { events:, rules:, questions: }
-        named(line, hero: Plain.name(line.args[1]), status: Plain.name(line.opts.fetch(:status, :done)),
-                    areas: Plain.names(@book.areas_of(line)), steps:,
-                    along: { events: events.map { Plain.name(it.name) }, rules: rules.map { Plain.name(it.name) },
-                             questions: questions.map { question(it) } })
+        { areas: Plain.names(@book.areas_of(line)),
+          along: { events: events.map { Plain.name(it.name) }, rules: rules.map { Plain.name(it.name) },
+                   questions: questions.map { question(it) } } }
       end
 
       # action is nil for a step outside the system: its text says what happens.
@@ -93,7 +98,7 @@ module Vademecum
       end
 
       def journey(line)
-        named(line, hero: Plain.name(line.args[1]), through: Plain.names(line.opts[:through]))
+        named(line, hero: Plain.name(line.args[1]), through: Plain.names(line.opts[:through]), **way(line))
       end
 
       # What an action and an event both say. The effects are all of them, those said in other areas too.
