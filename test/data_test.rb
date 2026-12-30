@@ -515,6 +515,58 @@ class DataTest < Minitest::Test
     end
   end
 
+  # What waits, in the order of `status`: a question once, with the marked scenarios it stands along the way of.
+  def test_status_is_what_waits
+    book = load(<<~'SPEC')
+      define :sale, "what somebody bought", in: :till
+      define :poster, "a poster"
+      action :sell, "to sell", creates: :sale, by: :clerk
+      action :hang, "to hang", creates: :poster, by: :clerk
+      scenario :serve, :clerk, "to serve somebody", status: :in_progress do
+        step :clerk, :sell
+      end
+      scenario :decorate, :clerk, "to make it nice", status: :draft do
+        step :clerk, :hang
+      end
+      question "Is it nice?", about: :shop
+      question "Which wall?", about: :poster, recommended: "the left one", because: "it is empty"
+      question "Who counts?", about: [:sale, :poster], assumed: "the clerk"
+    SPEC
+    status, prose = read(book)["status"], book.status
+    assert_equal %w[assumed questions in_progress drafts], status.keys
+    assert_equal [["Who counts?", ["serve"], ["decorate"]]],
+                 status["assumed"].map { it.values_at("text", "in_progress", "drafts") }
+    assert_equal [["Which wall?", [], ["decorate"], "the left one", "it is empty"], ["Is it nice?", [], [], nil, nil]],
+                 status["questions"].map { it.values_at("text", "in_progress", "drafts", "recommended", "because") }
+    assert_equal [["serve", "clerk", "to serve somebody", ["Who counts?"], 13]],
+                 status["in_progress"].map { [*it.values_at("name", "hero", "text"), it["questions"].map { |q| q["text"] },
+                                              it["at"]["line"]] }
+    assert_equal [["decorate", ["Which wall?", "Who counts?"]]],
+                 status["drafts"].map { [it["name"], it["questions"].map { |q| q["text"] }] }
+    places = [*status["assumed"], *status["questions"]].map { prose.index(it["text"]) }
+    assert_equal places.sort, places, "in the order the prose has them"
+    BOOKS.each_value do |book|
+      asked = read(book)["status"].values_at("assumed", "questions").flatten
+      assert_equal book.lines(:question).size, asked.size
+      assert_includes book.status, "Open questions: #{asked.size}"
+    end
+  end
+
+  def test_gaps_hold_every_kind_in_order_with_what_was_found
+    BOOKS.each_value do |book|
+      gaps, prose = read(book)["gaps"], book.gaps_report
+      assert_equal Vademecum::GAPS.map { |kind, label| [kind.to_s, label] }, gaps.map { it.values_at("kind", "label") }
+      assert_equal book.gaps.size, gaps.sum { it["found"].size }
+      gaps.each do |kind|
+        assert_includes prose, "\n#{kind["label"]} (#{kind["found"].size})"
+        kind["found"].each { assert_includes prose, "\n  :#{it["name"]} — #{it["detail"]}   (#{it["at"]["file"]}:#{it["at"]["line"]})" }
+      end
+      assert_equal prose.scan("      question about this name: ").size, gaps.sum { |kind| kind["found"].sum { it["questions"].size } }
+    end
+    door = shop("question \"Who may count it?\", about: :till\n")["gaps"].find { it["kind"] == "open_door" }
+    assert_equal [["till", ["Who may count it?"]]], door["found"].map { [it["name"], it["questions"].map { |q| q["text"] }] }
+  end
+
   def test_names_are_a_list_of_strings
     assert_equal [[], ["a"], %w[a b]], [nil, :a, %i[a b]].map { Plain.names(it) }
   end

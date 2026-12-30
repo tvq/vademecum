@@ -348,6 +348,7 @@ end
 
 require_relative "vademecum/book"
 require_relative "vademecum/gaps"
+require_relative "vademecum/facts"
 require_relative "vademecum/answers"
 require_relative "vademecum/draw"
 require_relative "vademecum/sketch"

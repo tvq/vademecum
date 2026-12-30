@@ -74,7 +74,7 @@ module Vademecum
         scenarios: all(:scenario).map { scenario(it) }, journeys: all(:journey).map { journey(it) },
         rules: all(:rule).map { rule(it) }, limits: all(:limit).map { limit(it) },
         settings: all(:setting).map { setting(it) }, questions: all(:question).map { question(it) },
-        status: {}, gaps: [], covered: {} }
+        status:, gaps: @book.gap_kinds.map { gaps(it) }, covered: {} }
     end
 
     # Where a statement stands: its file below the directory of the spec, and its lines there.
@@ -262,6 +262,30 @@ module Vademecum
       def question(line)
         record(line, text: Plain.text(line.text), recommended: Plain.text(line.opts[:recommended]),
                      assumed: Plain.text(line.opts[:assumed]))
+      end
+
+      # What waits, in the order of status: questions are those without assumed:. Each names the marked scenarios it
+      # stands along the way of, and each marked scenario carries the questions along its way.
+      def status
+        @book.waits => { progress:, drafts:, assumed:, questions: }
+        { assumed: assumed.map { asked(it) }, questions: questions.map { asked(it) },
+          in_progress: progress.map { marked(it) }, drafts: drafts.map { marked(it) } }
+      end
+
+      def asked(it) = { **question(it.line), in_progress: Plain.names(it.progress), drafts: Plain.names(it.drafts) }
+
+      def marked(it)
+        { name: Plain.name(it.line.name), hero: Plain.name(it.line.args[1]), text: Plain.text(it.line.text),
+          questions: it.questions.map { |line| question(line) }, at: position(it.line) }
+      end
+
+      # One kind of gap, also when nothing of it was found.
+      def gaps(kind)
+        found = kind.found.map do |gap|
+          { name: Plain.name(gap.name), detail: Plain.text(gap.detail),
+            questions: @book.asked(gap).map { question(it) }, at: position(gap.line) }
+        end
+        { kind: Plain.name(kind.kind), label: kind.label, found: }
       end
   end
 end
