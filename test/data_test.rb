@@ -438,11 +438,12 @@ class DataTest < Minitest::Test
       setting :credit, "customers may pay later", by: :senior, default: false
       setting :rate, "what a day costs", default: 1.5r
       setting :sign, "what the sign says"
+      setting :mark, "what the mark says", default: nil
     SPEC
     assert_equal [[{ "rational" => [1, 2] }, "attempts", { "amount" => 3, "unit" => "minutes" }], [16, "characters", nil]],
                  data["limits"].map { it.values_at("amount", "unit", "per") }
-    assert_equal [[["senior"], false], [[], { "rational" => [3, 2] }], [[], nil]],
-                 data["settings"].map { it.values_at("by", "default") }
+    assert_equal [[["senior"], false, true], [[], { "rational" => [3, 2] }, true], [[], nil, false], [[], nil, true]],
+                 data["settings"].map { it.values_at("by", "default", "default_stated") }
   end
 
   def test_every_question_is_there
@@ -466,6 +467,52 @@ class DataTest < Minitest::Test
     assert_equal ["\u017C", { "k\uFFFD" => "v\uFFFD" }], data["settings"].drop(1).map { it["default"] }
     assert_equal ["why \uFFFD?", "\uFFFD"], data["questions"].first.values_at("text", "assumed")
     assert_equal [{ "text" => "\uFFFD" }], data["actions"].first["if"]
+  end
+
+  # Against the drawing: the arrows from its start, and the notes at what nothing leads to.
+  def test_where_a_life_starts_and_what_nothing_leads_to_are_what_the_drawing_shows
+    BOOKS.each_value do |book|
+      read(book).values_at("actors", "entities").flatten.each do |entity|
+        drawn = book.draw(:states, entity["name"].to_sym)
+        assert_equal drawn.scan(/^  \[\*\] --> s_(\w+)/).flatten, entity["starts"], entity["name"]
+        assert_equal drawn.scan(/^  note right of s_(\w+): nothing leads here/).flatten, entity["lost"], entity["name"]
+      end
+    end
+  end
+
+  # What `about` says after "Starts as", "These live in it or are its" and "These point at it".
+  def test_what_an_action_creates_it_as_what_it_holds_and_what_points_at_it
+    book = load(<<~'SPEC')
+      define :sale, "what somebody bought", in: :till, of: :clerk do
+        states :open, :closed, :void, :gone
+        states :mood, "how it went", :good, :bad
+        starts_as :void, if: "it is noon"
+        one :clerk
+      end
+      define :receipt, "a slip of paper", in: :sale do
+        one :origin, "the sale it is for", is: :sale
+      end
+      action :sell, "to sell", creates: :sale, by: :clerk, if: [:closed, :bad]
+    SPEC
+    data = read(book)
+    sale, clerk = named(data["entities"], "sale"), data["actors"].first
+    assert_equal [%w[open void closed], %w[gone]], [sale["starts"].sort_by { %w[open void closed].index(it) }, sale["lost"]]
+    at = { "file" => "main.rb", "line" => 18, "last_line" => 18 }
+    assert_equal [{ "value" => "closed", "action" => "sell", "at" => at }, { "value" => "bad", "action" => "sell", "at" => at }],
+                 sale["created_as"]
+    assert_includes book.about(:sale), ":closed (:sell may create it so); :bad (:sell may create it so)"
+    assert_equal [%w[define receipt]], sale["held"].map { it.values_at("word", "name") }
+    assert_equal [["receipt", "one", "origin"]], sale["linked"].map { it.values_at("entity", "word", "name") }
+    assert_equal [["sale"], [%w[sale one clerk]]],
+                 [clerk["held"].map { it["name"] }, clerk["linked"].map { it.values_at("entity", "word", "name") }]
+    BOOKS.each_value do |book|
+      read(book).values_at("actors", "entities").flatten.each do |entity|
+        prose = book.about(entity["name"].to_sym)
+        assert_equal syms(entity["held"].map { it["name"] }), prose[/^These live in it or are its: (.*)$/, 1].to_s
+        links = entity["linked"].map { ":#{it["entity"]} (#{it["word"]} :#{it["name"]})" }
+        assert_equal links.join(", "), prose[/^These point at it: (.*)$/, 1].to_s
+      end
+    end
   end
 
   def test_names_are_a_list_of_strings

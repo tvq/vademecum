@@ -61,9 +61,8 @@ module Vademecum
       # What lives in the thing (in:), is its (of:), or points at it (one, also optional): deleting the thing leaves it
       # without it. What has a many of the thing does not depend on it: any number, also none, still holds.
       def dependents(thing)
-        held = lines(:place, :define).select { [*Vademecum.list(it.opts[:in]), *Vademecum.list(it.opts[:of])].include?(thing) }
-        linked = lines(:one).select { target(it) == thing }.map { it.within }
-        (held + linked).map(&:name).uniq - [thing]
+        linked = linked_to(thing).select { it.word == :one }.map(&:within)
+        (held_by(thing) + linked).map(&:name).uniq - [thing]
       end
 
       def one_sided

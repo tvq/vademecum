@@ -117,8 +117,25 @@ module Vademecum
           states: life.flat_map { |states| listed(states, at: position(states)) },
           starts_as: inner(line, :starts_as).map { record(it, value: Plain.name(it.name), **conditions(it, line.name)) },
           features: features.map { named(it, values: listed(it)) }, flags: inner(line, :flag).map { named(it) },
+          **life(line), created_as: @book.created_as(line).map { |value, maker| created(value, maker) },
           transitions: @book.moves_of(line).map { transition(it) },
-          touching: CRUD.to_h { |verb| [verb, @book.touching(verb, line.name).map { touch(it) }] } }
+          touching: CRUD.to_h { |verb| [verb, @book.touching(verb, line.name).map { touch(it) }] },
+          held: @book.held_by(line.name).map { { word: Plain.name(it.word), name: Plain.name(it.name), at: position(it) } },
+          linked: @book.linked_to(line.name).map { linked(it) } }
+      end
+
+      # Where the life may start, the initial state first, and the states that nothing leads to, as its drawing has them.
+      def life(line)
+        life = @book.life_of(line)
+        { starts: Plain.names(life&.starts), lost: Plain.names(life&.lost) }
+      end
+
+      def created(value, maker) = { value: Plain.name(value), action: Plain.name(maker.name), at: position(maker) }
+
+      # A one or a many of another entity that leads to this one.
+      def linked(line)
+        { entity: Plain.name(line.within.name), word: Plain.name(line.word), name: Plain.name(line.name),
+          at: position(line) }
       end
 
       # target is the entity it leads to: that under is:, or the one a bare name names; nil for information.
@@ -236,7 +253,11 @@ module Vademecum
                     per: ({ amount: Plain.value(per), unit: Plain.name(time) } if time))
       end
 
-      def setting(line) = named(line, by: Plain.names(line.opts[:by]), default: Plain.value(line.opts[:default]))
+      # default is nil also when the spec says nothing of it: default_stated tells the two apart.
+      def setting(line)
+        named(line, by: Plain.names(line.opts[:by]), default: Plain.value(line.opts[:default]),
+                    default_stated: line.opts.key?(:default))
+      end
 
       def question(line)
         record(line, text: Plain.text(line.text), recommended: Plain.text(line.opts[:recommended]),

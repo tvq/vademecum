@@ -357,16 +357,13 @@ module Vademecum
       # creates it says the new one is, where that is not the initial one.
       def starts(entity)
         lists = inner(entity, :states)
-        later = lists.flat_map { listed(it) } - lists.map { initial(it) }
         shown = lists.map { life?(it) ? ":#{initial(it)}" : ":#{initial(it)} (feature :#{it.name})" }
         said = ->(condition) { condition.is_a?(Symbol) ? "if :#{entity.name} is :#{condition}" : condition_text(condition, entity) }
         other = inner(entity, :starts_as).reject { bare?(it) }.map do |line|
           found = [*Vademecum.list(line.opts[:if]).map(&said), *except(Vademecum.list(line.opts[:unless]).map(&said))]
           ":#{line.name} (#{found.join(", ")})"
         end
-        made = creating(entity.name).flat_map do |maker|
-          (given(maker) & later).map { ":#{it} (:#{maker.name} may create it so)" }
-        end
+        made = created_as(entity).map { |value, maker| ":#{value} (:#{maker.name} may create it so)" }
         shown.empty? ? [] : ["Starts as: #{[*shown, *other, *made].join("; ")}"]
       end
 
@@ -450,8 +447,8 @@ module Vademecum
           "#{WHO[key]}: #{found.empty? ? (key == :on ? "-" : "not stated") : found.join("; ")}"
         end
         place = place_of(name)
-        held = lines(:place, :define).select { it.opts.values_at(:in, :of).flatten.include?(name) }
-        linked = lines(:one, :many).select { target(it) == name }.map { ":#{it.within.name} (#{it.word} :#{it.name})" }
+        held = held_by(name)
+        linked = linked_to(name).map { ":#{it.within.name} (#{it.word} :#{it.name})" }
         [*out, *("Access: only those who belong to :#{place} (#{door_text(place)})" if place && place != name),
          *("These live in it or are its: #{syms(held.map(&:name))}" if held.any?),
          *("These point at it: #{linked.join(", ")}" if linked.any?)]
