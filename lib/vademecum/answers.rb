@@ -135,6 +135,11 @@ module Vademecum
       Along.new(events:, rules:, questions: about.([:question]))
     end
 
+    # Where a rule comes from: a sentence as it is written, anything else as the spec writes it.
+    def source(rule)
+      Vademecum.list(rule.opts[:source]).map { it.is_a?(String) ? it : Vademecum.literal(it) }.join(", ")
+    end
+
     # The areas a scenario or a journey goes through: its own, those of its scenarios, those of the actions of its steps.
     # None: it is about the whole product.
     def areas_of(line) = [line, *parts_of(line), *doings_of(line)].filter_map(&:area).uniq
@@ -311,11 +316,6 @@ module Vademecum
         return [] unless key
 
         ["#{key}: #{question.opts[key]}", *("because: #{question.opts[:because]}" if question.opts[:because])]
-      end
-
-      # Where a rule comes from: a sentence as it is written, anything else as the spec writes it.
-      def source(rule)
-        Vademecum.list(rule.opts[:source]).map { it.is_a?(String) ? it : Vademecum.literal(it) }.join(", ")
       end
 
       # How much a limit is, and per how long, in words: "3 requests per 15 minutes", "0.5 hours per 1 day".

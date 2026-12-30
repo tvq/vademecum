@@ -161,8 +161,10 @@ class DataTest < Minitest::Test
                    "at" => { "file" => "main.rb", "line" => 15, "last_line" => 16 } }, marked)
     assert_equal ["deletes", "sale", ["open"]], thrown.values_at("verb", "entity", "only")
     question = serve["along"]["questions"].first
-    assert_equal ["Who counts the money?", nil, "the clerk", nil, "nobody said", ["sale"]],
-                 question.values_at("text", "recommended", "assumed", "within", "because", "about")
+    assert_equal({ "text" => "Who counts the money?", "recommended" => nil, "assumed" => "the clerk",
+                   "because" => "nobody said", "about" => ["sale"], "area" => nil,
+                   "at" => { "file" => "main.rb", "line" => 27, "last_line" => 27 } }, question)
+    assert_equal [question], data["questions"]
     assert_equal ["day", "junior", "to get through a day", %w[idle serve]],
                  data["journeys"].first.values_at("name", "hero", "text", "through")
   end
@@ -357,6 +359,115 @@ class DataTest < Minitest::Test
                  sale["touching"]["changes"].map { [*it.values_at("word", "name", "said_by"), it["at"]["line"]] }
   end
 
+  # Every statement of both examples, and of a spec that says every word, by its file and lines.
+  def test_nothing_said_is_lost
+    every = <<~'SPEC'
+      product :fair, "a village fair"
+      external :band, "somebody who plays"
+      actor :host, "somebody who runs the fair" do
+        one    :badge, "a badge"
+        many   :tent
+        states :fresh, :tired
+        states :hat, "what they wear", :red, :blue
+        starts_as :blue
+        flag   :late, "came late"
+        role   :chief, "the first of the hosts"
+      end
+      place :field, "where the fair is" do
+        accessed_by :host
+        kinds :dry, :wet
+        flag  :full, "nobody else fits"
+      end
+      define :tent, "a tent", in: :field
+      action :pitch, "to pitch a tent", creates: :tent do
+        allow :chief
+        never if: "it storms"
+        effect "it stands"
+      end
+      event :storm, "a storm comes", changes: :host, to: :tired
+      scenario :open, :host, "to open the fair" do
+        step :chief, :pitch
+      end
+      journey :summer, :host, "to get through a summer", through: [:open]
+      rule :price, "what a tent costs" do
+        formula ->(days:) { days * 2 }
+        example days: 1, gives: 2
+      end
+      limit :tents, "tents on the field", 9, :requests
+      setting :music, "there is music"
+      question "Who pays the band?"
+    SPEC
+    words = in_a_directory("main.rb" => every, "stalls.rb" => %(area :stalls, "what is sold"\neffect :pitch, "a stall opens"\n)) do |dir|
+      book = Vademecum.load(dir)
+      assert_empty lost(book)
+      book.said.map(&:word).uniq
+    end
+    assert_empty Vademecum::WORDS - words, "words the spec above does not say"
+    BOOKS.each { |name, book| assert_empty lost(book), name }
+  end
+
+  def test_a_rule_carries_its_formula_as_written_and_its_examples
+    vat = read(BOOKS[:accounting])["rules"].first
+    assert_equal ["vat", "the VAT amount on an invoice line", "the VAT act", ["invoice"]],
+                 vat.values_at("name", "text", "source", "about")
+    assert_equal ["formula ->(net:, rate:) { (net * rate).round(2) }"], vat["formulas"].map { it["text"] }
+    assert_equal [{ "net" => { "rational" => [99, 100] }, "rate" => { "rational" => [23, 100] } }, { "rational" => [23, 100] }],
+                 vat["examples"].last.values_at("inputs", "gives")
+  end
+
+  def test_a_formula_over_several_lines_is_there_whole_and_an_example_keeps_its_reason
+    rule = shop(<<~'SPEC')["rules"].first
+      rule :price, "what a cart costs", about: :till do
+        formula ->(items:) {
+          items * 2   # two — for each
+        }
+        example items: 3, gives: 6, because: "the owner said so", about: :till
+      end
+    SPEC
+    assert_equal "formula ->(items:) {\n    items * 2   # two — for each\n  }", rule["formulas"].first["text"]
+    assert_equal [10, 12], rule["formulas"].first["at"].values_at("line", "last_line")
+    assert_equal [{ "items" => 3 }, 6, "the owner said so", ["till"]],
+                 rule["examples"].first.values_at("inputs", "gives", "because", "about")
+    assert_nil rule["source"]
+  end
+
+  def test_limits_and_settings
+    data = shop(<<~'SPEC')
+      limit :tries, "tries at the lock", 0.5r, :attempts, per: [3, :minutes], about: :till
+      limit :size, "a note", 16, :characters
+      setting :credit, "customers may pay later", by: :senior, default: false
+      setting :rate, "what a day costs", default: 1.5r
+      setting :sign, "what the sign says"
+    SPEC
+    assert_equal [[{ "rational" => [1, 2] }, "attempts", { "amount" => 3, "unit" => "minutes" }], [16, "characters", nil]],
+                 data["limits"].map { it.values_at("amount", "unit", "per") }
+    assert_equal [[["senior"], false], [[], { "rational" => [3, 2] }], [[], nil]],
+                 data["settings"].map { it.values_at("by", "default") }
+  end
+
+  def test_every_question_is_there
+    BOOKS.each_value do |book|
+      assert_equal book.lines(:question).map { [it.text, it.opts[:recommended], it.opts[:assumed]] },
+                   read(book)["questions"].map { it.values_at("text", "recommended", "assumed") }
+    end
+  end
+
+  # Bytes that are no UTF-8, wherever a spec may say them, are replaced; json would stop at them.
+  def test_text_that_is_not_utf_8_never_stops_the_document
+    data = shop(<<~'SPEC')
+      rule :odd, "bro\xFFken", because: "\xC3 half", source: "a\xFFb"
+      setting :deep, "far down", default: (1..150).reduce("\xFF") { |held, _| [held] }
+      setting :raw, "bytes", default: "\xC5\xBC".b
+      question "why \xFF?", assumed: "\xFF"
+      action :stop, "to stop", on: :till, by: :clerk, if: "\xFF"
+      setting :pair, "a pair", default: { "k\xFF" => "v\xFF" }
+    SPEC
+    assert_equal ["bro\uFFFDken", "\uFFFD half", "a\uFFFDb"], data["rules"].first.values_at("text", "because", "source")
+    assert_equal ["\u017C", { "k\uFFFD" => "v\uFFFD" }], data["settings"].drop(1).map { it["default"] }
+    assert_equal ["why \uFFFD?", "\uFFFD"], data["questions"].first.values_at("text", "assumed")
+    assert_equal [{ "text" => "\uFFFD" }], data["actions"].first["if"]
+  end
+
   def test_names_are_a_list_of_strings
     assert_equal [[], ["a"], %w[a b]], [nil, :a, %i[a b]].map { Plain.names(it) }
   end
@@ -431,7 +542,7 @@ class DataTest < Minitest::Test
   end
 
   private
-    def read(book) = JSON.parse(book.data)
+    def read(book) = JSON.parse(book.data, max_nesting: false)
     def named(records, name) = records.find { it["name"] == name }
     def syms(names) = names.map { ":#{it}" }.join(", ")
 
@@ -447,11 +558,29 @@ class DataTest < Minitest::Test
       end
     end
 
-    def shop(more) = read(load(more))
-    def load(more)
+    # The statements whose position no record of the document has.
+    def lost(book)
+      found = positions(read(book))
+      book.said.reject { found.include?({ "file" => book.path_of(it), "line" => it.line, "last_line" => it.last_line }) }
+          .map(&:to_s)
+    end
+
+    def positions(value)
+      case value
+      when Hash  then [*([value["at"]] if value["at"]), *value.values.flat_map { positions(it) }]
+      when Array then value.flat_map { positions(it) }
+      else []
+      end
+    end
+
+    # The document is made while the files are there: a formula is quoted from its file.
+    def shop(more) = in_a_directory("main.rb" => SHOP + more) { read(Vademecum.load(it)) }
+    def load(more) = in_a_directory("main.rb" => SHOP + more) { Vademecum.load(it) }
+
+    def in_a_directory(files)
       Dir.mktmpdir("vademecum-data") do |dir|
-        File.write(File.join(dir, "main.rb"), SHOP + more)
-        Vademecum.load(dir)
+        files.each { |name, text| File.write(File.join(dir, name), text) }
+        yield dir
       end
     end
 

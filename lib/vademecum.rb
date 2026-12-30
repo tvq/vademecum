@@ -49,10 +49,12 @@ module Vademecum
     def at   = "#{File.basename(file)}:#{line}"
     def to_s = "#{source}   (#{at})"
 
-    # The statement as it reads in the spec. A formula is code, so it is quoted from the file, read as UTF-8 as Ruby
-    # reads the file itself, whatever the locale says.
+    # The lines it takes, quoted from the file, read as UTF-8 as Ruby reads the file itself, whatever the locale says.
+    def code = File.readlines(file, encoding: Encoding::UTF_8)[(line - 1)..(last_line - 1)].join
+
+    # The statement as it reads in the spec. A formula is code, so it is its first line as it is written.
     def source
-      return File.readlines(file, encoding: Encoding::UTF_8)[line - 1].strip if word == :formula
+      return code.lines.first.strip if word == :formula
 
       plain = FREE.include?(word) ? args - opts.keys : args
       "#{word} #{[*plain.map { Vademecum.literal(it) }, *opts.map { "#{_1}: #{Vademecum.literal(_2)}" }].join(", ")}"
