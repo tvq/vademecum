@@ -146,29 +146,31 @@ module Vademecum
 
       def state_called(state) = state ? state.to_s : "any state"   # nil: the box of the drawing for any state
 
-      # What lives where, as an indented tree: an area holds what it defines. Under each entity, the ties that leave
-      # it: ──▶ what it has or lives in, ┄┄▶ whose it is or what it belongs to; a tie from an entity that is not drawn
-      # stands last, with its name.
+      # What lives where, as an indented tree: an area holds what it defines. Beside each entity, what it lives in
+      # and whose it is; under it, the ties that leave it: ──▶ what it has, ┄┄▶ what it belongs to; a tie from an
+      # entity that is not drawn stands last, with its name.
       def tree(scope)
         map   = chart_of(scope)
         drawn = map.areas.flat_map(&:last).map(&:name)
         rows  = [*map.areas.flat_map do |area, found|
           deep  = area ? 1 : 0
           items = found.flat_map do |line|
-            [*hang("  " * deep, called(line)), *map.ties.select { it[0] == line.name }.flat_map { tie(it, deep + 1) }]
+            [*hang("  " * deep, called(line), deep * 2 + 4),
+             *map.ties.select { it[0] == line.name }.flat_map { tie(it, deep + 1) }]
           end
           area ? ["#{area} (area)", *items] : items
         end, *map.ties.reject { drawn.include?(it[0]) }.flat_map { tie(it, 0, named: true) }]
         rows.empty? ? "not stated: nothing lives in :#{(scope || lines(:product).first).name}" : rows.join("\n")
       end
 
-      # An entity on the map: an actor with its roles, a place, a thing; the drawing tells them apart by their shape.
+      # An entity on the map: an actor with its roles, a place, a thing; then its marks.
       def called(line)
-        case line.word
-        when :actor then "#{line.name} (actor)#{roles(line.name).then { " as #{it.join(", ")}" if it.any? }}"
-        when :place then "#{line.name} (place)"
-        else line.name.to_s
-        end
+        name = case line.word
+               when :actor then "#{line.name} (actor)#{roles(line.name).then { " as #{it.join(", ")}" if it.any? }}"
+               when :place then "#{line.name} (place)"
+               else line.name.to_s
+               end
+        [name, *(marks(line).join(", ") if marks(line).any?)].join(" — ")
       end
 
       def tie((from, to, label, dotted), depth, named: false)

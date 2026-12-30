@@ -128,26 +128,30 @@ module Vademecum
       def stateless(entity) = "not stated: :#{entity.name} has no states"
 
       # What lives where, whose it is and what it has: the whole product, one area or one place. An area is a box
-      # around what it defines, wherever that lives.
+      # around what it defines, wherever that lives. What a thing shown lives in and whose it is are shown too, named
+      # by its marks and not by a tie.
       def chart_of(scope)
         all   = lines(*ENTITY)
         homes = scope&.word == :area ? lines(:place).select { it.area == scope.name }.map(&:name) : [scope&.name]
         mine  = all.select { scope.nil? || it.area == scope.name || homes.include?(place_of(it.name)) }
         edges = mine.flat_map { ties(it) }
-        shown = all.select { |line| mine.include?(line) || edges.any? { it[1] == line.name } }
+        named = [*mine.flat_map { Vademecum.list(it.opts[:in]) }.reject { sort(it) == :place },
+                 *mine.flat_map { Vademecum.list(it.opts[:of]) }, *edges.map { it[1] }]
+        shown = all.select { mine.include?(it) || named.include?(it.name) }
         shown |= shown.filter_map { place_of(it.name) }.map { intro(it) }
         Chart.new(areas: shown.group_by(&:area).to_a, ties: edges.uniq)
       end
 
-      # The lines that leave an entity: what it lives in, whose it is, what it has.
+      # What stands under the name of an entity on the map: what it lives in (in:) and whose it is (of:), as written.
+      def marks(line) = %i[in of].flat_map { |word| Vademecum.list(line.opts[word]).uniq.map { "#{word} #{it}" } }
+
+      # The lines of an entity: what it has, and who belongs to it.
       def ties(line)
-        home = Vademecum.list(line.opts[:in]).map { [line.name, it, "in", false] }
-        of   = Vademecum.list(line.opts[:of]).map { [line.name, it, "of", true] }
         has  = inner(line).select { %i[one many].include?(it.word) && target(it) }
           .map { [line.name, target(it), [it.word, *(it.name if it.text)].join(" "), false] }
         open = inner(line, :accessed_by).reject { it.opts[:through] }
           .flat_map { |door| door.args.map { [it, line.name, "belongs", true] } }
-        [*home, *of, *has, *open].select { |_, to, *| intro(to) }
+        [*has, *open].select { |_, to, *| intro(to) }
       end
 
       # Who may do what: one column per actor or role, one row per action, [action, cells] with a cell "yes", "if" or
@@ -228,11 +232,11 @@ module Vademecum
          end].join("\n")
       end
 
-      # An entity on the map: its name and, each on a row of its own, what the map marks on it.
+      # An entity on the map: its name and, each on a row of its own, that it is a place, its roles and its marks.
       def node(line)
         played = line.word == :actor ? roles(line.name) : []
-        label  = [line.name, *("place" if line.word == :place), *("as #{played.join(", ")}" if played.any?)]
-                 .map { inert(it) }.join("<br/>")
+        label  = [line.name, *("place" if line.word == :place), *("as #{played.join(", ")}" if played.any?),
+                  *marks(line)].map { inert(it) }.join("<br/>")
         "  n_#{ident(line.name)}#{line.word == :actor ? %((["#{label}"])) : %(["#{label}"])}"
       end
 

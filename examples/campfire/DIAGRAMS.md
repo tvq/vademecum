@@ -16,23 +16,23 @@ flowchart LR
     n_webhook["webhook"]
   end
   subgraph a_conversation["conversation"]
-    n_message["message"]
+    n_message["message<br/>in room"]
     n_mention["mention"]
     n_attachment["attachment"]
     n_sound["sound"]
-    n_boost["boost"]
+    n_boost["boost<br/>in message"]
     n_custom_emoji["custom_emoji"]
   end
   subgraph a_identity["identity"]
-    n_session["session"]
+    n_session["session<br/>of user"]
     n_sign_in_link["sign_in_link"]
   end
   subgraph a_notifications["notifications"]
-    n_push_subscription["push_subscription"]
+    n_push_subscription["push_subscription<br/>of user"]
   end
   subgraph a_rooms["rooms"]
     n_room["room<br/>place"]
-    n_membership["membership"]
+    n_membership["membership<br/>in room<br/>of user"]
   end
   subgraph a_search["search"]
     n_query["query"]
@@ -42,12 +42,6 @@ flowchart LR
     n_join_code["join_code"]
     n_import["import"]
   end
-  n_message -- "in" --> n_room
-  n_boost -- "in" --> n_message
-  n_session -. "of" .-> n_user
-  n_push_subscription -. "of" .-> n_user
-  n_membership -- "in" --> n_room
-  n_membership -. "of" .-> n_user
   n_account -- "one" --> n_join_code
 ```
 

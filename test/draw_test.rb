@@ -36,7 +36,8 @@ class DrawTest < Minitest::Test
     place :"stall\"]\r\n  style n_x fill:red", "a stall" do
       accessed_by :"buyer\n  click p_buyer href \"https://e.x/b\""
     end
-    define :"order;\u2028classDef x fill:red", "what was bought", in: :"stall\"]\r\n  style n_x fill:red" do
+    define :"order;\u2028classDef x fill:red", "what was bought", in: :"stall\"]\r\n  style n_x fill:red",
+           of: :"buyer\n  click p_buyer href \"https://e.x/b\"" do
       one :"payer\n  %%{init: {}}%%", "who pays", is: :"buyer\n  click p_buyer href \"https://e.x/b\""
       states "open\n  [*] --> s_x": "open", "</pre>": "paid", "lost\n  click s_x href \"https://e.x/n\"": "lost"
     end
@@ -73,10 +74,13 @@ class DrawTest < Minitest::Test
   SYNTAX = <<~'SPEC'
     product :shop, "a shop"
     actor :buyer, "somebody who buys"
+    actor :"direction TB", "an actor named as a direction"
     define :"`bold`", "a thing named as a Markdown string"
     define :"$$\\color{red}{\\Huge X}$$", "a thing named as math"
     define :"fa:fa-car", "a thing named as an icon"
     define :"a direction LR b", "a thing whose name holds a direction"
+    define :box, "a thing whose marks are all of these",
+           in: [:"`bold`", :"$$\\color{red}{\\Huge X}$$", :"fa:fa-car", :"a direction LR b"], of: :"direction TB"
     define :order, "what was bought" do
       states open: "open", paid: "paid", "go direction lr": "a direction", "x [[choice]]": "a choice"
     end
@@ -231,6 +235,41 @@ class DrawTest < Minitest::Test
     assert_includes BOOKS.last.draw(:map), %(n_invoice -- "one buyer" --> n_customer)
   end
 
+  def test_where_a_thing_lives_and_whose_it_is_stand_under_its_name
+    whole = CAMPFIRE.draw(:map)
+    ["message<br/>in room", "boost<br/>in message", "membership<br/>in room<br/>of user", "session<br/>of user"]
+      .each { assert_includes whole, %(["#{it}"]) }
+    assert_equal ['  n_account -- "one" --> n_join_code'], whole.lines(chomp: true).grep(/-->|\.->/)
+    assert_includes BOOKS.last.draw(:map), %(n_access["access<br/>in company<br/>of owner<br/>of accountant"])
+    refute_match(/"(?:in|of)"/, every_drawing(BOOKS.last).join, "no arrow for in: or of:")
+  end
+
+  # A place in a place, a list of homes and a name written twice; what is let into a place still belongs by an arrow.
+  def test_every_home_is_a_mark_once
+    map = tiny(<<~SPEC).draw(:map)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      place :store, "a store" do
+        accessed_by :buyer
+      end
+      place :shelf, "a shelf", in: :store do
+        accessed_by :buyer
+      end
+      define :jar, "a jar", in: [:shelf, :store, :shelf], of: [:buyer, :buyer]
+    SPEC
+    assert_includes map, %(n_shelf["shelf<br/>place<br/>in store"])
+    assert_includes map, %(n_jar["jar<br/>in shelf<br/>in store<br/>of buyer"])
+    assert_equal ['  n_buyer -. "belongs" .-> n_store', '  n_buyer -. "belongs" .-> n_shelf'],
+                 map.lines(chomp: true).grep(/-->|\.->/)
+  end
+
+  # Whose a thing is and what it lives in are on the map of its area too, though no arrow leads there.
+  def test_the_things_named_by_a_mark_are_drawn
+    drawn = ->(name) { CAMPFIRE.draw(:map, name).scan(/^ +n_(\w+)[\[(]/).flatten.sort }
+    assert_equal %w[session sign_in_link user], drawn.(:identity)
+    assert_equal %w[boost membership message room user], drawn.(:room)
+  end
+
   # An area says what it defines, also when all of it lives in a place of another area.
   def test_an_area_whose_things_all_live_elsewhere_keeps_its_box
     book = tiny(<<~SPEC, <<~AREA)
@@ -350,7 +389,7 @@ class DrawTest < Minitest::Test
     all = drawn.join("\n")
     ["#lt;a href=https://e.x/s#gt;", "#lt;b#gt;now#lt;/b#gt;", "#37;%{init:", "#lt;/pre#gt;", "pay link p_x: Home",
      "as post   link p_shop: Home", "… and 1 more: about pay   link p_x: Home",
-     %(["zone#lt;i#gt;   click a_z href)]
+     %(["zone#lt;i#gt;   click a_z href), "<br/>in stall#quot;]   style n_x fill:red<br/>of buyer   click p_buyer href"]
       .each { assert_includes all, it, "a name or a sentence stands as text" }
     assert_match(/^  note right of s__\h+: nothing leads here$/, all)
     drawn_once = drawn.first.scan(/^ +(n_\w+)[\[(]/).flatten
@@ -364,7 +403,9 @@ class DrawTest < Minitest::Test
     all = drawn.join("\n")
     ["#96;bold#96;", "#96;fast#96; $#8288;$\\Huge", "fa:#8288;fa-bolt", "$#8288;$\\color{red}{\\Huge X}$#8288;$",
      "fa:#8288;fa-car", "a directio#110; LR b", "go directio#110; lr", "turn directio#110; RL", "x #91;[choice]]",
-     "directio#110; TB, and", "DIRECTIO#78; BT", "to look, directio#110; RL"]
+     "directio#110; TB, and", "DIRECTIO#78; BT", "to look, directio#110; RL",
+     '["box<br/>in #96;bold#96;<br/>in $#8288;$\color{red}{\Huge X}$#8288;$<br/>in fa:#8288;fa-car' \
+     '<br/>in a directio#110; LR b<br/>of directio#110; TB"]']
       .each { assert_includes all, it, "a name or a sentence stands as text" }
   end
 
