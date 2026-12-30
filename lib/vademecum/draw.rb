@@ -171,7 +171,7 @@ module Vademecum
         rows = lines(:action).map do |doing|
           [doing, columns.map do |who|
             mine = permits_for(doing, who)
-            mine.empty? ? "" : (mine.any? { it.ifs.empty? && it.unlesses.empty? } ? "yes" : "if")
+            mine.empty? ? "" : (mine.any?(&:bare?) ? "yes" : "if")
           end]
         end
         [columns, rows]
