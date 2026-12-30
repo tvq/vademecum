@@ -147,14 +147,17 @@ class SketchTest < Minitest::Test
         ┄┄belongs┄┄▶ store
         ┄┄belongs┄┄▶ desk
       store (place)
-        order
-          ┄┄of┄┄▶ buyer
-          ──one──▶ basket
-        basket
+      order
+        ──in──▶ store
+        ┄┄of┄┄▶ buyer
+        ──one──▶ basket
+      basket
+        ──in──▶ store
       care (area)
         desk (place)
-          complaint
-            ┄┄of┄┄▶ buyer
+        complaint
+          ──in──▶ desk
+          ┄┄of┄┄▶ buyer
     TEXT
   end
 
@@ -166,8 +169,9 @@ class SketchTest < Minitest::Test
       buyer (actor)
       care (area)
         desk (place)
-          complaint
-            ┄┄of┄┄▶ buyer
+        complaint
+          ──in──▶ desk
+          ┄┄of┄┄▶ buyer
       seller ┄┄belongs┄┄▶ desk
     TEXT
     assert_equal "not stated: nothing lives in :promotion", book.sketch(:map, :promotion)
@@ -333,9 +337,9 @@ class SketchTest < Minitest::Test
             [[[*drawn.scan("```mermaid"), "the table, drawn without a fence"], drawn.scan(/^\| [^|]* \| `\w+` \|/)],
              [rows.grep(/\A── /), rows.select { |row| actions.any? { row.start_with?("  #{it} ") } }]]
           in [:map, *]                                           # entities, places, areas, ties
-            [[drawn.scan(/^\s+n_\w+\(?\["/), drawn.scan("subgraph n_"), drawn.scan("subgraph a_"),
+            [[drawn.scan(/^\s+n_\w+\(?\["/), drawn.scan(/^\s+n_\w+\["[^"]*?<br\/>place\b/), drawn.scan("subgraph a_"),
               drawn.scan(/ (?:-->|\.->) /)],
-             [rows.grep_v(/▶|\((?:place|area)\)\z/), rows.grep(/\(place\)\z/), rows.grep(/\(area\)\z/), rows.grep(/▶/)]]
+             [rows.grep_v(/▶|\(area\)\z/), rows.grep(/\(place\)\z/), rows.grep(/\(area\)\z/), rows.grep(/▶/)]]
           end
         assert_equal mermaid.map(&:size), sketched.map(&:size), "#{example} #{what}"
       end

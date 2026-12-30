@@ -33,8 +33,7 @@ module Vademecum
     # The life of an entity: its states, where it starts (the initial state first), the moves [from, to, label] with
     # from nil for any state, and the states nothing leads to.
     Life = Data.define(:states, :starts, :moves, :lost)
-    # What lives where: [area or nil, [[entity, what lives in it when it is a place, else nil]]], and the ties
-    # [from, to, label, dotted].
+    # What exists: [area or nil, the entities it defines], and the ties [from, to, label, dotted].
     Chart = Data.define(:areas, :ties)
 
     # One diagram as bare Mermaid text; with no kind, every diagram of the spec as one Markdown document.
@@ -128,8 +127,8 @@ module Vademecum
 
       def stateless(entity) = "not stated: :#{entity.name} has no states"
 
-      # What lives where, whose it is and what it has: the whole product, one area or one place. A place is a box
-      # around what lives in it; an area is a box around its places and around its things that live nowhere.
+      # What lives where, whose it is and what it has: the whole product, one area or one place. An area is a box
+      # around what it defines, wherever that lives.
       def chart_of(scope)
         all   = lines(*ENTITY)
         homes = scope&.word == :area ? lines(:place).select { it.area == scope.name }.map(&:name) : [scope&.name]
@@ -137,15 +136,12 @@ module Vademecum
         edges = mine.flat_map { ties(it) }
         shown = all.select { |line| mine.include?(line) || edges.any? { it[1] == line.name } }
         shown |= shown.filter_map { place_of(it.name) }.map { intro(it) }
-        placed = ->(place) { shown.select { it.word != :place && place_of(it.name) == place.name } }
-        areas  = shown.reject { place_of(it.name) && it.word != :place }.group_by(&:area)
-        Chart.new(areas: areas.map { |area, found| [area, found.map { [it, (placed.(it) if it.word == :place)] }] },
-                  ties: edges.uniq)
+        Chart.new(areas: shown.group_by(&:area).to_a, ties: edges.uniq)
       end
 
-      # The lines that leave an entity: the thing it lives in (when that is no place), whose it is, what it has.
+      # The lines that leave an entity: what it lives in, whose it is, what it has.
       def ties(line)
-        home = Vademecum.list(line.opts[:in]).reject { sort(it) == :place }.map { [line.name, it, "in", false] }
+        home = Vademecum.list(line.opts[:in]).map { [line.name, it, "in", false] }
         of   = Vademecum.list(line.opts[:of]).map { [line.name, it, "of", true] }
         has  = inner(line).select { %i[one many].include?(it.word) && target(it) }
           .map { [line.name, target(it), [it.word, *(it.name if it.text)].join(" "), false] }
@@ -222,12 +218,9 @@ module Vademecum
 
       def chart(scope = nil)
         map = chart_of(scope)
-        box = lambda do |place, inside|
-          [%(  subgraph n_#{ident(place.name)}["#{inert(place.name)}"]), *inside.map { "  #{node(it)}" }, "  end"]
-        end
         ["flowchart LR",
          *map.areas.flat_map do |area, found|
-           body = found.flat_map { |line, inside| line.word == :place ? box.(line, inside) : [node(line)] }
+           body = found.map { node(it) }
            area ? [%(  subgraph a_#{ident(area)}["#{inert(area)}"]), *body.map { "  #{it}" }, "  end"] : body
          end,
          *map.ties.map do |from, to, label, dotted|
@@ -235,11 +228,12 @@ module Vademecum
          end].join("\n")
       end
 
+      # An entity on the map: its name and, each on a row of its own, what the map marks on it.
       def node(line)
-        return %(  n_#{ident(line.name)}["#{inert(line.name)}"]) unless line.word == :actor
-
-        played = roles(line.name).map { inert(it) }
-        %(  n_#{ident(line.name)}(["#{[inert(line.name), *("as #{played.join(", ")}" if played.any?)].join("<br/>")}"]))
+        played = line.word == :actor ? roles(line.name) : []
+        label  = [line.name, *("place" if line.word == :place), *("as #{played.join(", ")}" if played.any?)]
+                 .map { inert(it) }.join("<br/>")
+        "  n_#{ident(line.name)}#{line.word == :actor ? %((["#{label}"])) : %(["#{label}"])}"
       end
 
       def matrix

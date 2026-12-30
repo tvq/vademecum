@@ -146,18 +146,17 @@ module Vademecum
 
       def state_called(state) = state ? state.to_s : "any state"   # nil: the box of the drawing for any state
 
-      # What lives where, as an indented tree: an area holds its places and its things that live in no place, a
-      # place what lives in it. Under each entity, the ties that leave it: ──▶ what it has or lives in, ┄┄▶ whose it
-      # is or what it belongs to; a tie from an entity that is not drawn stands last, with its name.
+      # What lives where, as an indented tree: an area holds what it defines. Under each entity, the ties that leave
+      # it: ──▶ what it has or lives in, ┄┄▶ whose it is or what it belongs to; a tie from an entity that is not drawn
+      # stands last, with its name.
       def tree(scope)
         map   = chart_of(scope)
-        drawn = map.areas.flat_map { |_, found| found.flat_map { |line, inside| [line, *inside] } }.map(&:name)
-        leaf  = lambda do |line, depth|
-          [*hang("  " * depth, called(line)), *map.ties.select { it[0] == line.name }.flat_map { tie(it, depth + 1) }]
-        end
-        rows = [*map.areas.flat_map do |area, found|
+        drawn = map.areas.flat_map(&:last).map(&:name)
+        rows  = [*map.areas.flat_map do |area, found|
           deep  = area ? 1 : 0
-          items = found.flat_map { |line, inside| [*leaf.(line, deep), *inside&.flat_map { leaf.(it, deep + 1) }] }
+          items = found.flat_map do |line|
+            [*hang("  " * deep, called(line)), *map.ties.select { it[0] == line.name }.flat_map { tie(it, deep + 1) }]
+          end
           area ? ["#{area} (area)", *items] : items
         end, *map.ties.reject { drawn.include?(it[0]) }.flat_map { tie(it, 0, named: true) }]
         rows.empty? ? "not stated: nothing lives in :#{(scope || lines(:product).first).name}" : rows.join("\n")

@@ -18,7 +18,7 @@ class DrawTest < Minitest::Test
   # of a line is the text of its label.
   STATEMENT = /\A\ {2,}(?:actor\ p_\w+\ as\ |participant\ p_\w+\ as\ |p_\w+->>p_\w+:\ |
                         Note\ (?:over|right\ of)\ p_\w+:\ |(?:s_\w+|any)\ -->\ s_\w+:\ |note\ right\ of\ s_\w+:\ ).*\z |
-               \A\ {2,}(?:subgraph\ [gna]_\w+\["[^"]*"\]|direction\ TB|end|[jg]_\w+\ -->\ [jg]_\w+|
+               \A\ {2,}(?:subgraph\ [ga]_\w+\["[^"]*"\]|direction\ TB|end|[jg]_\w+\ -->\ [jg]_\w+|
                         [jn]_\w+(?:\["[^"]*"\]|\(\["[^"]*"\]\))|n_\w+\ (?:--\ "[^"]*"\ -->|-\.\ "[^"]*"\ \.->)\ n_\w+|
                         state\ "[^"]*"\ as\ (?:s_\w+|any)|\[\*\]\ -->\ s_\w+)\z/x
   # A spec whose names and sentences try to end their line or their label and add a click, a link, a style, a
@@ -220,14 +220,33 @@ class DrawTest < Minitest::Test
     refute_includes drawn, "any --> s_issued"
   end
 
-  def test_the_map_puts_things_into_their_place_and_places_into_their_area
+  def test_the_map_puts_a_thing_into_the_area_that_defines_it
     whole = CAMPFIRE.draw(:map)
-    assert_match(/subgraph a_rooms\["rooms"\]\n\s+subgraph n_room\["room"\]\n\s+n_message\["message"\]/, whole)
-    assert_includes whole, %(n_membership -. "of" .-> n_user)
+    assert_equal %w[message mention attachment sound boost custom_emoji], boxes(whole)["conversation"]
+    assert_equal %w[room membership], boxes(whole)["rooms"]
+    assert_includes whole, %(n_room["room<br/>place"])
     rooms = CAMPFIRE.draw(:map, :rooms)
-    assert_includes rooms, %(n_message["message"]), "a thing of another area that lives in a place of this one"
-    refute_includes rooms, "n_query"
+    assert_equal({ "conversation" => %w[message boost], "rooms" => %w[room membership] }, boxes(rooms),
+                 "a thing of another area that lives in a place of this one, in the box of its own area")
     assert_includes BOOKS.last.draw(:map), %(n_invoice -- "one buyer" --> n_customer)
+  end
+
+  # An area says what it defines, also when all of it lives in a place of another area.
+  def test_an_area_whose_things_all_live_elsewhere_keeps_its_box
+    book = tiny(<<~SPEC, <<~AREA)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      place :store, "a store" do
+        accessed_by :buyer
+      end
+    SPEC
+      area :till, "where orders are paid"
+      define :order, "what was bought", in: :store
+      define :receipt, "what the buyer takes home", in: :order
+    AREA
+    assert_equal({ "till" => %w[order receipt] }, boxes(book.draw(:map)))
+    assert_equal({ "till" => %w[order receipt] }, boxes(book.draw(:map, :store)))
+    assert_match(/^  n_store\["store<br\/>place"\]$/, book.draw(:map), "a place of no area stands outside every box")
   end
 
   def test_the_album_holds_every_drawing
@@ -334,7 +353,7 @@ class DrawTest < Minitest::Test
      %(["zone#lt;i#gt;   click a_z href)]
       .each { assert_includes all, it, "a name or a sentence stands as text" }
     assert_match(/^  note right of s__\h+: nothing leads here$/, all)
-    drawn_once = drawn.first.scan(/^ +(?:subgraph )?(n_\w+)[\[(]/).flatten
+    drawn_once = drawn.first.scan(/^ +(n_\w+)[\[(]/).flatten
     assert_equal book.lines(:actor, :place, :define).size, drawn_once.uniq.size, "one id for each name on the map"
   end
 
@@ -367,6 +386,12 @@ class DrawTest < Minitest::Test
       refute_match(/[#;]/, text.gsub(/#(?:35|59|quot|lt|gt|\d+);/, ""), "no label ended early")
       decoded = text.gsub(/#(\d+);/) { $1.to_i.chr(Encoding::UTF_8) }
       refute_match(/\$\$|fa[bklrs]?:fa-/, decoded, "no math and no icon once Mermaid has decoded its codes")
+    end
+
+    # The boxes of a map, { area => names of the things in it }, in the order drawn.
+    def boxes(map)
+      map.scan(/^  subgraph a_(\w+)\[.*?\n(.*?)^  end$/m)
+         .to_h { |area, body| [area, body.scan(/^    n_(\w+)/).flatten] }
     end
 
     def tiny(source, area = nil)

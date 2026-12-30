@@ -16,9 +16,11 @@ flowchart LR
     n_webhook["webhook"]
   end
   subgraph a_conversation["conversation"]
+    n_message["message"]
     n_mention["mention"]
     n_attachment["attachment"]
     n_sound["sound"]
+    n_boost["boost"]
     n_custom_emoji["custom_emoji"]
   end
   subgraph a_identity["identity"]
@@ -29,11 +31,8 @@ flowchart LR
     n_push_subscription["push_subscription"]
   end
   subgraph a_rooms["rooms"]
-    subgraph n_room["room"]
-      n_message["message"]
-      n_boost["boost"]
-      n_membership["membership"]
-    end
+    n_room["room<br/>place"]
+    n_membership["membership"]
   end
   subgraph a_search["search"]
     n_query["query"]
@@ -43,9 +42,11 @@ flowchart LR
     n_join_code["join_code"]
     n_import["import"]
   end
+  n_message -- "in" --> n_room
   n_boost -- "in" --> n_message
   n_session -. "of" .-> n_user
   n_push_subscription -. "of" .-> n_user
+  n_membership -- "in" --> n_room
   n_membership -. "of" .-> n_user
   n_account -- "one" --> n_join_code
 ```
