@@ -411,7 +411,7 @@ module Vademecum
           in Hash if condition.size == 1 && condition.values.first.is_a?(Symbol) then nil
           in Hash then "a condition on another thing with a list or with several pairs"
           in :creator if crud_of(doing) == :creates then "if: :creator on the action that creates the thing"
-          in Symbol if names(:setting).include?(condition) && ![true, false].include?(intro(condition).opts[:default])
+          in Symbol if sort(condition) == :setting && ![true, false].include?(intro(condition).opts[:default])
             "a setting whose default is not true or false"
           else nil
           end
@@ -439,7 +439,7 @@ module Vademecum
         case condition
         in :creator then "they did not create it"
         in :own then sort(thing) == :actor ? "it is not about themselves" : "#{new}:#{thing} is not theirs"
-        in Symbol if names(:setting).include?(condition) then "the setting :#{condition} is off"
+        in Symbol if sense(condition, thing).sort == :setting then "the setting :#{condition} is off"
         in Symbol then "#{new}:#{thing} is not :#{condition}#{others(thing, condition)}"
         in Hash then condition.map { |other, value| ":#{other} is not :#{value}#{others(other, value)}" }.join
         end

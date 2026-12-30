@@ -56,7 +56,7 @@ class DataTest < Minitest::Test
     data = read(BOOKS[:campfire])
     assert_equal({ "operator" => [], "guest" => [], "user" => [["member", nil], ["administrator", "member"], ["bot", nil]] },
                  data["actors"].to_h { |actor| [actor["name"], actor["roles"].map { it.values_at("name", "is") }] })
-    clerk = shop["actors"].first
+    clerk = shop("")["actors"].first
     assert_equal({ "name" => "junior", "text" => "a clerk who learns", "is" => nil,
                    "because" => "everybody starts so", "about" => ["till"], "area" => nil,
                    "at" => { "file" => "main.rb", "line" => 3, "last_line" => 3 } }, clerk["roles"].first)
@@ -109,7 +109,7 @@ class DataTest < Minitest::Test
   def test_a_step_for_one_kind_leaves_out_what_follows_for_another
     scenarios = read(BOOKS[:campfire])["scenarios"]
     open, direct = %w[create_open_room start_direct_conversation].map { named(scenarios, it)["steps"].first }
-    assert_equal [[{ "name" => "open" }], [{ "name" => "direct" }]], [open["if"], direct["if"]]
+    assert_equal %w[open direct].map { [term(it, "kind", "room")] }, [open["if"], direct["if"]]
     said = "instead of a second room for the same set of people, the existing one opens"
     assert_equal [false, true], [open, direct].map { |step| step["effects"].any? { it["text"] == said } }
   end
@@ -199,9 +199,9 @@ class DataTest < Minitest::Test
                  issue.values_at("verb", "entity", "from", "to", "by", "if", "unless", "also_outside", "gate")
     edit = named(read(BOOKS[:campfire])["actions"], "edit_room")
     assert_equal [[], "room"], edit.values_at("by", "gate")
-    assert_equal [[["member"], ["administrator"], [{ "name" => "creator" }], false], [["administrator"], [], [], false]],
+    assert_equal [[["member"], ["administrator"], [term("creator", "fixed")], false], [["administrator"], [], [], false]],
                  edit["allow"].map { it.values_at("who", "heirs", "if", "always") }
-    assert_equal [[[{ "name" => "direct" }], [], "the participants agreed to a private conversation, not to one whose " \
+    assert_equal [[[term("direct", "kind", "room")], [], "the participants agreed to a private conversation, not to one whose " \
                                                  "circle someone will later widen", 40]],
                  edit["never"].map { [*it.values_at("if", "unless", "because"), it["at"]["line"]] }
   end
@@ -241,11 +241,55 @@ class DataTest < Minitest::Test
   end
 
   def test_a_condition_is_a_list_of_terms
-    assert_equal [], Plain.terms(nil)
-    assert_equal [{ name: "issued" }], Plain.terms(:issued)
-    assert_equal [{ text: "it rains" }, { name: "own" }], Plain.terms(["it rains", :own])
+    terms = ->(value) { Plain.terms(value) { |name| { sort: "state", entity: "of_#{name}" } } }
+    assert_equal [], terms.(nil)
+    assert_equal [{ name: "issued", sort: "state", entity: "of_issued" }], terms.(:issued)
+    assert_equal [{ text: "it rains" }, { name: "own", sort: "state", entity: "of_own" }], terms.(["it rains", :own])
     assert_equal [{ entity: "invoice", values: %w[issued paid] }, { entity: "user", values: ["active"] }],
-                 Plain.terms({ invoice: %i[issued paid], user: :active })
+                 terms.({ invoice: %i[issued paid], user: :active })
+  end
+
+  # One of each sort, next to the words that who has for it: both come from one decision.
+  def test_a_name_in_a_condition_says_what_it_is_and_whose
+    book = load(<<~'SPEC')
+      setting :credit, "a customer may pay later", by: :senior, default: false
+      define :sale, "what somebody bought", in: :till, of: :clerk do
+        kinds small: "a few things", big: "a cart full"
+        states :open, :closed
+        states :payment, "how it is paid", cash: "in coins", card: "by card"
+        flag :late, "it was made after hours"
+      end
+      action :sell, "to sell", creates: :sale, by: :clerk
+      action :praise, "to praise a clerk", on: :clerk, by: :clerk, if: :junior
+      action :undo, "to undo a sale", deletes: :sale do
+        allow :junior, if: [:open, :small, :card, :late]
+        allow :senior, if: [:credit, :creator], unless: :own
+      end
+    SPEC
+    undo, praise = %w[undo praise].map { named(read(book)["actions"], it)["allow"] }
+    assert_equal [term("open", "state", "sale"), term("small", "kind", "sale"), term("card", "value", "sale"),
+                  term("late", "flag", "sale")], undo[0]["if"]
+    assert_equal [[term("credit", "setting"), term("creator", "fixed")], [term("own", "fixed")]],
+                 undo[1].values_at("if", "unless")
+    assert_equal [term("junior", "role", "clerk")], praise[0]["if"]
+    prose = book.who(:undo)
+    ["if :sale is :open; if :sale is :small; if :sale is :card; if :sale is :late",
+     "if the setting :credit is on; if they created it themselves (:sell); unless :sale is theirs (of:)"]
+      .each { assert_includes prose, it }
+  end
+
+  # Each against the statement that introduces the name.
+  def test_every_name_in_a_condition_of_the_examples_has_its_sort
+    seen = BOOKS.values.flat_map do |book|
+      terms(read(book)).each do |term|
+        name, entity = term.values_at("name", "entity").map { it&.to_sym }
+        local = book.locals(name).find { it.owner == entity }
+        found = local&.sort || (book.sort(name) unless Vademecum::FIXED.include?(name)) || :fixed
+        assert_equal found.to_s, term["sort"], term.inspect
+        assert_equal %w[setting fixed].include?(term["sort"]), entity.nil?, term.inspect
+      end.map { it["sort"] }
+    end
+    assert_operator seen.uniq.size, :>=, 4, seen.tally.inspect
   end
 
   def test_a_free_value_keeps_what_it_is
@@ -268,10 +312,23 @@ class DataTest < Minitest::Test
     def named(records, name) = records.find { it["name"] == name }
     def syms(names) = names.map { ":#{it}" }.join(", ")
 
-    def shop(more = "")
+    def term(name, sort, entity = nil) = { "name" => name, "sort" => sort, "entity" => entity }
+
+    # The terms with a name under every if: and unless: of a document, however deep.
+    def terms(value)
+      case value
+      when Hash
+        value.values_at("if", "unless").compact.flatten.select { it.key?("name") } + value.values.flat_map { terms(it) }
+      when Array then value.flat_map { terms(it) }
+      else []
+      end
+    end
+
+    def shop(more) = read(load(more))
+    def load(more)
       Dir.mktmpdir("vademecum-data") do |dir|
         File.write(File.join(dir, "main.rb"), SHOP + more)
-        read(Vademecum.load(dir))
+        Vademecum.load(dir)
       end
     end
 
