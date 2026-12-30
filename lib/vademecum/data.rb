@@ -1,0 +1,74 @@
+# frozen_string_literal: true
+
+module Vademecum
+  # What a spec says in values that JSON has: a name as a string, a sentence as it is written, and anything else as an
+  # object that says what it is. Each is mapped here by hand: JSON would write whatever it does not know as its to_s.
+  module Plain
+    def self.name(value)  = value&.to_s
+    def self.names(value) = Vademecum.list(value).map(&:to_s)
+
+    # The conditions under if: or unless:, one term each; all of them hold at once, also those of one { … }.
+    def self.terms(value)
+      Vademecum.list(value).flat_map do |condition|
+        case condition
+        when Symbol then [{ name: condition.to_s }]
+        when Hash   then condition.map { |other, is| { entity: other.to_s, values: names(is) } }
+        else [{ text: condition }]
+        end
+      end
+    end
+
+    # A value the spec is free to choose: an amount, a default, an input of an example.
+    def self.value(given)
+      case given
+      when nil, true, false, Integer, String then given
+      when Float    then given.finite? ? given : { ruby: given.inspect }   # JSON has no infinity
+      when Rational then { rational: [given.numerator, given.denominator] }
+      when Symbol   then { name: given.to_s }
+      when Array    then given.map { value(it) }
+      when Hash     then given.to_h { |key, held| [key.to_s, value(held)] }
+      else { ruby: given.inspect }
+      end
+    end
+  end
+
+  class Book
+    # The whole spec as one JSON document, for other programs to read. json is required here, where it is used, so that
+    # no other answer waits for it.
+    def data
+      require "json"
+      JSON.pretty_generate(Records.new(self).to_h)
+    end
+  end
+
+  # The records of the document. They are named with the words of the vocabulary; what they say beyond the statements
+  # is asked of the Book, where the answers in prose take it too. Every key of a record is always there: a list may be
+  # empty, a single value nil.
+  class Records
+    FORMAT = 1   # of the document: it changes when a key goes away or comes to mean something else
+
+    def initialize(book) = @book = book
+
+    def to_h
+      { format: FORMAT, vademecum: VERSION, product: named(all(:product).first), areas: all(:area).map { named(it) },
+        actors: all(:actor).map { actor(it) }, externals: all(:external).map { named(it) }, entities: [],
+        actions: [], events: [], scenarios: [], journeys: [], rules: [], limits: [], settings: [], questions: [],
+        status: {}, gaps: [], covered: {} }
+    end
+
+    # Where a statement stands: its file below the directory of the spec, and its lines there.
+    def position(line) = { file: @book.path_of(line), line: line.line, last_line: line.last_line }
+
+    private
+      def all(word) = @book.lines(word)
+
+      # The record of a statement: what is its own, then what every statement may say, and where it stands.
+      def record(line, **own)
+        { **own, because: line.opts[:because], about: Plain.names(line.opts[:about]), area: Plain.name(line.area),
+          at: position(line) }
+      end
+      def named(line, **own) = record(line, name: Plain.name(line.name), text: line.text, **own)
+
+      def actor(line) = named(line, roles: @book.inner(line, :role).map { named(it, is: Plain.name(it.opts[:is])) })
+  end
+end

@@ -6,7 +6,7 @@
 # The launcher runs with a PATH that holds only stubs written here, so the real mise and ruby are never asked. The
 # program asked in this process gets a cache and a temporary directory of the test's own, so no page is written into
 # the user's.
-# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 43 child processes)
+# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 44 child processes)
 
 require "minitest/autorun"
 require "digest"
@@ -270,13 +270,22 @@ class CliTest < Minitest::Test
     end
   end
 
+  # The launcher starts Ruby without RubyGems: json has to load there too.
+  def test_the_launcher_prints_the_spec_as_json
+    out, err, status = launch("data", EXAMPLE, path: [stubs])
+    assert_equal [0, ""], [status.exitstatus, err]
+    assert_includes called, NO_GEMS
+    assert_equal "accounting", JSON.parse(out).dig("product", "name")
+    assert out.end_with?("}\n"), "one newline at the end"
+  end
+
   # The program: which spec, which names
 
   def test_without_dir_every_command_asks_the_spec_in_vademecum_here
     here = project
     drawings = [[], %w[scenario share], %w[states note], %w[map], %w[map board]]
-    [%w[check], %w[gaps], %w[stats], %w[status], %w[about note], %w[who publish], %w[may writer], %w[scenario share],
-     *["draw", SKETCH].flat_map { |verb| drawings.map { [verb, *it] } }, %w[covered share], %w[covered],
+    [%w[check], %w[gaps], %w[stats], %w[status], %w[data], %w[about note], %w[who publish], %w[may writer],
+     %w[scenario share], *["draw", SKETCH].flat_map { |verb| drawings.map { [verb, *it] } }, %w[covered share], %w[covered],
      [CASES], [CASES, "share"], [CASES, "publish"], [PAGE], [PAGE, "share"]].each do |args|
       code, out, err = ask(*args, here:)
       assert_equal [0, ""], [code, err], args.join(" ")
@@ -378,7 +387,7 @@ class CliTest < Minitest::Test
 
   def test_wrong_usage
     here = project
-    [[], %w[check a b], %w[status a b], %w[about], %w[who a b c], %w[draw scenario], %w[draw states a b c],
+    [[], %w[check a b], %w[status a b], %w[data a b], %w[about], %w[who a b c], %w[draw scenario], %w[draw states a b c],
      %w[draw map a b c], [SKETCH, "scenario"], [SKETCH, "states", "a", "b", "c"], [SKETCH, "map", "a", "b", "c"],
      [CASES, "a", "b", "c"], [PAGE, "a", "b", "c"], %w[frobnicate]].each do |args|
       code, out, err = ask(*args, here:)
@@ -570,8 +579,8 @@ class CliTest < Minitest::Test
   # Every other command answers and writes nothing, here or anywhere.
   def test_no_other_command_writes_a_file
     here = project
-    [%w[check], %w[gaps], %w[stats], %w[status], %w[about note], %w[who publish], %w[may writer], %w[scenario share],
-     %w[draw], [SKETCH], %w[covered], [CASES]].each do |args|
+    [%w[check], %w[gaps], %w[stats], %w[status], %w[data], %w[about note], %w[who publish], %w[may writer],
+     %w[scenario share], %w[draw], [SKETCH], %w[covered], [CASES]].each do |args|
       assert_equal 0, ask(*args, here:).first, args.join(" ")
     end
     assert_empty %w[home cache tmp].select { File.exist?(File.join(@dir, it)) }
