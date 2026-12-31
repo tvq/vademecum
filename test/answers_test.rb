@@ -549,6 +549,29 @@ class AnswersTest < Minitest::Test
                  "Gaps: #{calm.gaps.size}. Details: vademecum gaps DIR.", calm.status
   end
 
+  # A number is printed as it is: a fraction that is a finite decimal as one, any other as the fraction, never rounded;
+  # and in a list, a hash or a range as anywhere else.
+  def test_an_exact_number_is_printed_exactly
+    { "0.23r" => "0.23r", "2r" => "2r", "-1/2r" => "-0.5r", "1/8r" => "0.125r", "1/3r" => "1/3r", "-7/3r" => "-7/3r", "22/7r" => "22/7r",
+      "0.0000001r" => "0.0000001r", "123456789012345678901234567890.5r" => "123456789012345678901234567890.5r", "0r" => "0r",
+      "[1/3r, 0.5r]" => "[1/3r, 0.5r]", "{ net: 1/3r, 0.5r => [2r], \"a b\": 1, \"of\" => {}, :+ => 1 }" => "{net: 1/3r, 0.5r => [2r], \"a b\": 1, \"of\" => {}, \"+\": 1}",
+      "1/2r..3/2r" => "0.5r..1.5r", "1/3r...1" => "1/3r...1", "(1/3r..)" => "1/3r..", "..0.5r" => "..0.5r", "[{ a: 1/2r..1 }]" => "[{a: 0.5r..1}]",
+      "0.5" => "0.5", "3" => "3" }.each do |written, shown|
+      spec = alone(%(product :p, "p"\nsetting :x, "x", default: #{written}\n))
+      assert spec.about(:x).end_with?("default: #{shown}"), "#{written}: #{spec.about(:x)}"
+      range = JSON.parse(spec.data)["settings"].first["default"]
+      assert_equal({ "ruby" => shown }, range) if written.include?("..") && !written.start_with?("[")
+      assert alone(%(product :p, "p"\nsetting :x, "x", default: #{shown}\n)), "what is printed can be written"
+    end
+    { "1/3r, :hours" => "1/3 hours", "0.5r, :hours, per: [1r, :days]" => "0.5 hours per 1 day", "2/3r, :days, per: [4/3r, :days]" => "2/3 days per 4/3 days" }.each do |written, shown|
+      assert_includes alone(%(product :p, "p"\nlimit :x, "x", #{written}\n)).about(:x), "amount: #{shown}"
+    end
+    error = assert_raises(Vademecum::Error) do
+      alone(%(product :p, "p"\nrule :x, "x" do\n  formula ->(a:) { a / 3 }\n  example a: 1r, gives: 0.3333333333333333r\nend\n))
+    end
+    assert_match(/:4: the formula of :x gives 1\/3r, but the example says 0\.3333333333333333r\z/, error.message)
+  end
+
   # The same question said twice on one line: the first line counts what is said. The list has it once when it is along
   # the way of a marked scenario, and twice when it is along none.
   def test_status_counts_a_question_said_twice_on_one_line_twice

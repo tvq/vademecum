@@ -242,20 +242,42 @@ module Vademecum
                   "The spec does not know it. Do not guess and do not add it yourself: ask the owner of the spec.")
     end
 
-    # A value as it reads in a spec. around are the lists it stands in: one that stands in itself, or too deep, is cut.
+    # An exact number as it is, never rounded: a finite decimal as one ("0.23"), any other fraction as it is ("1/3").
+    def exact(number)
+      twos, fives = [2, 5].map { |prime| number.denominator.digits(prime).index(&:nonzero?) }   # how often it is in it
+      places = [twos, fives].max
+      return "#{number.numerator}/#{number.denominator}" unless number.denominator == (2**twos) * (5**fives)
+      return number.numerator.to_s if places.zero?
+
+      digits = (number.abs * (10**places)).to_i.to_s.rjust(places + 1, "0")
+      "#{"-" if number.negative?}#{digits.insert(-places - 1, ".")}"
+    end
+
+    # A value as it reads in a spec. around are the lists and hashes it stands in: one that stands in itself, or too
+    # deep, is cut.
     def literal(value, around = [])
+      return [value.begin, value.end].map { literal(it) unless it.nil? }.join(value.exclude_end? ? "..." : "..") if
+        range?(value)
       return Plain.shown(value) { Plain.faceless?(value) ? Plain.kind(value) : value.inspect } unless
         plain?(value) || Proc === value
 
       case value
-      when Rational then "#{value.denominator == 1 ? value.numerator : value.to_f}r"
+      when Rational then "#{exact(value)}r"
       when Proc     then "->(…) { … }"
-      when Array    # per: [1r, :days], not [(1/1), :days]
-        return "[...]" if around.size == Plain::DEPTH || around.any? { it.equal?(value) }
+      when Array, Hash   # per: [1r, :days], not [(1/1), :days]
+        list = Array === value
+        return list ? "[...]" : "{...}" if around.size == Plain::DEPTH || around.any? { it.equal?(value) }
+        within = [*around, value]
+        return "[#{value.map { literal(it, within) }.join(", ")}]" if list
 
-        "[#{value.map { literal(it, [*around, value]) }.join(", ")}]"
+        "{#{value.map { |key, held| "#{literal_key(key, within)}#{literal(held, within)}" }.join(", ")}}"
       else value.inspect
       end
+    end
+
+    # The key of a hash with what stands after it: "net: ", "\"a b\": " or "\"of\" => ".
+    def literal_key(key, around)
+      Symbol === key ? { key => 0 }.inspect.delete_prefix("{").delete_suffix("0}") : "#{literal(key, around)} => "
     end
 
     private

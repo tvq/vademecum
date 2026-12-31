@@ -349,7 +349,7 @@ module Vademecum
       def ref(line, value, sort)
         words, what = SORTS.fetch(sort)
         Vademecum.list(value).flat_map do |name|
-          next ["#{line.at}: #{name.inspect} is not a name; a symbol goes here"] unless name.is_a?(Symbol)
+          next ["#{line.at}: #{Vademecum.literal(name)} is not a name; a symbol goes here"] unless name.is_a?(Symbol)
           next [] if introduced?(name, words)
 
           ["#{line.at}: :#{name} is not #{what}.#{Vademecum.hint(name, names(*words))}"]
@@ -376,7 +376,7 @@ module Vademecum
       def check(line)
         about = Vademecum.list(line.opts[:about]).reject { known?(it) || (it.is_a?(Symbol) && misnamed?(it)) }
         about.map do
-          next "#{line.at}: about: #{it.inspect} is not a name; a symbol goes here" unless it.is_a?(Symbol)
+          next "#{line.at}: about: #{Vademecum.literal(it)} is not a name; a symbol goes here" unless it.is_a?(Symbol)
 
           "#{line.at}: :#{it} is not a name in the spec.#{Vademecum.hint(it, @intro.keys + locals.map(&:name))}"
         end +
@@ -441,7 +441,7 @@ module Vademecum
       def role(line)
         return [] unless line.opts.key?(:is)
         return single(line, :is, :who) if line.opts[:is].is_a?(Array)
-        return ["#{line.at}: is: #{line.opts[:is].inspect} is not a name; a symbol goes here"] unless
+        return ["#{line.at}: is: #{Vademecum.literal(line.opts[:is])} is not a name; a symbol goes here"] unless
           line.opts[:is].is_a?(Symbol)
 
         among = roles(line.within.name) - [line.name]
@@ -759,7 +759,8 @@ module Vademecum
         timed = per.size == 2 && finite?(per[0]) && per[0].positive? && TIME.include?(per[1])
         near  = Vademecum.hint(per.last, TIME) unless TIME.include?(per.last)
         [*("#{line.at}: #{wrong}" if wrong),
-         *("#{line.at}: #{unit.inspect} is not a unit.#{Vademecum.hint(unit, UNITS)}" unless UNITS.include?(unit)),
+         *("#{line.at}: #{Vademecum.literal(unit)} is not a unit.#{Vademecum.hint(unit, UNITS)}" unless
+           UNITS.include?(unit)),
          *("#{line.at}: per: takes [number above zero, unit of time], not #{Vademecum.literal(per)}.#{near}" unless
            per.empty? || timed)]
       end

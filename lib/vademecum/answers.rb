@@ -291,8 +291,8 @@ module Vademecum
         [quantity(*limit.args[2..]), *("per #{quantity(*per)}" if per.any?)].join(" ")
       end
       def quantity(count, unit)
-        number = count.is_a?(Rational) ? (count.denominator == 1 ? count.numerator : count.to_f) : count   # 1r is 1
-        "#{number} #{number == 1 ? unit.to_s.sub(/ies\z/, "y").chomp("s") : unit}"   # 1 day, 1 query, 2 days
+        number = count.is_a?(Rational) ? Vademecum.exact(count) : count   # 1r is 1
+        "#{number} #{count == 1 ? unit.to_s.sub(/ies\z/, "y").chomp("s") : unit}"   # 1 day, 1 query, 2 days
       end
 
       # The hero of a scenario or a journey, and the scenarios a journey goes through, in the manner of the overview.

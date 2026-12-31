@@ -93,7 +93,7 @@ An object in a free value is always a tag, with exactly one key that says what t
 - `{"name": "days"}`: a symbol.
 - `{"hash": [[{"name": "net"}, 5], ["of", "a sale"]]}`: a hash, as a list of its pairs in its own order. The key and
   the value of a pair are free values themselves.
-- `{"ruby": "1..3"}`: a range, or a number that JSON does not have (`Infinity`), as Ruby shows it.
+- `{"ruby": "1..3"}`: a range as a spec writes it (`0.5r..1.5r`), or a number that JSON does not have (`Infinity`).
 - `{"ruby": "[...]"}` in place of a list, `{"ruby": "{...}"}` in place of a hash: it is cut there, because it stands
   inside itself or inside 20 others.
 

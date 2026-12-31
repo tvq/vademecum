@@ -949,6 +949,7 @@ class DataTest < Minitest::Test
   def test_a_free_value_keeps_what_it_is
     { nil => nil, true => true, false => false, 7 => 7, 0.5 => 0.5, "seven" => "seven", 23/100r => { rational: [23, 100] },
       :days => { name: "days" }, [1r, :days] => [{ rational: [1, 1] }, { name: "days" }],
+      (1/2r..1/3r) => { ruby: "0.5r..1/3r" }, 1/3r => { rational: [1, 3] },
       { net: 1r, "of" => [:a] } => { hash: [[{ name: "net" }, { rational: [1, 1] }], ["of", [{ name: "a" }]]] },
       { name: "days" } => { hash: [[{ name: "name" }, "days"]] }, {} => { hash: [] },
       { 1 => 2, "1" => 3, "1": 4 } => { hash: [[1, 2], ["1", 3], [{ name: "1" }, 4]] },

@@ -77,7 +77,10 @@ module Vademecum
         elsif given.is_a?(Hash) then { hash: given.map { |pair| pair.map { value(it, [*around, given]) } } }
         else given.map { value(it, [*around, given]) }
         end
-      else { ruby: shown(given) { faceless?(given) ? kind(given) : given.inspect } }
+      else
+        { ruby: if Vademecum.range?(given) then Vademecum.literal(given)
+                else shown(given) { faceless?(given) ? kind(given) : given.inspect }
+                end }
       end
     end
   end
