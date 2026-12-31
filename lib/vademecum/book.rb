@@ -280,12 +280,32 @@ module Vademecum
         ["#{product.at}: product is the first statement of the file"]
       end
 
+      # Is a name introduced by one of these words? One introduced twice is refused there, so either word counts here.
+      def introduced?(name, words) = @intro.fetch(name, []).any? { words.include?(it.word) }
+      def entity?(name)            = introduced?(name, ENTITY)
+      def twice?(name)             = @intro.fetch(name, []).size > 1
+
+      # Does an action create what is no entity, say a misspelt one? Then nobody can tell what nothing creates.
+      def makes_unknown? = lines(:action).any? { it.opts[:creates] && !entity?(it.opts[:creates]) }
+
+      # The checks below that read one statement to judge another say nothing when the one they read is itself refused:
+      # they would call a true statement wrong. The refused one is said at its own line.
+
+      # Is a text in a refused line of an entity this name, only not written as a symbol?
+      def misnamed?(name, entity = nil)
+        @misnamed ||= lines(:kinds, :states, :flag, :one, :many).flat_map do |line|
+          wrong = %i[kinds states].include?(line.word) ? feature(line) : worded(line)
+          wrong.empty? ? [] : line.args.grep(String).map { [line.within.name, it] }
+        end
+        @misnamed.any? { |owner, text| text == name.to_s && (entity.nil? || owner == entity) }
+      end
+
       # Does each name point at something introduced, of the right sort?
       def ref(line, value, sort)
         words, what = SORTS.fetch(sort)
         Vademecum.list(value).flat_map do |name|
           next ["#{line.at}: #{name.inspect} is not a name; a symbol goes here"] unless name.is_a?(Symbol)
-          next [] if words.include?(sort(name))   # one of names(*words), without going through all of them
+          next [] if introduced?(name, words)
 
           ["#{line.at}: :#{name} is not #{what}.#{Vademecum.hint(name, names(*words))}"]
         end
@@ -300,16 +320,16 @@ module Vademecum
 
       # Is each a value of the entity, of one of these sorts? Silent when the entity is unknown: reported already.
       def value(line, values, entity, sorts)
-        return [] unless intro(entity)
+        return [] unless entity?(entity)
 
         among, what = values(entity, sorts), Vademecum.either(sorts.map { LOCAL.fetch(it) })
-        (Vademecum.list(values) - among).map do
+        (Vademecum.list(values) - among).reject { it.is_a?(Symbol) && misnamed?(it, entity) }.map do
           "#{line.at}: #{Vademecum.literal(it)} is not #{what} in :#{entity}.#{Vademecum.hint(it, among)}"
         end
       end
 
       def check(line)
-        about = Vademecum.list(line.opts[:about]).reject { known?(it) }
+        about = Vademecum.list(line.opts[:about]).reject { known?(it) || (it.is_a?(Symbol) && misnamed?(it)) }
         about.map do
           next "#{line.at}: about: #{it.inspect} is not a name; a symbol goes here" unless it.is_a?(Symbol)
 
@@ -391,11 +411,20 @@ module Vademecum
         single(line, :in, :home, "a thing lives in exactly one place or thing")
       end
 
-      # Is the in: of the thing, or of what it lives in, a list? That is refused at its own line, and nobody can tell
-      # where the thing lives, so a check that asks for its place says nothing.
-      def adrift?(thing, seen = [])
+      # Is what in: of a thing says refused at its own line: no place and no thing, or the thing itself?
+      def homeless?(thing)
         up = intro(thing)&.opts&.dig(:in)
-        up.is_a?(Array) || (!up.nil? && !seen.include?(up) && adrift?(up, [*seen, thing]))
+        !up.nil? && (up == thing || !introduced?(up, SORTS.fetch(:home).first))
+      end
+
+      # Is that so of the thing, or of what it lives in? Then nobody can tell which place it is in, so a check that asks
+      # for it says nothing. A place is its own.
+      def adrift?(thing, seen = [])
+        return false if sort(thing) == :place || seen.include?(thing)
+        return true if twice?(thing) || homeless?(thing)
+
+        up = intro(thing)&.opts&.dig(:in)
+        !up.nil? && adrift?(up, [*seen, thing])
       end
 
       def door(place)
@@ -409,7 +438,7 @@ module Vademecum
         found = ref(line, line.args, :who)
         via = line.opts[:through] or return found
         found += single(line, :through, :thing)
-        return found if found.any? || intro(via).opts[:in].is_a?(Array)   # a list is refused at its own line
+        return found if found.any? || homeless?(via) || twice?(via)
         return [] if intro(via).opts[:in] == line.within.name && intro(via).opts[:of]
 
         found + ["#{line.at}: :#{via} must stand in: :#{line.within.name} and be somebody's (of:) for anyone to " \
@@ -491,7 +520,7 @@ module Vademecum
       def also_outside(line, action)
         return ["#{line.at}: also_outside: takes only true"] if
           line.opts.key?(:also_outside) && line.opts[:also_outside] != true
-        return [] unless line.opts[:also_outside] && intro(thing_of(action)) && gate(action).nil?
+        return [] unless line.opts[:also_outside] && entity?(thing_of(action)) && gate(action).nil?
         return [] if adrift?(thing_of(action))
 
         ["#{line.at}: also_outside: means nothing: :#{thing_of(action)} does not live in any place"]
@@ -532,14 +561,17 @@ module Vademecum
 
             ref(line, other, :entity).then { it.empty? ? value(line, is, other, VALUES) : it }
           end
-        in Symbol unless intro(entity) then []
+        in Symbol unless entity?(entity) then []
         in :creator
-          creator?(entity) ? [] : ["#{line.at}: :creator means nothing for :#{entity}: no action with creates: " \
-                                   "creates it"]
+          return [] if creator?(entity) || makes_unknown?
+
+          ["#{line.at}: :creator means nothing for :#{entity}: no action with creates: creates it"]
         in :own
-          ownable?(entity) ? [] : ["#{line.at}: :own means nothing for :#{entity}: it is not somebody's (of:) and " \
-                                   "is not an actor"]
-        in Symbol if names(:setting).include?(condition) || values(entity).include?(condition) then []
+          return [] if ownable?(entity) || twice?(entity)
+
+          ["#{line.at}: :own means nothing for :#{entity}: it is not somebody's (of:) and is not an actor"]
+        in Symbol if introduced?(condition, %i[setting]) || values(entity).include?(condition) then []
+        in Symbol if misnamed?(condition, entity) then []
         in Symbol
           among = values(entity) + names(:setting)
           ["#{line.at}: :#{condition} is not a state, a kind, a flag or a role in :#{entity}, nor a setting, " \
@@ -598,11 +630,23 @@ module Vademecum
 
         allowed = permits(intro(action)).flat_map(&:who).uniq
         found << "#{line.at}: :#{who} may not :#{action}; these may: #{allowed.map { ":#{it}" }.join(", ")}" if
-          (lineage(who) & allowed).empty?
+          (lineage(who) & allowed).empty? && decided?(intro(action)) && settled?(who)
         found << "#{line.at}: if: nil is no condition. if: on a step takes a kind or a state of the thing of its " \
                  "action" if
           line.opts.key?(:if) && line.opts[:if].nil?
         found + value(line, line.opts[:if], thing_of(intro(action)), VALUES)
+      end
+
+      # Does an action say who may, and does whoever takes a step hold as a role? Where not, that is said at its line.
+      def decided?(action)
+        header, block = Vademecum.list(action.opts[:by]), inner(action, :allow)
+        whos = header + block.flat_map(&:args)
+        !twice?(action.name) && header.empty? != block.empty? && whos.all? { introduced?(it, SORTS.fetch(:who).first) }
+      end
+
+      def settled?(who)
+        chain = lineage(who)
+        chain.none? { twice?(it) } && chain.filter_map { intro(it) }.all? { it.word != :role || role(it).empty? }
       end
 
       # A step takes three forms, and anything else would be dropped without a word. What is missing, and who takes it,

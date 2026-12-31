@@ -717,6 +717,90 @@ class NegativeControlsTest < Minitest::Test
     end
   end
 
+  # What a check says of one statement it often reads in another. When the other one is itself refused, the check would
+  # say of a true statement that it is wrong, so it says nothing: the refused one is the only mistake said.
+  def test_a_refused_statement_is_the_only_mistake_said
+    refused = lambda do |statements, *errors, spec: SHOP|
+      from = spec.lines.size
+      assert_equal errors.map { |at, said| "s.rb:#{from + at}: #{said}" }, mistakes("#{spec}#{statements}\n"), statements
+    end
+    home  = ":%s is not a place or a thing.%s"
+    take  = "action :take, \"to take a jar\", reads: :jar, by: :clerk, also_outside: true\n"
+    # The place of a thing: an unknown name in in:, its own or higher up, a string, itself.
+    refused.(%(#{take}define :jar, "a jar", in: :til), [2, format(home, "til", " Did you mean :till?")])
+    refused.(%(#{take}define :jar, "a jar", in: :box\ndefine :box, "a box", in: :cellar), [3, format(home, "cellar", "")])
+    refused.(%(#{take}define :jar, "a jar", in: "till"), [2, '"till" is not a name; a symbol goes here'])
+    refused.(%(#{take}define :jar, "a jar", in: :clerk), [2, format(home, "clerk", "")])
+    refused.(%(#{take}define :jar, "a jar", in: :jar), [2, ":jar does not live in itself (in:)"])
+    refused.(%(#{take}define :jar, "a jar"\ndefine :jar, "a jar", in: :till),
+             [3, ":jar was already introduced at s.rb:12"])
+    refused.(%(#{take}define :jar, "a jar"), [1, "also_outside: means nothing: :jar does not live in any place"])
+    refused.(%(action :build, "to build", creates: :hall, by: :clerk, also_outside: true\n) +
+             %(place :hall, "a hall", in: :til do\n  accessed_by :clerk\nend),
+             [1, "also_outside: means nothing: :hall does not live in any place"],
+             [2, format(home, "til", " Did you mean :till?")])   # creating a place never asks who belongs to it
+    # The thing that one belongs through.
+    hall = %(place :hall, "a hall" do\n  accessed_by :clerk, through: :pass\nend\n)
+    refused.(%(#{hall}define :pass, "a pass", in: :hal, of: :clerk), [4, format(home, "hal", " Did you mean :hall?")])
+    refused.(%(#{hall}define :pass, "a pass", in: :pass, of: :clerk), [4, ":pass does not live in itself (in:)"])
+    refused.(%(#{hall}define :pass, "a pass", in: :hall, of: :clark),
+             [4, ":clark is not an actor. Did you mean :clerk?"])
+    refused.(%(#{hall}define :pass, "a pass", of: :clerk\ndefine :pass, "a pass", in: :hall, of: :clerk),
+             [5, ":pass was already introduced at s.rb:14"])
+    refused.(%(#{hall}define :pass, "a pass", in: :till, of: :clerk),
+             [2, ":pass must stand in: :hall and be somebody's (of:) for anyone to belong through it"])
+    # The creator, and whose the thing is.
+    drop = %(action :drop, "to drop a jar", deletes: :jar, by: :clerk, if: %s\n)
+    jar  = %(define :jar, "a jar", in: :till\n)
+    refused.(%(#{jar}#{format(drop, ":creator")}action :fill, "to fill a jar", creates: :jr, by: :clerk),
+             [3, ":jr is not a place, a thing or an actor."])
+    refused.(%(#{jar}#{format(drop, ":creator")}action :fill, "to fill a jar", creates: [:jar], by: :clerk),
+             [3, "creates: takes one name, not a list; write one action for each thing"])
+    refused.(%(#{jar}#{format(drop, ":creator")}),
+             [2, ":creator means nothing for :jar: no action with creates: creates it"])
+    refused.(%(#{jar}#{format(drop, ":own")}define :jar, "a jar", in: :till, of: :clerk),
+             [3, ":jar was already introduced at s.rb:11"])
+    # The thing of an action, for the conditions in its block and the steps that take it.
+    refused.(%(action :pay, "to pay", on: :bank do\n  allow :clerk, if: :open\n  allow :clerk, unless: :own\n) +
+             %(  never if: :creator\n  effect "paid", if: :closed, only: :open\nend\n) +
+             %(scenario :x, :clerk, "x" do\n  step :clerk, :pay, if: :open\nend),
+             [1, ":bank is not a place, a thing or an actor."])
+    # The values of an entity, when the line that says them is refused.
+    crate = %(define :crate, "a crate" do\n  %s\nend\n) +
+            %(action :close, "to close", changes: :crate, by: :clerk, if: :big\n)
+    list  = " lists at least two values as names; a sentence stands after the name of a value (name: \"sentence\"), and " \
+            "a feature starts with its name and sentence"
+    refused.(format(crate, 'kinds :small, "big"'), [2, "kinds#{list}"])
+    refused.(format(crate, 'states "big", :small'), [2, "states#{list}"])
+    refused.(format(crate, 'flag "big", "it is big"'),
+             [2, "flag: the name is a symbol (:name), and the sentence after it is a quoted string that is not empty"])
+    refused.(%(#{format(crate, 'kinds :small, "big"')}rule :r, "a rule", about: :big), [2, "kinds#{list}"])
+    refused.(format(crate, "kinds :small, :large"),
+             [4, ":big is not a state, a kind, a flag or a role in :crate, nor a setting, nor the word :creator or :own."])
+    # Who may take a step, when the action or the role does not hold.
+    step = %(scenario :x, :clerk, "x" do\n  step :clerk, :look\nend\n)
+    who  = "is not an actor or a role."
+    refused.(%(#{step}action :look, "to look", reads: :sale, by: :clark), [4, ":clark #{who} Did you mean :clerk?"])
+    refused.(%(#{step}action :look, "to look", reads: :sale do\n  allow :clark\nend),
+             [5, ":clark #{who} Did you mean :clerk?"])
+    refused.(%(#{step}action :look, "to look", reads: :sale),
+             [4, "action :look does not say who may: no by: in the header, no allow in the block"])
+    guest = %(actor :guest, "a guest"\n)
+    refused.(%(#{step}#{guest}action :look, "to look", reads: :sale, by: :guest do\n  allow :clerk\nend),
+             [5, "action :look has by: in the header and allow in the block; write several possibilities in the block"])
+    refused.(%(#{step}#{guest}action :look, "to look", reads: :sale, by: :guest\n) +
+             %(action :look, "to look", reads: :sale, by: :clerk), [6, ":look was already introduced at s.rb:15"])
+    refused.(%(#{step}#{guest}action :look, "to look", reads: :sale, by: :guest),
+             [2, ":clerk may not :look; these may: :guest"])
+    role = %(actor :host, "a host" do\n  role :lead, "leads"\n  role :deputy, "helps", is: :leed\nend\n) +
+           %(action :look, "to look", reads: :sale, by: :lead\nscenario :x, :host, "x" do\n  step :deputy, :look\nend)
+    refused.(role, [3, ":leed is not another role of the actor :host. Did you mean :lead?"])
+    # A name introduced twice, once as something else.
+    refused.(%(define :guest, "a guest book"\nactor :guest, "a guest"\n) +
+             %(action :look, "to look", reads: :sale, by: :guest\nscenario :x, :guest, "x" do\n  step :guest, :look\nend),
+             [2, ":guest was already introduced at s.rb:11"])
+  end
+
   def test_one_control_for_every_word_and_every_option
     said = CONTROLS.map { |control| control.values_at(0, 4, 5).flatten.join(" ") }.join(" ")
     missing = (Vademecum::WORDS + Vademecum::OPTIONS.values.flatten.uniq + %i[because about]).reject do |word|
