@@ -337,38 +337,44 @@ class DataTest < Minitest::Test
     SPEC
     seen = actions.transform_values { |action| action["allow"].map { it.values_at("who", "heirs", "also_outside", "always") } }
     assert_equal({ "sell" => [[["junior"], ["senior"], false, false]],
-                   "look" => [[["senior"], [], true, true], [["clerk"], %w[junior senior], false, false]],
+                   "look" => [[["senior"], [], true, false], [["clerk"], %w[junior senior], false, false]],
                    "hang" => [[%w[junior senior], [], false, true]],
                    "drop" => [[["clerk"], %w[junior senior], false, false]] }, seen)
     assert_equal [["junior"], actions["sell"]["at"]], [actions["sell"]["by"], actions["sell"]["allow"].first["at"]]
     assert_equal({ "who" => ["senior"], "heirs" => [], "if" => [], "unless" => [], "also_outside" => true,
-                   "bare" => true, "always" => true, "because" => "the senior closes the shop", "about" => ["till"], "area" => nil,
+                   "bare" => true, "always" => false, "because" => "the senior closes the shop", "about" => ["till"], "area" => nil,
                    "at" => { "file" => "main.rb", "line" => 13, "last_line" => 13 } }, actions["look"]["allow"].first)
   end
 
-  # A gate, also_outside: and a condition, each with and without the others: always and the words of `who` come from one
-  # decision.
+  # A gate, also_outside: and a condition, each with and without the others: always is true where `who` prints "no
+  # conditions" and nowhere else. Without a gate also_outside: does not load, so that pair is not here.
   def test_always_and_the_words_of_who_agree_on_the_gate
     book = load(<<~'SPEC')
       define :sale, "what somebody bought", in: :till
-      define :poster, "a poster in the window"
       action :look, "to look at the sales", reads: :sale do
         allow :junior
         allow :junior, also_outside: true
         allow :senior, if: "it is noon"
         allow :senior, if: "it is noon", also_outside: true
       end
-      action :hang, "to hang a poster", creates: :poster do
+      action :open, "to open a till", creates: :till do
         allow :junior
-        allow :senior, if: "it is noon"
+        allow :senior, unless: "it is noon"
       end
+      action :read_sale, "to read a sale", reads: :sale, by: :junior, also_outside: true
     SPEC
-    look, hang = %w[look hang].map { |name| named(read(book)["actions"], name)["allow"].map { it["always"] } }
-    assert_equal [[false, true, false, false], [true, false]], [look, hang]
+    always = read(book)["actions"].to_h { |action| [action["name"], action["allow"].map { it["always"] }] }
+    assert_equal({ "look" => [false] * 4, "open" => [true, false], "read_sale" => [false] }, always)
     assert_equal ["only if they belong to :till: they are :clerk", "also if they do not belong to :till",
                   "if it is noon; only if they belong to :till: they are :clerk",
                   "if it is noon; also if they do not belong to :till"], said_of(book, :look)
-    assert_equal ["no conditions", "if it is noon"], said_of(book, :hang)
+    assert_equal ["no conditions", "unless it is noon"], said_of(book, :open)
+    [book, *BOOKS.values].each do |each_book|
+      read(each_book)["actions"].each do |action|
+        rows = action["allow"].flat_map { |row| row["who"].map { row["always"] } }
+        assert_equal said_of(each_book, action["name"].to_sym).map { it.start_with?("no conditions") }, rows, action["name"]
+      end
+    end
   end
 
   def test_an_event_has_no_word_on_who_may
@@ -919,7 +925,7 @@ class DataTest < Minitest::Test
     def named(records, name) = records.find { it["name"] == name }
     # What `who` says after each name.
     def said_of(book, action)
-      book.who(action)[/^Who may:\n(.*?)^Nobody else/m, 1].scan(/^  :.*?  (\S.*?)   \(main/).flatten
+      book.who(action)[/^Who may:\n(.*?)^(?:Never|Nobody else)/m, 1].scan(/^  :.*?  (\S.*?)   \(\w+\.rb:/).flatten
     end
 
     # The terms of a step outside the system that is taken for this.

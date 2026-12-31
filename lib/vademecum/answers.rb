@@ -358,13 +358,14 @@ module Vademecum
 
       # The conditions of one possibility, spelled out, with the gate of the place where it happens.
       def phrase(permit, doing)
+        return "no conditions" if always?(permit, doing)
+
         parts = permit.ifs.map { condition_text(it, doing) } + except(permit.unlesses.map { condition_text(it, doing) })
-        place = gate(doing) if permit.who.any?   # a never line, which names nobody, says nothing of the place
-        if place
-          parts << (bound_to(permit, doing) ? "only if they belong to :#{place}: #{door_text(place)}" :
-                                              "also if they do not belong to :#{place}")
+        if (place = gate_of(permit, doing))
+          parts << (permit.also_outside ? "also if they do not belong to :#{place}" :
+                                          "only if they belong to :#{place}: #{door_text(place)}")
         end
-        parts.empty? ? "no conditions" : parts.join("; ")
+        parts.join("; ")
       end
 
       def door_text(place)

@@ -228,7 +228,7 @@ A record of `allow`:
 | `heirs` | Who gets it without being named: the roles of a named actor, and the roles that are also a named role (`is:`). | computed |
 | `if`, `unless`, `also_outside` | As written on the line. | written |
 | `bare` | It has no condition of its own, whatever the gate. It makes the "yes" in the table of who may do what that `draw` and `sketch` print. | computed |
-| `always` | It has no condition of its own, and no gate holds for it: the action has none, or the line says `also_outside: true`. | computed |
+| `always` | `vademecum who` prints "no conditions" for it: it has no condition of its own, and the action has no gate. With a gate it is `false`, also when the line says `also_outside: true`: then `also_outside` tells that those outside the place may too. | computed |
 
 Neither `bare` nor `always` counts what `from` and `never` say.
 
