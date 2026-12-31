@@ -524,6 +524,41 @@ class DrawTest < Minitest::Test
     assert_equal written.map { |said, source| "- #{source || said}" }, items.reject(&:empty?)
   end
 
+  # The name of the action above that list is a code span, which nothing in the name can end.
+  def test_a_name_in_the_document_cannot_end_its_code_span
+    names = { "pay|`x`\n## HACK</details>" => "``pay|`x` ## HACK</details>``", "`pay" => "`` `pay ``",
+              "pay``" => "``` pay`` ```", "a``b`c" => "```a``b`c```", "a|b" => "`a|b`", "pay" => "`pay`" }
+    names.each do |name, span|
+      after = tiny(<<~SPEC).draw[/^## Scenarios$.*/m].gsub(/^```mermaid\n.*?^```$/m, "(drawing)")
+        product :shop, "a shop"
+        actor :buyer, "who buys"
+        define :order, "what was bought"
+        action #{name.to_sym.inspect}, "to pay", reads: :order, by: :buyer do
+          %w[a b c d e f].each { effect it }
+        end
+        scenario :checkout, :buyer, "to buy" do
+          step :buyer, #{name.to_sym.inspect}
+        end
+      SPEC
+      assert_equal <<~TEXT, "#{after}\n"
+        ## Scenarios
+
+        ### across areas
+
+        #### checkout
+
+        As buyer: to buy
+
+        (drawing)
+
+        The drawing leaves out 1 effect of step 1 (#{span}):
+
+        - f
+
+      TEXT
+    end
+  end
+
   def test_the_documents_of_the_examples_list_what_their_drawings_leave_out
     list  = /^The drawing leaves out (\d+) effects of step (\d+) \(`(\w+)`\):\n\n((?:- .*\n)+)\n/
     found = CAMPFIRE.draw.split(/^#### /).drop(1).flat_map do |part|

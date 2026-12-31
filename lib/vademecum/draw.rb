@@ -6,8 +6,8 @@ module Vademecum
   # drawing shows is worked out once (scene_of, legs_of, life_of, chart_of, grid) and only then written as Mermaid;
   # sketch.rb writes the same as plain text. A name or a sentence of the spec goes into Mermaid only through ident (an
   # id), inert or mermaid (a label), so that it stands in a picture as text and starts nothing there; into the Markdown
-  # around the pictures only through flat (a heading or a line), sentence (an item of a list) or cell (a table, a code
-  # span), so that it stays where it is put.
+  # around the pictures only through flat (a heading or a line), sentence (an item of a list), code (a name in a line)
+  # or cell (a table, also in a code span), so that it stays where it is put.
   class Book
     DRAWINGS = %i[scenario states map].freeze
     SHOWN    = 5   # effects listed under one step of a drawn scenario
@@ -288,7 +288,7 @@ module Vademecum
       def left_out(scenario)
         scene_of(scenario).steps.each.with_index(1).reject { |step, _| step.rest.empty? }.flat_map do |step, i|
           ["The drawing leaves out #{step.more} effect#{"s" unless step.more == 1} of step #{i} " \
-           "(`#{cell(step.action)}`):", "", *step.rest.map { "- #{sentence(it)}" }, ""]
+           "(#{code(step.action)}):", "", *step.rest.map { "- #{sentence(it)}" }, ""]
         end
       end
 
@@ -301,6 +301,15 @@ module Vademecum
       # A sentence as Markdown text on a line of its own: flat, no space at either end, a backslash before each
       # character that Markdown reads.
       def sentence(text) = flat(text).strip.gsub(MARKDOWN_MARKS) { "\\#{it}" }
+
+      # A name as a code span in a line of Markdown: between more backticks than stand together in the name, so that
+      # none of them ends it, and with a space inside each end where the name itself starts or ends with one.
+      def code(name)
+        text = flat(name)
+        ends = "`" * (text.scan(/`+/).map(&:size).max.to_i + 1)
+        edge = " " if text.start_with?("`") || text.end_with?("`")
+        "#{ends}#{edge}#{text}#{edge}#{ends}"
+      end
 
       # Text in a cell of a Markdown table, where a pipe would end the cell, also inside a code span.
       def cell(text) = flat(text).gsub("|") { "\\|" }
