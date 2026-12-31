@@ -486,6 +486,31 @@ class NegativeControlsTest < Minitest::Test
     assert_empty failures, "\n#{failures.join("\n")}"
   end
 
+  # A thing whose in: is a list, refused at its own line, has no place, so no check says of a true statement that it is
+  # wrong: not of the accessed_by that belongs through the thing, nor of an also_outside: about it or what lives in it.
+  def test_a_list_in_in_is_the_only_mistake_said
+    refused = "in: takes one name, not a list; a thing lives in exactly one place or thing"
+    start = <<~RUBY
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      place :hall, "where the goods stand" do
+        accessed_by :buyer, through: :pass
+      end
+    RUBY
+    pass = %(define :pass, "a pass", in: :hall, of: :buyer\n)
+    take = "action :take, \"to take a jar\", reads: :jar, by: :buyer, also_outside: true\n"
+    { 'define :pass, "a pass", in: [:hall], of: :buyer' => 6,
+      %(#{pass}#{take}define :jar, "a jar", in: [:hall, :pass]) => 8,
+      %(#{pass}#{take}define :jar, "a jar", in: :box\ndefine :box, "a box", in: [:hall, :pass]) => 9 }.each do |more, at|
+      assert_equal ["s.rb:#{at}: #{refused}"], mistakes("#{start}#{more}\n"), more
+    end
+    # Where no list stands in the way, both are said as before.
+    assert_equal ["s.rb:4: :pass must stand in: :hall and be somebody's (of:) for anyone to belong through it"],
+                 mistakes(%(#{start}define :pass, "a pass", of: :buyer\n))
+    assert_equal ["s.rb:7: also_outside: means nothing: :jar does not live in any place"],
+                 mistakes(%(#{start}#{pass}#{take}define :jar, "a jar"\n))
+  end
+
   def test_one_control_for_every_word_and_every_option
     said = CONTROLS.map { |control| control.values_at(0, 4, 5).flatten.join(" ") }.join(" ")
     missing = (Vademecum::WORDS + Vademecum::OPTIONS.values.flatten.uniq + %i[because about]).reject do |word|
@@ -533,6 +558,14 @@ class NegativeControlsTest < Minitest::Test
   end
 
   private
+    # What loading a spec of one file, s.rb, says is wrong with it, line by line.
+    def mistakes(spec)
+      Dir.mktmpdir("vademecum-control") do |dir|
+        File.write(File.join(dir, "s.rb"), spec)
+        assert_raises(Vademecum::Error, spec) { Vademecum.load(dir) }.message.lines(chomp: true)
+      end
+    end
+
     def verdict(what, spec, file, text, replacement, fragments, line = nil)
       Dir.mktmpdir("vademecum-control") do |dir|
         FileUtils.cp_r(File.join(ROOT, SPECS.fetch(spec), "."), dir)

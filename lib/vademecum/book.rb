@@ -391,6 +391,13 @@ module Vademecum
         single(line, :in, :home, "a thing lives in exactly one place or thing")
       end
 
+      # Is the in: of the thing, or of what it lives in, a list? That is refused at its own line, and nobody can tell
+      # where the thing lives, so a check that asks for its place says nothing.
+      def adrift?(thing, seen = [])
+        up = intro(thing)&.opts&.dig(:in)
+        up.is_a?(Array) || (!up.nil? && !seen.include?(up) && adrift?(up, [*seen, thing]))
+      end
+
       def door(place)
         return [] if inner(place, :accessed_by).size == 1
 
@@ -402,7 +409,7 @@ module Vademecum
         found = ref(line, line.args, :who)
         via = line.opts[:through] or return found
         found += single(line, :through, :thing)
-        return found if found.any?
+        return found if found.any? || intro(via).opts[:in].is_a?(Array)   # a list is refused at its own line
         return [] if intro(via).opts[:in] == line.within.name && intro(via).opts[:of]
 
         found + ["#{line.at}: :#{via} must stand in: :#{line.within.name} and be somebody's (of:) for anyone to " \
@@ -484,6 +491,7 @@ module Vademecum
         return ["#{line.at}: also_outside: takes only true"] if
           line.opts.key?(:also_outside) && line.opts[:also_outside] != true
         return [] unless line.opts[:also_outside] && intro(thing_of(action)) && gate(action).nil?
+        return [] if adrift?(thing_of(action))
 
         ["#{line.at}: also_outside: means nothing: :#{thing_of(action)} does not live in any place"]
       end
