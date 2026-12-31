@@ -718,6 +718,23 @@ class NegativeControlsTest < Minitest::Test
     end
   end
 
+  # A name of nothing, or of spaces, shows in no answer: refused wherever a name may stand, also in a free value.
+  def test_a_blank_name_is_refused
+    box = "define :box, \"a box\" do\n  %s\nend"
+    { "define %s, \"x\"" => [11, "define"], "actor :x, \"x\" do\n  role %s, \"x\"\nend" => [12, "role"],
+      format(box, "kinds :a, %s") => [12, "kinds"], format(box, "states %s, \"x\", :a, :b") => [12, "states"],
+      format(box, "flag %s, \"x\"") => [12, "flag"], format(box, "one %s, \"x\"") => [12, "one"],
+      "define :x, \"x\", in: %s" => [11, "in"], "action :x, \"x\", on: :sale, by: [:clerk, %s]" => [11, "by"],
+      "setting :x, \"x\", default: [1, %s]" => [11, "default"], "question \"x?\", about: %s" => [11, "about"],
+      "define :x, \"x\" do\n  kinds a: \"a\", %s => \"b\"\nend" => [12, "kinds"] }.each do |statement, (line, said)|
+      [':""', ':" "', ':"\u00a0\n"'].each do |blank|
+        found = mistakes("#{SHOP}#{format(statement, blank)}\n")
+        assert_equal 1, found.size, found.inspect
+        assert_match(/\As\.rb:#{line}: #{said}: holds :"[^"]*", a name with nothing in it\z/, found.first, statement)
+      end
+    end
+  end
+
   # How much is a number from zero up; a period is one too.
   def test_a_limit_is_not_below_zero
     limit = ->(more) { "#{SHOP}limit :x, \"x\", #{more}\n" }

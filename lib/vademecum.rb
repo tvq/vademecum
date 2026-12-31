@@ -483,9 +483,11 @@ module Vademecum
         return if code && Proc === value
         return "#{literal(value)}, an object of Ruby; a statement is made of names, sentences, numbers and lists of " \
                "them" unless plain?(value)
-        return if !(String === value || Symbol === value) || utf8?(value)
+        return unless String === value || Symbol === value
+        return "#{literal(value)}, which is no text in UTF-8; names and sentences are written in UTF-8" unless
+          utf8?(value)
 
-        "#{literal(value)}, which is no text in UTF-8; names and sentences are written in UTF-8"
+        "#{literal(value)}, a name with nothing in it" if Symbol === value && !sentence?(value.name)
       end
 
       # A text in another encoding counts too where it holds nothing but ASCII: it is the same text.
