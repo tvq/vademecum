@@ -760,7 +760,7 @@ module Vademecum
             "#{life?(list) ? "state" : "value"}#{"s" unless one} #{what}"
         end
         ["#{line.at}: to: #{said.join(", and ")}; a list there is a choice, so it names states of the life, or " \
-         "values of one feature"]
+         "values of one feature; where #{found.size > 2 ? "all of them" : "both"} follow, write one effect for each"]
       end
 
       # unless: holds when all its conditions do; where if: asks for all of them, it takes away every case. One on

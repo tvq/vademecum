@@ -1181,13 +1181,24 @@ class NegativeControlsTest < Minitest::Test
                  said.("sets: [:full, :late], clears: :full")
     assert_equal ["s.rb:18: :gon is not a state or a value of a feature in :box. Did you mean :gone?"], said.("to: [:open, :gon]")
     # A choice is between things of one sort: states of the life, or values of one feature.
-    one = "; a list there is a choice, so it names states of the life, or values of one feature"
+    one = "; a list there is a choice, so it names states of the life, or values of one feature; where both follow, " \
+          "write one effect for each"
     { "to: [:open, :gilt]" => ":open is a state of the life, and :gilt is a value of :look",
       "to: [:gilt, :gone, :plain, :open]" => ":gilt and :plain are values of :look, and :gone and :open are states of the life",
       "to: [:gilt, :near]" => ":gilt is a value of :look, and :near is a value of :reach" }.each do |more, what|
       assert_equal ["s.rb:19: to: #{what}#{one}"],
                    mistakes(SHOP + format(box.sub("  flag :full", "  states :reach, \"how far\", :near, :far\n\\0"), more))
     end
+    # Done to the letter it loads, the story says that both follow, and the data where each leads.
+    both = "  effect \"it is opened\", changes: :box, to: :open\n  effect \"it is gilded\", changes: :box, to: :gilt\nend\n" \
+           "scenario :day, :clerk, \"a day\" do\n  step :clerk, :x\nend\n"
+    book = Dir.mktmpdir("vademecum-both") do |dir|
+      text = "#{SHOP}define :box, \"a box\" do\n  states :open, :gone\n  states :look, \"its look\", :plain, :gilt\nend\n" \
+             "action :x, \"x\", on: :box, by: :clerk do\n#{both}"
+      Vademecum.load(File.join(dir, "s.rb").tap { File.write(it, text) })
+    end
+    assert_match(/then: it is opened\n +then: it is gilded$/, book.scenario(:day))
+    assert_equal [["open"], ["gilt"]], JSON.parse(book.data)["actions"].last["effects"].map { it["to"] }
     ["sets: :full, clears: :late", "to: :open", "to: [:open, :gone]", "to: [:gilt, :plain]",
      "to: :gilt, sets: [:full, :late]"].each do |fine|
       assert loads(SHOP + format(box, fine)), fine
