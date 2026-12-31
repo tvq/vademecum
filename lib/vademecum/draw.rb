@@ -235,21 +235,23 @@ module Vademecum
       end
 
       # A journey: its scenarios in order, one under another, each with its steps. Side by side they are wider than
-      # a page can show.
+      # a page can show. A scenario the journey comes back to has the number of the leg in its ids (g3_NAME), since
+      # Mermaid draws one box for one id.
       def strip(journey)
         legs  = legs_of(journey)
-        boxes = legs.each.with_index(1).flat_map do |(part, steps), i|
+        names = legs.map { |part, _| part.name }
+        ids   = names.each_with_index.map { |name, i| "#{i + 1 if names.first(i).include?(name)}_#{ident(name)}" }
+        boxes = legs.zip(ids).each.with_index(1).flat_map do |((part, steps), id), i|
           shapes = steps.each_with_index.map do |(who, what, action), j|
             text = rows(spelled("#{who}: #{what}"), ROW)
-            ["j_#{ident(part.name)}_#{j}", action ? %(["#{text}"]) : %((["#{text}"]))]
+            ["j#{id}_#{j}", action ? %(["#{text}"]) : %((["#{text}"]))]
           end
-          [%(  subgraph g_#{ident(part.name)}["#{i}. #{titled(part)}"]), "    direction TB",
-           *shapes.map { |id, shape| "    #{id}#{shape}" },
+          [%(  subgraph g#{id}["#{i}. #{titled(part)}"]), "    direction TB",
+           *shapes.map { |step, shape| "    #{step}#{shape}" },
            *shapes.map(&:first).each_cons(2).map { "    #{_1} --> #{_2}" },
            "  end"]
         end
-        order = legs.map { ident(it[0].name) }.each_cons(2).map { "  g_#{_1} --> g_#{_2}" }
-        picture([TITLED, "flowchart TB", *boxes, *order])
+        picture([TITLED, "flowchart TB", *boxes, *ids.each_cons(2).map { "  g#{_1} --> g#{_2}" }])
       end
 
       def life(entity)

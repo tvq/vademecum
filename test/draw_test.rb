@@ -18,8 +18,8 @@ class DrawTest < Minitest::Test
   # of a line is the text of its label.
   STATEMENT = /\A\ {2,}(?:actor\ p_\w+\ as\ |participant\ p_\w+\ as\ |p_\w+->>p_\w+:\ |
                         Note\ (?:over|right\ of)\ p_\w+:\ |(?:s_\w+|any)\ -->\ s_\w+:\ |note\ right\ of\ s_\w+:\ ).*\z |
-               \A\ {2,}(?:subgraph\ [ga]_\w+\["[^"]*"\]|direction\ TB|end|[jg]_\w+\ -->\ [jg]_\w+|
-                        [jn]_\w+(?:\["[^"]*"\]|\(\["[^"]*"\]\))|n_\w+\ (?:--\ "[^"]*"\ -->|-\.\ "[^"]*"\ \.->)\ n_\w+|
+               \A\ {2,}(?:subgraph\ (?:a|g\d*)_\w+\["[^"]*"\]|direction\ TB|end|
+                        (?:g\d*_\w+\ -->\ g|j\d*_\w+\ -->\ j)\d*_\w+|(?:n|j\d*)_\w+(?:\["[^"]*"\]|\(\["[^"]*"\]\))|n_\w+\ (?:--\ "[^"]*"\ -->|-\.\ "[^"]*"\ \.->)\ n_\w+|
                         state\ "[^"]*"\ as\ (?:s_\w+|any)|\[\*\]\ -->\ s_\w+)\z/x
   # The line of settings at the top of every drawing of a scenario, between the two that mark it: draw's own, and the
   # same in all of them. The margins and the boxes of the participants are narrower than Mermaid's own, and the font is
@@ -208,6 +208,38 @@ class DrawTest < Minitest::Test
         assert_equal parts.map.with_index(1) { |part, i| "#{i}. #{part.name}: #{part.text}" }, titles.map { shown(it) }
       end
     end
+  end
+
+  # A journey may go through one scenario more than once. Each time is a box of its own, with its steps, in the order
+  # of the journey: a second box of the same id Mermaid would lay over the first, and the order would run back to it.
+  # The ids of a scenario that comes back hold the number of the leg, which no name can write.
+  def test_a_journey_draws_a_scenario_as_often_as_it_goes_through_it
+    book = tiny(<<~SPEC)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      scenario :browse, :buyer, "to look" do
+        step :buyer, "walks in"
+        step :buyer, "looks around"
+      end
+      scenario :buy, :buyer, "to buy" do
+        step :buyer, "pays"
+      end
+      journey :day, :buyer, "to spend a day", through: %i[browse buy browse browse]
+    SPEC
+    drawn = book.draw(:scenario, :day)
+    assert_inert drawn
+    rows  = drawn.lines(chomp: true)
+    boxes = rows.filter_map { it.match(/\A  subgraph (\w+)\["(.*)"\]\z/)&.captures }
+    assert_equal ["1. browse: to look", "2. buy: to buy", "3. browse: to look", "4. browse: to look"], boxes.map(&:last)
+    ids = boxes.map(&:first)
+    assert_equal %w[g_browse g_buy g3_browse g4_browse], ids, "a scenario that comes once has no number"
+    assert_equal ids.each_cons(2).map { "  #{_1} --> #{_2}" }, rows.grep(/\A  g\d*_\w+ -->/)
+    steps = rows.grep(/\A    j\d*_\w+\(/)
+    assert_equal ["walks in", "looks around", "pays", *["walks in", "looks around"] * 2],
+                 steps.map { it[/buyer: (.*)"\]\)\z/, 1] }
+    assert_equal steps.size, steps.map { it[/\w+/] }.uniq.size, "each step an id of its own"
+    assert_equal ["1. browse", "2. buy", "3. browse", "4. browse"],
+                 book.sketch(:scenario, :day).scan(/^\d+\. \w+/), "as the sketch says"
   end
 
   def test_a_scenario_names_everybody_who_takes_part
@@ -502,7 +534,7 @@ class DrawTest < Minitest::Test
     books.flat_map { every_drawing(it) }.each do |drawn|
       rows  = own(drawn).lines(chomp: true).drop(1)
       named = rows.filter_map do
-        it[/\A +(?:actor|participant|subgraph|state "[^"]*" as) (\w+)/, 1] || it[/\A +([jn]_\w+)[\[(]/, 1]
+        it[/\A +(?:actor|participant|subgraph|state "[^"]*" as) (\w+)/, 1] || it[/\A +((?:n|j\d*)_\w+)[\[(]/, 1]
       end
       used  = rows.flat_map do
         case it
@@ -1165,7 +1197,7 @@ class DrawTest < Minitest::Test
       end
       # The one direction there may be is the first line of a box: an area of a map or a scenario of a journey.
       text.lines(chomp: true).each_cons(2) do |above, line|
-        next assert_equal("    direction TB", line) if above.match?(/\A  subgraph [ag]_/)
+        next assert_equal("    direction TB", line) if above.match?(/\A  subgraph (?:a|g\d*)_/)
 
         refute_match DIRECTION, line, "no direction of a name or a sentence"
       end
