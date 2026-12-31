@@ -241,10 +241,11 @@ module Vademecum
       end
 
       # An entity on the map: its name and, each on a row of its own, that it is a place, its roles and its marks.
+      # The space after the word of a mark (in, of) is an ordinary one, so only a name with a space holds any other.
       def node(line)
         played = line.word == :actor ? roles(line.name).map { unbroken(it) } : []
         label  = [unbroken(line.name), *("place" if line.word == :place), *("as #{played.join(", ")}" if played.any?),
-                  *marks(line).map { unbroken(it) }].join("<br/>")
+                  *marks(line).map { unbroken(it).sub("\u00a0", " ") }].join("<br/>")
         "  n_#{ident(line.name)}#{line.word == :actor ? %((["#{label}"])) : %(["#{label}"])}"
       end
 
@@ -296,8 +297,8 @@ module Vademecum
       # written as Mermaid's entity code.
       def inert(text) = text.to_s.gsub(/\R/, " ").gsub(MERMAID_MARKS, MERMAID_CODES).gsub(DIRECTED) { "##{it.ord};" }
 
-      # A name or a mark in a node of the map, inert, each space a no-break one: Mermaid wraps a long label at its
-      # spaces, and the end of a name would stand on a row of its own, as a mark does.
+      # A name in a node of the map, inert, each space a no-break one: Mermaid wraps a long label at its spaces, and
+      # the end of a name would stand on a row of its own, as a mark does.
       def unbroken(text) = inert(text).gsub(/[[:space:]\u200b]/, "\u00a0")
 
       # A name as part of a Mermaid id. A word of letters, digits and _ that starts with a letter stays as written; any

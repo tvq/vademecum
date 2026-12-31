@@ -66,10 +66,11 @@ This is an early version. The vocabulary has gone through four rounds and may st
   its code; a word joiner (U+2060, which shows as nothing) after the first `$` of `$$`, after the colon of
   `fa:fa-NAME`, after the backslash (itself a code) of a literal `\n`, which Mermaid takes for a line break, and after
   the `ﬂ` of `ﬂ°…¶ß`, Mermaid's internal spelling of a code, since Mermaid looks for these after it has decoded its
-  codes in a label that holds a line break; the spaces of a name or a mark in a node of the map as no-break ones, so
-  that a long name does not wrap into a row that reads as a mark; and a name that is not a plain word (letters, digits
-  and `_`) as an id of its own. A test checks every line of every drawing against what `draw` writes, on both examples
-  and on specs that try. That Mermaid then shows the text as text was seen in headless Chromium, on such specs.
+  codes in a label that holds a line break; the spaces inside a name in a node of the map, also inside a mark, as
+  no-break ones, so that a long name does not wrap into a row that reads as a mark; and a name that is not a plain
+  word (letters, digits and `_`) as an id of its own. A test checks every line of every drawing against what `draw`
+  writes, on both examples and on specs that try. That Mermaid then shows the text as text was seen in headless
+  Chromium, on such specs.
 - **The names read from the tests** (`vademecum covered` without names): the answer is tested from values handed in,
   the walk on trees written in a temporary directory (links, pipes, files it cannot read, other projects inside,
   a file name that is not UTF-8, the C locale), and the markers on invented test files of Minitest, RSpec, pytest,
@@ -130,10 +131,11 @@ This is an early version. The vocabulary has gone through four rounds and may st
   and a reference to an entity written by the author (`&lt;`) does not come back whole. An action whose name holds
   `::` or ends with `:` breaks the picture of the life it moves; there the sketch stands. On the map a long name may
   still wrap where it has no space, after a hyphen or between Chinese or Japanese characters
-  (`a_name_of_some_length_here-of buyer`), and a long list of roles after a comma; what follows then stands on a row
-  of its own, like a mark. The sketch has no such rows. Mermaid draws no picture of a text over 50,000 characters and
-  shows a notice instead, and the page then hides the sketch: a map of some 250 things with names that are not plain
-  words reaches it, as such a name makes a longer id. Campfire's longest drawing has about 2,200 characters.
+  (`a_name_of_some_length_here-of buyer`), a long mark after its `in` or `of`, and a long list of roles after a comma;
+  what follows then stands on a row of its own, like a mark. The sketch has no such rows. Mermaid draws no picture of
+  a text over 50,000 characters and shows a notice instead, and the page then hides the sketch: a map of some 250
+  things with names that are not plain words reaches it, as such a name makes a longer id. Campfire's longest drawing
+  has about 2,200 characters.
 - The Campfire example was derived from code and never confirmed by its owner. It has 37 gaps and 22 questions.
 
 ## Not built yet

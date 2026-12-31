@@ -367,7 +367,7 @@ class SketchTest < Minitest::Test
              [rows.grep(/\A── /), rows.select { |row| actions.any? { row.start_with?("  #{it} ") } }]]
           in [:map, *]                                           # entities, places, areas, ties, marks in and of
             [[drawn.scan(/^\s+n_\w+\(?\["/), drawn.scan(/^\s+n_\w+\["[^"]*?<br\/>place\b/), drawn.scan("subgraph a_"),
-              drawn.scan(/ (?:-->|\.->) /), drawn.scan(/<br\/>(?:in|of)\u00a0/)],
+              drawn.scan(/ (?:-->|\.->) /), drawn.scan(/<br\/>(?:in|of) /)],
              [rows.grep_v(/▶|\(area\)\z/), rows.grep(/\(place\)/), rows.grep(/\(area\)\z/), rows.grep(/▶/),
               text.scan(/(?: —|,) (?:in|of) /)]]
           end
