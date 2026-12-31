@@ -823,6 +823,31 @@ class DataTest < Minitest::Test
                    "at" => { "file" => "main.rb", "line" => 11, "last_line" => 11 } }, plain["states"].first)
   end
 
+  # What the loader does not check is no condition the document could name: it stays as it is written, a free value.
+  def test_what_is_no_condition_is_a_free_value
+    action = shop(<<~'SPEC')["actions"].first
+      define :sale, "what somebody bought", in: :till do
+        states :open, :closed
+      end
+      action :ring_up, "to ring up a sale", reads: :sale, by: :clerk,
+             if: [:open, { [:sale, :till] => :open }], unless: { [:clerk] => 5 }
+    SPEC
+    pair = { "value" => { "hash" => [[[{ "name" => "sale" }, { "name" => "till" }], { "name" => "open" }]] } }
+    assert_equal [term("open", "state", "sale"), pair], action["if"]
+    assert_equal [{ "value" => { "hash" => [[[{ "name" => "clerk" }], 5]] } }], action["unless"]
+  end
+
+  # The reason of a line is not the sentence of a value that happens to be called because.
+  def test_a_state_called_because_has_no_sentence_but_the_reason_of_its_line
+    sale = shop(<<~'SPEC')["entities"].last
+      define :sale, "what somebody bought", in: :till do
+        states :because, :draft, because: "why"
+      end
+    SPEC
+    assert_equal [["because", nil, "why"], ["draft", nil, "why"]],
+                 sale["states"].map { it.values_at("name", "text", "because") }
+  end
+
   # The loader refuses if: on a step outside the system, whatever stands there, so if in its record is always empty.
   def test_a_step_outside_the_system_is_taken_for_nothing
     idle = "scenario :idle, :clerk, \"to wait\" do\n  step :clerk, \"waits\"%s\nend\n"
