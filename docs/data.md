@@ -257,6 +257,8 @@ A record of `steps`:
 | `who` | Who takes the step. | written |
 | `action` | The action, or `null` for a step outside the system: then `text` says what happens. | written |
 | `if` | The kind or state the step is taken for. | written |
+| `allow` | How whoever takes the step may take it: the records of the action's `allow` that name them or a role they are, without those said for another kind or state than the step is taken for. `[]` for a step outside the system. | computed |
+| `never` | The records of the action's `never`, without those said for another kind or state than the step is taken for. | computed |
 | `effects` | What follows at this step: the effects of the action, without those said for another kind or state than the step is taken for. | computed |
 
 ## Rules, limits, settings and questions
@@ -352,15 +354,16 @@ may be a consequence of a change made elsewhere.
 - In an actor, a place and a thing: `place`, `place_area`, `initial`, `starts`, `lost`, `created_as`, `transitions`,
   `touching`, `held` and `linked`; in a link, `target` and `sort`.
 - In an action: `gate`; in a row of `allow`, `heirs`, `bare` and `always`.
-- In a scenario and a journey: `areas` and `along`; in a step, `number` and `effects`.
+- In a scenario and a journey: `areas` and `along`; in a step, `number`, `allow`, `never` and `effects`.
 - The whole of `format`, `vademecum`, `status`, `gaps` and `covered`.
 
 The order of states, kinds and values is written: the first state is the initial one unless `starts_as` says otherwise.
 
-Some statements appear in more than one place: an effect under its action and in the steps that use it, a question
-under `questions`, `along`, `status` and `gaps`, a possibility in the header of an action (`by`, `if`, `unless`,
-`also_outside`) and in `allow`. Count each once. An effect added in another file is a change of that effect, not of the
-header of its action. To show the consequences too, compare the keys left out, apart from the changed statements.
+Some statements appear in more than one place: an effect, an `allow` and a `never` line under their action and in the
+steps that use it, a question under `questions`, `along`, `status` and `gaps`, a possibility in the header of an action
+(`by`, `if`, `unless`, `also_outside`) and in `allow`. Count each once. An effect added in another file is a change of
+that effect, not of the header of its action. To show the consequences too, compare the keys left out, apart from the
+changed statements.
 
 ## What `format` promises
 
