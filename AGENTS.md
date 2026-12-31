@@ -57,7 +57,8 @@ yes to the exact text, and with nothing from their project in it.
   cannot be written to the output (a full disk, a closed output) exits with 74 and one line that says why, while a pipe
   closed by its reader (`| head -1`) ends the tool without a word.
   A check that reads one statement to judge another says nothing when the one it reads is itself refused, and
-  whatever is written, loading never ends with a backtrace.
+  whatever is written, loading never ends with a backtrace. A signal (Ctrl-C) is no mistake in the spec: it passes
+  every `rescue` and ends the tool as it ends any program, by the signal itself, wherever it comes.
 - **A text of a spec cannot act on the terminal.** `Vademecum.legible` is the one place that says how such a text is
   shown, in answers, drawings, sketches and the page; an error shows the characters it takes out as Ruby writes them
   (`Vademecum.harmless`), and `data` keeps every value as written.

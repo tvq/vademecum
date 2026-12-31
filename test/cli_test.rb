@@ -685,6 +685,45 @@ class CliTest < Minitest::Test
     end
   end
 
+  # A signal ends the tool as it ends any program: by the signal itself, which a shell sees as such, without a word.
+  # The spec sends it from where the tool then is: a statement that is read, a formula that is tried.
+  def test_a_signal_ends_the_tool_as_it_ends_any_program
+    spec = File.join(@dir, "stopped.rb")
+    head = "product :shop, \"a shop\"\nactor :clerk, \"a clerk\"\ndefine :order, \"an order\"\n"
+    { "INT" => 2, "TERM" => 15, "HUP" => 1 }.each do |name, number|
+      stop = "(Process.kill(:#{name}, Process.pid); sleep 5; 1)"
+      ["action :x, \"to x\", on: :order, by: #{stop}\n",
+       "rule :x, \"x\" do\n  formula ->(a:) { #{stop} }\n  example a: 1, gives: 1\nend\n",
+       "action :x, \"x\", on: :order, by: (raise SignalException, \"#{name}\")\n"].each do |statement|
+        File.write(spec, head + statement)
+        out, err, status = capture(RbConfig.ruby, *UTF8, PROGRAM, "check", spec)
+        assert_equal ["", "", number], [out, err, status.termsig], statement
+      end
+      _, err, status = launch("check", spec, path: [stubs])
+      assert_equal ["", number], [err, status.termsig], "through the launcher"
+
+      # The Ruby of mise is a child of the launcher, which ends by the same signal; its shell may name the signal.
+      home = File.join(@dir, "mise-ruby").tap { ruby_stub(File.join(it, "bin"), "mise") }
+      mise_stub(home)
+      _, err, status = launch("check", spec, path: [stubs])
+      assert_equal number, status.termsig, "through the launcher and mise: #{status.inspect}"
+      refute_match(/The spec|formula|stopped/, err)
+      File.delete(File.join(stubs, "mise"))
+    end
+  end
+
+  # Before a spec is loaded and after it, too: while the program starts, and while it answers.
+  def test_a_signal_is_no_backtrace_wherever_it_comes
+    before = File.join(@dir, "early.rb")
+    { "starting" => [":class", "it.path.end_with?(\"command_line.rb\")"], "answering" => [":call", "it.method_id == :about"],
+      "checking" => [":call", "it.method_id == :check!"] }.each do |what, (event, here)|
+      File.write(before, "at = TracePoint.new(#{event}) { (at.disable; Process.kill(:INT, Process.pid); sleep 5) if #{here} }\n" \
+                         "at.enable\n")
+      out, err, status = capture(RbConfig.ruby, *UTF8, "-r", before, PROGRAM, "about", "invoice", EXAMPLE)
+      assert_equal ["", "", 2], [out, err, status.termsig], what
+    end
+  end
+
   def test_what_is_not_written
     here = project
     assert_equal 0, ask(PAGE, here:).first

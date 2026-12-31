@@ -56,6 +56,9 @@ module Vademecum
   CONTROL = /[[:cntrl:]&&[^\n\r]]/
   UNSEEN  = /\p{Default_Ignorable_Code_Point}/   # what shows as nothing: a zero-width space or joiner, a soft hyphen
   HIDDEN  = /[#{TURNS}]|#{CONTROL}|#{UNSEEN}/   # each character that is not shown: a name holds none
+  # What ends the tool wherever it comes, and is no mistake in a line of the spec: a signal, by which whoever runs the
+  # tool stops it, and memory that has run out.
+  ENDING  = [SignalException, NoMemoryError].freeze
   FIXED   = %i[creator own].freeze            # condition words that are not names of the spec
   GEMS    = %i[gem gem_original_require].freeze   # what RubyGems adds to Ruby's own, where it is loaded
   # The libraries of Ruby's own that the tool uses, Prism apart; digest/sha2 is loaded by digest, when it is needed.
@@ -314,6 +317,8 @@ module Vademecum
       def kind_of(error) = error.class.to_s.gsub(Plain::ADDRESS, "")
       def said_by(error)
         Plain.text(error.message.to_s).lines.first.to_s.strip
+      rescue *ENDING
+        raise
       rescue Exception   # an error of the spec's own may refuse to say anything
         ""
       end
@@ -485,6 +490,8 @@ module Vademecum
         raise Error, "#{@below.fetch(file)}:#{line}: #{message}"
       rescue SyntaxError => error
         raise Error, error.message
+      rescue *ENDING
+        raise
       rescue Exception => error   # Ruby that is no sentence of a spec may raise anything
         line = error.backtrace_locations&.find { it.path == file }&.lineno
         raise Error, "#{@below.fetch(file)}:#{line}: this line cannot be read as a statement of a spec " \

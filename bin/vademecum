@@ -57,6 +57,8 @@ if command -v mise >/dev/null 2>&1; then
   if [ -n "$home" ]; then
     "$home/bin/ruby" --disable-gems -E UTF-8 "$program" "$@"
     code=$?
+    # One that a signal ended (128 and its number) ends the launcher by that signal too.
+    [ $code -gt 128 ] && kill -$((code - 128)) $$ 2>/dev/null
     case $code in 126|127) ;; *) exit $code ;; esac
     broken="the Ruby 4.0 that mise has installed ($home/bin/ruby) does not start, and "
   fi

@@ -1032,8 +1032,7 @@ class NegativeControlsTest < Minitest::Test
     odd = "Class.new(Exception) { def message = raise(Exception, \"no\") }"
     { 'raise Exception, "x"' => "Exception: x", "raise Class.new(Exception), \"x\\ny\"" => "#<Class>: x",
       "raise #{odd}" => "#<Class>",
-      "raise NoMemoryError" => "NoMemoryError", "raise SecurityError, \"a\\xFF\"" => "SecurityError: a\u{FFFD}",
-      "raise Interrupt, \"\"" => "Interrupt", "raise SignalException, \"TERM\"" => "SignalException: SIGTERM" }.each do |written, said|
+      "raise SystemExit" => "SystemExit", "raise SecurityError, \"a\\xFF\"" => "SecurityError: a\u{FFFD}" }.each do |written, said|
       rule = "rule :x, \"x\" do\n  formula ->(a:) { #{written} }\n  example a: 1, gives: 1\nend\n"
       assert_equal ["s.rb:13: the formula of :x could not calculate this example (#{said})"], mistakes(SHOP + rule),
                    written
@@ -1044,11 +1043,22 @@ class NegativeControlsTest < Minitest::Test
     assert_equal ["s.rb:13: the formula of :x could not calculate this example (#<Class>)"],
                  mistakes("#{SHOP}rule :x, \"x\" do\n  formula ->(a:) { #{silent} }\n  example a: 1, gives: 1\nend\n")
     assert_match(/\As\.rb:12: .*#<Class>/, mistakes("#{SHOP}scenario :x, :clerk, \"x\" do\n  #{silent}\nend\n").first)
-    two = lambda do |raised|
-      mistakes("#{SHOP}rule :x, \"x\" do\n  formula ->(a:) { raise #{raised}, \"x\" }\n  example a: 1, gives: 1\n" \
-               "  example a: 2, gives: 1\nend\n").size
+  end
+
+  # A signal is whoever runs the tool, stopping it, and memory that has run out is the machine's: neither is said of
+  # a line of the spec, also when it comes while an error of the spec's own is asked for its message.
+  def test_a_signal_is_no_mistake_in_the_spec
+    { "raise Interrupt, \"\"" => Interrupt, "raise SignalException, \"TERM\"" => SignalException,
+      "raise NoMemoryError" => NoMemoryError,
+      "raise Class.new(StandardError) { def message = raise(Interrupt, \"\") }" => Interrupt }.each do |written, raised|
+      ["rule :x, \"x\" do\n  formula ->(a:) { #{written} }\n  example a: 1, gives: 1\nend\n",
+       "scenario :x, :clerk, \"x\" do\n  #{written}\nend\n", "define :x, (#{written})\n"].each do |statement|
+        Dir.mktmpdir("vademecum-signal") do |dir|
+          file = File.join(dir, "s.rb").tap { File.write(it, SHOP + statement) }
+          assert_equal raised, assert_raises(raised) { Vademecum.load(file) }.class, statement
+        end
+      end
     end
-    assert_equal [2, 1], [two.("Exception"), two.("Interrupt")]
   end
 
   # That a formula does not take its inputs is said of the inputs alone: an error of the same class raised inside it is

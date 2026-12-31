@@ -21,6 +21,19 @@ if (RUBY_VERSION.split(".").map(&:to_i) <=> [3, 4]) < 0
   exit 69
 end
 
-require_relative "command_line"
+# A signal (Ctrl-C) ends the program wherever it comes, as it ends any other: by the signal itself, without Ruby's
+# backtrace. The last line runs only where the signal is one that ends nothing.
+begin
+  require_relative "command_line"
 
-exit Vademecum::CommandLine.run(ARGV)
+  exit Vademecum::CommandLine.run(ARGV)
+rescue SignalException => error
+  begin
+    trap(error.signo, "SYSTEM_DEFAULT")
+  rescue ArgumentError
+    nil   # one that Ruby keeps for itself, or that nobody can take: it ends the program as it is
+  end
+  Process.kill(error.signo, Process.pid)
+  sleep 1
+  exit 128 + error.signo
+end

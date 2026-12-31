@@ -926,17 +926,14 @@ module Vademecum
 
         ["#{example.at}: the formula of :#{rule.name} gives #{Vademecum.literal(got)}, but the example says " \
          "#{Vademecum.literal(gives)}"]
-      # A formula is code: whatever it raises is said at the example, also what would end the program. A signal is
-      # whoever runs the tool, stopping it: no other example is tried after it.
+      rescue *ENDING
+        raise
+      # A formula is code: whatever else it raises is said at the example, also what would end the program.
       rescue Exception => error
         return ["#{example.at}: the formula of :#{rule.name} does not take these inputs: #{Vademecum.told(error)}"] if
           ArgumentError === error && !takes?(line.args.first, inputs.keys)
 
-        said = "#{example.at}: the formula of :#{rule.name} could not calculate this example " \
-               "(#{Vademecum.raised(error)})"
-        raise Error, said if error.is_a?(SignalException)
-
-        [said]
+        ["#{example.at}: the formula of :#{rule.name} could not calculate this example (#{Vademecum.raised(error)})"]
       end
 
       # Does a formula take inputs of these names, all that it needs among them? What it raises then is not about them.
