@@ -1113,6 +1113,9 @@ class NegativeControlsTest < Minitest::Test
         said = "#{option}: #{empty} says nothing; write what #{option}: takes, or leave it out"
         said = "#{option}: takes a quoted sentence that is not empty" if
           option == "assumed" || (option == "because" && empty != "nil")
+        # What needs the option is said instead: test_the_advice_for_a_value_that_says_nothing_holds.
+        said = mistakes(SHOP + format(statement, empty)).first[/#{option}: .* needs exactly .*|by: .* an action says .*/] if
+          %w[changes on creates by].include?(option)
         assert_equal ["s.rb:#{SHOP.lines.size + line}: #{said}"], mistakes(SHOP + format(statement, empty)), statement
       end
       said = "s.rb:12: if: #{empty} is no condition. if: on a step takes "
@@ -1121,6 +1124,83 @@ class NegativeControlsTest < Minitest::Test
       assert loads(%(#{SHOP}setting :x, "x", default: #{empty}\nrule :y, "y" do\n  formula ->(a:) { a }\n) +
                    %(  example a: #{empty}, gives: #{empty}\nend\n))
     end
+  end
+
+  # Every option of every word but if: and unless: (what they refuse has a test of its own) and the free default:, in a
+  # statement that loads: the text of the option, and the whole. What a message advises for a value that says nothing
+  # is followed here to the letter: written as it says, and left out only where it says that this may be done.
+  SAYS_NOTHING = {
+    role: { is: ["is: :lead", "actor :x, \"x\" do\n  role :lead, \"leads\"\n  role :y, \"y\", is: :lead\nend"] },
+    place: { in: ["in: :till", "place :x, \"x\", in: :till do\n  accessed_by :clerk\nend"] },
+    define: { in: ["in: :till", 'define :x, "x", in: :till'], of: ["of: :clerk", 'define :x, "x", of: :clerk'] },
+    accessed_by: { through: ["through: :pass", "place :x, \"x\" do\n  accessed_by :clerk, through: :pass\nend\n" \
+                                               'define :pass, "a pass", in: :x, of: :clerk'] },
+    one: { is: ["is: :sale", "define :x, \"x\" do\n  one :y, \"y\", is: :sale\nend"],
+           optional: ["optional: true", "define :x, \"x\" do\n  one :y, \"y\", optional: true\nend"] },
+    many: { is: ["is: :sale", "define :x, \"x\" do\n  many :y, \"y\", is: :sale\nend"] },
+    action: { **Vademecum::CRUD.to_h { [it, ["#{it}: :sale", "action :x, \"x\", #{it}: :sale, by: :clerk"]] },
+              from: ["from: :open", 'action :x, "x", changes: :sale, from: :open, to: :closed, by: :clerk'],
+              to: ["to: :closed", 'action :x, "x", changes: :sale, to: :closed, by: :clerk'],
+              by: ["by: :clerk", 'action :x, "x", on: :sale, by: :clerk'],
+              also_outside: ["also_outside: true", 'action :x, "x", on: :sale, by: :clerk, also_outside: true'],
+              via: ["via: :bank", 'action :x, "x", on: :sale, by: :clerk, via: :bank'] },
+    event: { **Vademecum::CRUD.to_h { [it, ["#{it}: :sale", "event :x, \"x\", #{it}: :sale"]] },
+             from: ["from: :open", 'event :x, "x", changes: :sale, from: :open, to: :closed'],
+             to: ["to: :closed", 'event :x, "x", changes: :sale, to: :closed'],
+             via: ["via: :bank", 'event :x, "x", on: :sale, via: :bank'] },
+    allow: { also_outside: ["also_outside: true", "action :x, \"x\", on: :sale do\n  allow :clerk, also_outside: true\nend"] },
+    never: {}, starts_as: {},
+    effect: %w[creates changes deletes].to_h { [it.to_sym, ["#{it}: :sale", "effect \"y\", #{it}: :sale"]] }
+      .merge(to: ["to: :open", 'effect "y", changes: :sale, to: :open'], sets: ["sets: :late", 'effect "y", changes: :sale, sets: :late'],
+             clears: ["clears: :late", 'effect "y", changes: :sale, clears: :late'], via: ["via: :bank", 'effect "y", via: :bank'],
+             only: ["only: :open", 'effect "y", only: :open'])
+      .transform_values { |part, effect| [part, "action :x, \"x\", on: :sale, by: :clerk do\n  #{effect}\nend"] },
+    scenario: { status: ["status: :draft", "scenario :x, :clerk, \"x\", status: :draft do\n  step :clerk, :sell\nend"] },
+    step: {}, journey: { through: ["through: [:y]", "journey :x, :clerk, \"x\", through: [:y]\nscenario :y, :clerk, \"y\" do\n  step :clerk, :sell\nend"] },
+    rule: { source: ['source: "the law"', 'rule :x, "x", source: "the law"'] },
+    limit: { per: ["per: [1, :days]", 'limit :x, "x", 1, :attempts, per: [1, :days]'] },
+    setting: { by: ["by: :clerk", 'setting :x, "x", by: :clerk'] },
+    question: { recommended: ['recommended: "yes"', 'question "x?", recommended: "yes"'], assumed: ['assumed: "yes"', 'question "x?", assumed: "yes"'] }
+  }.freeze
+
+  def test_the_advice_for_a_value_that_says_nothing_holds
+    shop = SHOP.sub("states :open, :closed", "\\0\n  flag :late, \"late\"")
+    assert_equal Vademecum::OPTIONS.transform_values { (it - %i[if unless default]).sort },
+                 SAYS_NOTHING.transform_values { it.keys.sort }, "every option has its statement here"
+    needs = {}
+    try = lambda do |word, option, part, whole|
+      %w[nil [] {}].each do |empty|
+        said = mistakes("#{shop}#{whole.sub(part) { "#{option}: #{empty}" }}\n")
+        assert_equal 1, said.size, "#{word} #{option}: #{said}"
+        assert loads("#{shop}#{whole}\n"), "written as it says"
+        if said.first.include?("leave it out")
+          assert loads("#{shop}#{whole.sub(/, #{Regexp.escape(part)}/, "")}\n"), "#{word} without #{option}: #{said}"
+        elsif said.first.include?("says nothing")
+          needs["#{word} #{option}"] = said.first[/(?<=says nothing; ).*/]
+          assert_match(/ #{Regexp.escape(empty)} says nothing; /, said.first)
+          assert mistakes("#{shop}#{whole.sub(/, #{Regexp.escape(part)}/, "")}\n"), "it is needed there"
+        end
+      end
+    end
+    SAYS_NOTHING.each { |word, options| options.each { |option, (part, whole)| try.(word, option, part, whole) } }
+    reasons = { because: 'because: "so"', about: "about: :sale" }
+    reasons.each do |option, part|
+      ["define :x, \"x\", #{part}", "define :x, \"x\" do\n  kinds :a, :b, #{part}\nend", "define :x, \"x\" do\n  states :a, :b, #{part}\nend",
+       "rule :x, \"x\" do\n  formula ->(a:) { a }\n  example a: 1, gives: 1, #{part}\nend"].each { try.(:any, option, part, it) }
+    end
+    does = "needs exactly one of creates: reads: changes: deletes: on:, with the name of a place, a thing or an actor"
+    assert_equal({ **Vademecum::CRUD.to_h { ["action #{it}", "action #{does}"] },
+                   "action by" => "an action says who may: by: :who in the header, or allow :who in the block",
+                   **Vademecum::CRUD.to_h { ["event #{it}", "event #{does}"] },
+                   "journey through" => "journey needs through: [scenarios in order]" }, needs)
+
+    # Where another part of the statement needs the option, or does without it.
+    thing = ["changes: :sale", "action :x, \"x\", on: :sale, by: :clerk do\n  effect \"y\", changes: :sale, %s: %s\nend"]
+    { to: ":open", sets: ":late", clears: ":late" }.each { |mark, value| try.(:marks, :changes, thing[0], format(thing[1], mark, value)) }
+    assert_equal "to:, sets: and clears: need changes:, with the name of the thing they are about", needs["marks changes"]
+    try.(:states, :changes, "changes: :sale", 'action :x, "x", changes: :sale, from: :open, to: :closed, by: :clerk')
+    assert_match(/leave it out\z/, mistakes("#{shop}action :x, \"x\", on: :sale, creates: nil, by: :clerk\n").first)
+    assert loads("#{shop}action :x, \"x\", on: :sale do\n  allow :clerk\nend\n"), "by: nil is told of allow too"
   end
 
   def test_one_control_for_every_word_and_every_option

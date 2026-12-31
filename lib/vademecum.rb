@@ -480,7 +480,22 @@ module Vademecum
         key, value = given.find { nothing?(_2) }
         return unless key
 
-        raise Error, "#{here}: #{key}: #{literal(value)} says nothing; write what #{key}: takes, or leave it out"
+        raise Error, "#{here}: #{key}: #{literal(value)} says nothing; " \
+                     "#{needed(word, key, opts) || "write what #{key}: takes, or leave it out"}"
+      end
+
+      # What a statement needs an option for, when it does not load without it; nil when it may be left out.
+      def needed(word, key, opts)
+        case [word, key]
+        in [:journey, :through] then "journey needs through: [scenarios in order]"
+        in [:action, :by] then "an action says who may: by: :who in the header, or allow :who in the block"
+        in [:action | :event, *] if CRUD.include?(key) && opts.slice(*CRUD).values.all? { nothing?(it) }
+          "#{word} needs exactly one of #{CRUD.map { "#{it}:" }.join(" ")}, with the name of a place, a thing or " \
+            "an actor"
+        in [:effect, :changes] if opts.keys.intersect?(%i[to sets clears])
+          "to:, sets: and clears: need changes:, with the name of the thing they are about"
+        else nil
+        end
       end
 
       # A name that stands twice in one list, also in one inside { … }. The names that kinds and states introduce have
