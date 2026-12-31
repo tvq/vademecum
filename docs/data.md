@@ -81,16 +81,17 @@ No term is a free value: a spec with anything else under `if:` or `unless:` does
 
 ### Free values
 
-A default, and the inputs and the result of an example, may be a number, a sentence, a name, `nil`, `true` or `false`, or
-a list or a hash of those; a spec with any other object of Ruby there does not load. An amount is a number, written in the
-same way. `null`, `true`, `false`, whole numbers, decimal fractions, strings and lists are written as JSON has them.
+A default, and the inputs and the result of an example, may be a number, a sentence, a name, `nil`, `true` or `false`,
+a range between two numbers, names or sentences (or with one end open), or a list or a hash of those; a spec with any
+other object of Ruby there does not load. An amount is a number, written in the same way. `null`, `true`, `false`,
+whole numbers, decimal fractions, strings and lists are written as JSON has them.
 An object in a free value is always a tag, with exactly one key that says what the value is:
 
 - `{"rational": [23, 100]}`: the exact number `0.23r`, as numerator and denominator.
 - `{"name": "days"}`: a symbol.
 - `{"hash": [[{"name": "net"}, 5], ["of", "a sale"]]}`: a hash, as a list of its pairs in its own order. The key and
   the value of a pair are free values themselves.
-- `{"ruby": "Infinity"}`: a number that JSON does not have, as Ruby shows it.
+- `{"ruby": "1..3"}`: a range, or a number that JSON does not have (`Infinity`), as Ruby shows it.
 - `{"ruby": "[...]"}` in place of a list, `{"ruby": "{...}"}` in place of a hash: it is cut there, because it stands
   inside itself or inside 20 others.
 

@@ -169,10 +169,21 @@ module Vademecum
 
     # Is it of the kinds that a statement is made of and data has a form for (Plain.value), and nothing more: no object
     # of a class made from one of them, nor one with methods of its own, which could do anything when it is compared?
-    def plain?(value)
-      PLAIN.include?(Kernel.instance_method(:class).bind_call(value)) &&
+    def plain?(value, kinds = PLAIN)
+      kinds.include?(Kernel.instance_method(:class).bind_call(value)) &&
         Kernel.instance_method(:singleton_methods).bind_call(value).empty?
     end
+
+    # Is it a range between two numbers, names or sentences, or with one of its ends open? One may be a free value.
+    def range?(value)
+      return false unless plain?(value, [Range])
+
+      ends = [value.begin, value.end].compact
+      ends.any? && ends.none? { Array === it || Hash === it }
+    end
+
+    # The same as atoms, with the ends of a range in place of the range.
+    def bounds(value) = atoms(value).flat_map { range?(it) ? [it.begin, it.end].compact : [it] }
 
     def either(them) = [*them[..-3], them.last(2).join(" or ")].join(", ")   # "a, b or c"
 
@@ -455,13 +466,14 @@ module Vademecum
       end
 
       # An argument is any expression of Ruby. What a statement says is made of names, sentences, numbers, and lists and
-      # { … } of them, and data has a form for each; anything else stops here, before a check reads or shows it. So does
-      # a list without an end, but not in the values that are free (LOOSE, the inputs of an example).
+      # { … } of them, and data has a form for each; anything else stops here, before a check reads or shows it. So do
+      # a range and a list without an end, but not in the values that are free (LOOSE, the inputs of an example).
       def plain!(word, args, opts, here)
         free = word == :example ? opts.keys - REASONS : LOOSE.fetch(word, [])
         [[word, args], [word, opts.keys], *opts].each do |said, value|
-          wrong = atoms(value).filter_map { foreign(it, code: word == :formula) }.first ||
-                  (endless(value) unless free.include?(said))
+          loose = free.include?(said)
+          wrong = (loose ? bounds(value) : atoms(value)).filter_map { foreign(it, code: word == :formula) }.first ||
+                  (endless(value) unless loose)
           raise Error, "#{here}: #{said}: holds #{wrong}" if wrong
         end
       end

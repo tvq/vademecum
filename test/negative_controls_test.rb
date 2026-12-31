@@ -6,6 +6,7 @@
 
 require "minitest/autorun"
 require "fileutils"
+require "json"
 require "tmpdir"
 require_relative "../lib/vademecum"
 
@@ -656,13 +657,13 @@ class NegativeControlsTest < Minitest::Test
     end
   end
 
-  # A free value is a number, a sentence, a name, true, false, nothing at all, or lists and { … } of those: what data has a
-  # form for. Any other object may do anything when an answer compares or shows it.
+  # A free value is a number, a sentence, a name, true, false, nothing at all, a range from one of those to another, or
+  # lists and { … } of those: what data has a form for. Any other object may do anything when an answer compares or shows it.
   def test_a_free_value_is_no_other_object_of_ruby
     free = { "source" => ['rule :x, "x", source: %s', 1], "default" => ['setting :x, "x", default: %s', 1],
              "a" => ["rule :x, \"x\" do\n  formula ->(a:) { 1 }\n  example a: %s, gives: 1\nend", 3],
              "gives" => ["rule :x, \"x\" do\n  formula ->(a:) { 1 }\n  example a: 1, gives: %s\nend", 3] }
-    odd  = { "Class.new { def ==(_) = raise }.new" => "#<#<Class>>", "BasicObject.new" => "#<BasicObject>", "1..2" => "1..2",
+    odd  = { "Class.new { def ==(_) = raise }.new" => "#<#<Class>>", "BasicObject.new" => "#<BasicObject>", "[1]..[2]" => "[1]..[2]",
              "Class.new(String) { def ==(_) = raise }.new(\"x\")" => '"x"', "Class.new(Numeric).new" => "#<#<Class>>",
              "Class.new(Array) { def each = raise }.new" => "[]", "5i" => "(0+5i)", "-> { 1 }" => "->(…) { … }", "Object" => "Object",
              "[1, { a: Object.new }]" => "#<Object>", "{ Object.new => 1 }" => "#<Object>" }
@@ -678,6 +679,26 @@ class NegativeControlsTest < Minitest::Test
       assert_includes book.about(:x), "default: "
       assert book.about(:sale)
     end
+  end
+
+  # Between 1 and 3, from 1 up, from Monday to Friday: a range is a free value, printed as it is written. It is one only
+  # there, and only between numbers, names or sentences.
+  def test_a_range_is_a_free_value_and_nothing_else
+    { "1..3" => "1..3", "1...3" => "1...3", "1.." => "1..", "..3" => "..3", "0.5..1" => "0.5..1", '"08:00".."16:00"' => '"08:00".."16:00"',
+      ":monday..:friday" => ":monday..:friday", "[1..3, 5]" => "[1..3, 5]" }.each do |written, shown|
+      book = loads("#{SHOP}setting :x, \"x\", default: #{written}\n")
+      assert book.about(:x).end_with?("default: #{shown}"), written
+      plain = JSON.parse(book.data)["settings"].last["default"]
+      assert_equal written.start_with?("[") ? [{ "ruby" => "1..3" }, 5] : { "ruby" => shown }, plain, written
+    end
+    assert loads("#{SHOP}rule :x, \"x\" do\n  formula ->(days:) { days.sum }\n  example days: 1..3, gives: 6\nend\n")
+    odd = ", an object of Ruby; a statement is made of names, sentences, numbers and lists of them"
+    { "default: nil..nil" => "nil..nil", "default: Class.new(Range).new(1, 2)" => "1..2", "default: Time.at(0).utc..Time.at(1).utc" => "1970-01-01 00:00:00 UTC",
+      "by: :a..:b" => ":a..:b", "about: [1..2]" => "1..2" }.each do |written, shown|
+      assert_equal ["s.rb:11: #{written[/\w+/]}: holds #{shown}#{odd}"], mistakes("#{SHOP}setting :x, \"x\", #{written}\n")
+    end
+    assert_equal ['s.rb:11: default: holds "\xFF", which is no text in UTF-8; names and sentences are written in UTF-8'],
+                 mistakes(%(#{SHOP}setting :x, "x", default: "a".."\\xFF"\n))
   end
 
   # A sentence of spaces says no more than an empty one, wherever a sentence is asked for.
