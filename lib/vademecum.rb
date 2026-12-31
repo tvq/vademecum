@@ -39,6 +39,8 @@ module Vademecum
   FREE    = %i[kinds states example].freeze   # their other keywords are values or inputs, not options
   FIXED   = %i[creator own].freeze            # condition words that are not names of the spec
   GEMS    = %i[gem gem_original_require].freeze   # what RubyGems adds to Ruby's own, where it is loaded
+  # The libraries of Ruby's own that the tool uses, Prism apart; digest/sha2 is loaded by digest, when it is needed.
+  OWN     = %w[rbconfig digest digest/sha2 find did_you_mean json].freeze
   MAIN    = "main.rb"                         # in a spec of several files: the one that describes the product
   TIME    = %i[seconds minutes hours days].freeze
   UNITS   = (TIME + %i[characters kilobytes attempts requests queries]).freeze
@@ -270,12 +272,21 @@ module Vademecum
       end
 
       # In Ruby 3.4 and 4.0 Prism loads without RubyGems, which bin/vademecum leaves out for a faster start. In 4.1 it
-      # is a gem that comes with Ruby, and only RubyGems finds it.
+      # is a gem that comes with Ruby, and only RubyGems finds it. From then on every require goes through RubyGems,
+      # which prefers a newer gem installed here to what comes with Ruby, so all else the tool uses is loaded before it.
       def load_prism
         require "prism"
       rescue LoadError
+        OWN.each { load_own(it) }
         require "rubygems"
         require "prism"
+      end
+
+      # One that this Ruby lacks is missed where it is used, as in a Ruby that loads Prism without RubyGems.
+      def load_own(library)
+        require library
+      rescue LoadError
+        nil
       end
 
       # What stands at the top level of a file instead of a statement, in a few words.
