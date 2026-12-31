@@ -377,7 +377,7 @@ module Vademecum
                        "is not empty"
         end
 
-        reason = opts[:because] unless word == :example
+        reason = opts[:because]
         raise Error, "#{here}: because: takes a quoted sentence that is not empty" unless
           reason.nil? || (reason.is_a?(String) && !reason.empty?)
         known = OPTIONS.fetch(word, []) + REASONS
@@ -405,7 +405,7 @@ module Vademecum
       # { … } of them; anything else, and a list without an end, stops here, before a check reads or shows it. The
       # values that are free (LOOSE, the inputs of an example) may be anything.
       def plain!(word, args, opts, here)
-        checked = word == :example ? {} : opts.except(*LOOSE.fetch(word, []))
+        checked = word == :example ? opts.slice(*REASONS) : opts.except(*LOOSE.fetch(word, []))
         [[word, args], *checked].each do |said, value|
           wrong = odd(value, code: word == :formula) or next
           raise Error, "#{here}: #{said}: holds #{wrong}"

@@ -867,7 +867,7 @@ class DataTest < Minitest::Test
      'Class.new { def inspect = 5 }.new'].each do |written|
       more = "setting :rate, \"what a day costs\", default: #{written}\n"
       more += "rule :price, \"what it costs\", source: #{written} do\n  formula ->(a:) { 1 }\n  example a: #{written}, " \
-              "gives: 1, because: #{written}\nend\n" unless written.include?("Class.new")
+              "gives: 1\nend\n" unless written.include?("Class.new")
       made, rate, clerk = in_a_directory("main.rb" => SHOP + more) do |dir|
         book = Vademecum.load(dir)
         [book.data, book.about(:rate), book.about(:clerk)]

@@ -309,7 +309,7 @@ module Vademecum
       end
 
       def check(line)
-        about = line.word == :example ? [] : Vademecum.list(line.opts[:about]).reject { known?(it) }
+        about = Vademecum.list(line.opts[:about]).reject { known?(it) }
         about.map do
           next "#{line.at}: about: #{it.inspect} is not a name; a symbol goes here" unless it.is_a?(Symbol)
 
@@ -615,7 +615,7 @@ module Vademecum
         return ["#{example.at}: #{floats.join(", ")}: decimal fraction; write exact numbers, for example 0.23r"] if
           floats.any?
 
-        got, gives = formula.call(**example.opts.except(:gives, :because, :about)), example.opts[:gives]
+        got, gives = formula.call(**example.opts.except(:gives, *REASONS)), example.opts[:gives]
         return [] if got == gives
 
         ["#{example.at}: the formula of :#{rule.name} gives #{Vademecum.literal(got)}, but the example says " \
