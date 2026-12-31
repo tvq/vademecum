@@ -257,7 +257,7 @@ module Vademecum
         heirs = permit.who.flat_map { @book.heirs(it) }.uniq - permit.who
         record(permit.line, who: Plain.names(permit.who), heirs: Plain.names(heirs),
                             **conditions(permit.line, @book.thing_of(action)), also_outside: permit.also_outside,
-                            bare: permit.bare?, always: permit.bare? && (permit.also_outside || @book.gate(action).nil?))
+                            bare: permit.bare?, always: @book.always?(permit, action))
       end
 
       # verb and entity are nil when the effect names no thing that it touches. Its conditions are about the thing of the
