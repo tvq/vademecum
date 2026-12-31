@@ -365,13 +365,18 @@ module Vademecum
       def phrase(permit, doing)
         return "no conditions" if always?(permit, doing)
 
-        said  = ->(condition) { condition_text(condition, doing) }
-        parts = permit.ifs.map(&said) + except(permit.unlesses, &said)
+        parts = own_conditions(permit, doing)
         if (place = gate_of(permit, doing))
           parts << (permit.also_outside ? "also if they do not belong to :#{place}" :
                                           "only if they belong to :#{place}: #{door_text(place)}")
         end
         parts.join("; ")
+      end
+
+      # Those that the possibility itself says, one text each.
+      def own_conditions(permit, doing)
+        said = ->(condition) { condition_text(condition, doing) }
+        permit.ifs.map(&said) + except(permit.unlesses, &said)
       end
 
       def door_text(place)
@@ -416,8 +421,8 @@ module Vademecum
         return "effect of :#{doing_of(line).name}: “#{line.text}”" if line.word == :effect
 
         who = permits(line).map do |permit|
-          [*permit.who.map { ":#{it}" }, *permit.ifs.map { Vademecum.literal(it) },
-           *("unless #{Vademecum.literal(permit.line.opts[:unless])}" if permit.unlesses.any?)].join(" ")
+          said = own_conditions(permit, line)
+          [*permit.who.map { ":#{it}" }, *(said.join("; ") if said.any?)].join(" ")
         end
         ":#{line.name} (#{who.join(" | ")})"
       end

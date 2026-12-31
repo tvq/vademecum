@@ -315,9 +315,32 @@ class AnswersTest < Minitest::Test
     refute_includes story, "     when: unless :order is :paid"
     refute_includes story, "     never: unless :order is :paid"
     refute_includes story, "     then: the buyer pays at the door (unless :order is :paid)"
-    # The short line in about ENTITY writes what stands under unless: once, as the spec has it.
-    assert_includes spec.about(:order), ":hand_over (:clerk unless [:paid, \"the buyer has the receipt\"] | " \
-                                        ":clerk unless :paid)"
+    # The short line in about ENTITY says the conditions in the words of who.
+    assert_includes spec.about(:order), ":hand_over (:clerk unless :order is :paid and the buyer has the receipt | " \
+                                        ":clerk unless :order is :paid)"
+  end
+
+  # Under Who changes it a possibility reads as who says it, word for word, only without the gate of the place, which
+  # stands on a line of its own.
+  def test_who_does_what_to_a_thing_reads_as_who_says_it
+    spec = book("  flag :late, \"late\"\n", <<~RUBY)
+      setting :credit, "pay later"
+      define :box, "a box" do
+        kinds :big, :small
+      end
+      action :alter, "to alter", changes: :order, by: [:buyer, :clerk], if: [{ box: [:big, :small] }, :late, :credit, "it rains"],
+             unless: [:paid, { box: :big }]
+      action :make, "to make", creates: :order do
+        allow :buyer, if: :late
+        allow :clerk
+      end
+    RUBY
+    said = "if :box is :big or :small; if :order is :late; if the setting :credit is on; if it rains; " \
+           "unless :order is :paid and :box is :big"
+    assert_includes spec.who(:alter), "  #{said}   ("
+    assert_includes spec.about(:order), "Who changes it: :pay (:buyer); :alter (:buyer :clerk #{said})\n"
+    assert_includes spec.about(:order), "Who creates it: :make (:buyer if the new :order is :late | :clerk)\n"
+    refute_includes wrapped.about(:receipt), "only if they belong"
   end
 
   # A condition on other things ({ till: :running, shelf: :free }) is one condition whose parts hold together: under
