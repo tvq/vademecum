@@ -188,7 +188,8 @@ class DataTest < Minitest::Test
     serve, idle = data["scenarios"]
     assert_equal ["in_progress", "that is the job", "draft"], [*serve.values_at("status", "because"), idle["status"]]
     hello, close = serve["steps"]
-    assert_equal({ "number" => 1, "who" => "clerk", "action" => nil, "text" => "says hello", "if" => [], "effects" => [],
+    assert_equal({ "number" => 1, "who" => "clerk", "action" => nil, "text" => "says hello", "if" => [], "allow" => [],
+                   "never" => [], "effects" => [],
                    "because" => "it is polite", "about" => [], "area" => nil,
                    "at" => { "file" => "main.rb", "line" => 20, "last_line" => 20 } }, hello)
     marked, thrown = close["effects"]
@@ -205,6 +206,49 @@ class DataTest < Minitest::Test
     assert_equal [question], data["questions"]
     assert_equal ["day", "junior", "to get through a day", %w[idle serve]],
                  data["journeys"].first.values_at("name", "hero", "text", "through")
+  end
+
+  # Who may take a step, and when never: the lines of its action, without those for others than who takes the step and
+  # those for another kind or state than it is taken for. Against the prose of `scenario`, and one step by hand.
+  def test_a_step_says_who_may_take_it_as_the_story_does
+    BOOKS.each_value do |book|
+      actions = read(book)["actions"].to_h { [it["name"], it] }
+      read(book)["scenarios"].each do |scenario|
+        prose = book.scenario(scenario["name"].to_sym)[/^Steps:\n(.*?)^Events along/m, 1].split(/^\d+\. /).drop(1)
+        assert_equal prose.map { |step| %w[when never].map { step.scan(/^     #{it}: /).size } },
+                     scenario["steps"].map { |step| step.values_at("allow", "never").map(&:size) }, scenario["name"]
+        scenario["steps"].select { it["action"] }.each do |step|
+          %w[allow never].each { assert_empty step[it] - actions[step["action"]][it], "the records of the action" }
+        end
+      end
+    end
+    ask = named(read(BOOKS[:campfire])["scenarios"], "ask_bot")["steps"].first
+    assert_equal [1, 2], ask.values_at("allow", "never").map(&:size)
+  end
+
+  def test_a_step_leaves_out_what_is_said_for_others_and_for_another_state
+    steps = shop(<<~'SPEC')["scenarios"].first["steps"]
+      define :sale, "what somebody bought" do
+        states :open, :closed
+      end
+      action :look, "to look at a sale", reads: :sale do
+        allow :junior, if: :open
+        allow :senior, if: :open, because: "somebody must"
+        allow :senior, if: :closed
+        allow :senior, unless: :open
+        never if: :closed
+        never if: "the shop burns"
+        never unless: :open
+      end
+      scenario :check, :clerk, "to check the sales" do
+        step :senior, "comes in"
+        step :senior, :look, if: :open
+      end
+    SPEC
+    assert_equal [[], []], steps.first.values_at("allow", "never")
+    assert_equal [[["junior"], [term("open", "state", "sale")], nil], [["senior"], [term("open", "state", "sale")], "somebody must"]],
+                 steps.last["allow"].map { it.values_at("who", "if", "because") }
+    assert_equal [[{ "text" => "the shop burns" }]], steps.last["never"].map { it["if"] }
   end
 
   def test_every_journey_is_there_with_its_scenarios_in_order

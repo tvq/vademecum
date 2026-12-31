@@ -147,11 +147,25 @@ module Vademecum
     # The effects that follow when a step is taken, in the order of effects: those of its action, without the ones said
     # for another kind or state than the step is taken for. None for a step outside the system.
     def follows(step)
-      return [] unless step.args[1].is_a?(Symbol)
-
-      doing = intro(step.args[1])
+      doing = taken(step) or return []
       effects(doing).reject { beside?(it.opts[:if], it.opts[:unless], step, doing) }
     end
+
+    # Who may take a step, and when never: the possibilities of its action that name who takes it or a role they are,
+    # and the never lines, both without what is said for another kind or state than the step is taken for. None for
+    # a step outside the system.
+    def permits_at(step)
+      doing = taken(step) or return []
+      permits_for(doing, step.args[0]).reject { beside?(it.ifs, it.unlesses, step, doing) }
+    end
+
+    def nevers_at(step)
+      doing = taken(step) or return []
+      nevers(doing).reject { beside?(it.ifs, it.unlesses, step, doing) }
+    end
+
+    # The action of a step; nil for a step outside the system, whose second argument is a sentence.
+    def taken(step) = (intro(step.args[1]) if step.args[1].is_a?(Symbol))
 
     # Where things stand: how many questions are open, and which scenarios the system does not do yet. Every question
     # once, in the order in which they hold work up: along the way of a scenario in progress, along the way of a draft,
@@ -488,15 +502,11 @@ module Vademecum
         inner(scenario, :step).each.with_index(1).flat_map do |step, i|
           who, action = step.args
           note = "#{" — “#{step.text}”" if step.text}#{reasons(step)}"
-          next ["#{i}. :#{who}, outside the system#{note}"] unless action.is_a?(Symbol)
-
-          doing = intro(action)
+          doing = taken(step) or next ["#{i}. :#{who}, outside the system#{note}"]
           kind = step.opts[:if] && " (#{Vademecum.literal(step.opts[:if])})"
           ["#{i}. :#{who} :#{action}#{kind}: #{doing.text}; #{does(doing)}#{note}",
-           *permits_for(doing, who).reject { beside?(it.ifs, it.unlesses, step, doing) }
-             .map { "     when: #{conditions_and_reasons(it, doing)}" },
-           *nevers(doing).reject { beside?(it.ifs, it.unlesses, step, doing) }
-             .map { "     never: #{conditions_and_reasons(it, doing)}" },
+           *permits_at(step).map { "     when: #{conditions_and_reasons(it, doing)}" },
+           *nevers_at(step).map { "     never: #{conditions_and_reasons(it, doing)}" },
            *follows(step).map { then_line(it, doing) }]
         end
       end

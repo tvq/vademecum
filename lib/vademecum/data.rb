@@ -182,12 +182,15 @@ module Vademecum
                    questions: questions.map { question(it) } } }
       end
 
-      # action is nil for a step outside the system: its text says what happens.
+      # action is nil for a step outside the system: its text says what happens. allow and never are records of the
+      # action, those that apply at this step.
       def step(line, number)
-        who, action = line.args
-        thing = @book.thing_of(@book.intro(action)) if action.is_a?(Symbol)
-        record(line, number:, who: Plain.name(who), action: (Plain.name(action) if action.is_a?(Symbol)),
+        doing = @book.taken(line)
+        thing = doing && @book.thing_of(doing)
+        record(line, number:, who: Plain.name(line.args[0]), action: Plain.name(doing&.name),
                      text: Plain.text(line.text), if: terms(line.opts[:if], thing),
+                     allow: @book.permits_at(line).map { possibility(it, doing) },
+                     never: @book.nevers_at(line).map { barred(it, thing) },
                      effects: @book.follows(line).map { effect(it, thing) })
       end
 
@@ -210,8 +213,10 @@ module Vademecum
         doing(line, by: Plain.names(line.opts[:by]), **conditions(line, thing),
                     also_outside: line.opts[:also_outside] == true, gate: Plain.name(@book.gate(line)),
                     allow: @book.permits(line).map { possibility(it, line) },
-                    never: @book.nevers(line).map { record(it.line, **conditions(it.line, thing)) })
+                    never: @book.nevers(line).map { barred(it, thing) })
       end
+
+      def barred(permit, thing) = record(permit.line, **conditions(permit.line, thing))
 
       # heirs are the roles that get it without being named: the roles of a named actor, and those that are also
       # a named role (is:). bare: it has no condition of its own, a "yes" of the table of who may do what. always: and no
