@@ -755,6 +755,18 @@ class NegativeControlsTest < Minitest::Test
     assert loads(%(#{SHOP}action :x, "x", on: :sale, by: :clerk, if: [{ sale: :open }, :open]\n))
   end
 
+  # An example gives its inputs by name, so a formula that takes one by its position would get all of them as one hash.
+  def test_a_formula_takes_its_inputs_by_name
+    said = "s.rb:12: formula takes its inputs by name, as an example gives them: ->(a:, b:) { … }"
+    ["->(a) { a }", "->(a, b:) { b }", "->(a = 1) { a }", "->(*all) { all }", "proc { |a| a }", "->(_) { 1 }", "-> { it }", "-> { _1 }"].each do |written|
+      assert_equal [said], mistakes("#{SHOP}rule :x, \"x\" do\n  formula #{written}\n  example a: 1, gives: 1\nend\n"), written
+    end
+    ["->(a:) { a }", "->(a: 2) { a }", "->(**all) { all[:a] }"].each do |written|
+      assert loads("#{SHOP}rule :x, \"x\" do\n  formula #{written}\n  example a: 1, gives: 1\nend\n"), written
+    end
+    assert loads("#{SHOP}rule :x, \"x\" do\n  formula -> { 1 }\n  example gives: 1\nend\n")
+  end
+
   # How much is a number from zero up; a period is one too.
   def test_a_limit_is_not_below_zero
     limit = ->(more) { "#{SHOP}limit :x, \"x\", #{more}\n" }

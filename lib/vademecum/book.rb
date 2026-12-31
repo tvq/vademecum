@@ -747,6 +747,9 @@ module Vademecum
         return ["#{line.at}: formula stands once in a rule (#{first.at}); a second way to calculate is another rule"] unless
           first.equal?(line)
 
+        return ["#{line.at}: formula takes its inputs by name, as an example gives them: ->(a:, b:) { … }"] if
+          code.parameters.any? { |kind, _| %i[req opt rest].include?(kind) }
+
         inputs = code.parameters.filter_map { |kind, name| name if %i[key keyreq].include?(kind) }
         (inputs & [:gives, *REASONS]).map do
           "#{line.at}: formula: #{it}: cannot be an input: on an example #{it}: is " \
