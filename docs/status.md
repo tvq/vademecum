@@ -7,7 +7,7 @@ This is an early version. The vocabulary has gone through four rounds and may st
 
 ## What has been tested
 
-- **The loader:** 177 deliberate mistakes that cover every word and option; each stops loading at the right line
+- **The loader:** 180 deliberate mistakes that cover every word and option; each stops loading at the right line
   with a message that says what is wrong. A Ruby file that is not a spec file, next to the spec or in place of it,
   stops loading before any file runs; a file that cannot be read is named in one line. Lists that hold themselves,
   lists too deep, objects of Ruby and text that is not UTF-8 are tried in every option: each is one error at its line,
