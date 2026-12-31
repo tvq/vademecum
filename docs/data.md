@@ -299,7 +299,8 @@ a draft, then the rest.
 | `in_progress` | The scenarios in progress: `name`, `hero`, `text`, `questions`, `at`. In a question listed here: the names of those it stands along the way of. | computed |
 | `drafts` | The same for the drafts. | computed |
 
-A question said twice on one line, word for word, stands once here and twice under `questions` of the document.
+A question said twice on one line, word for word, stands twice under `questions` of the document. Here it stands once
+when it is along the way of a scenario in progress or of a draft, and twice when it is along none.
 
 ## Gaps
 

@@ -167,8 +167,8 @@ module Vademecum
     # The action of a step; nil for a step outside the system, whose second argument is a sentence.
     def taken(step) = (intro(step.args[1]) if step.args[1].is_a?(Symbol))
 
-    # Where things stand: how many questions are open, and which scenarios the system does not do yet. Every question
-    # once, in the order in which they hold work up: along the way of a scenario in progress, along the way of a draft,
+    # Where things stand: how many questions are open, and which scenarios the system does not do yet. The questions
+    # stand in the order in which they hold work up: along the way of a scenario in progress, along the way of a draft,
     # the others; each names the marked scenarios it stands along the way of, and has its answer recommended or assumed
     # under it, with why. Those with assumed: come first, apart: the code already does what each says. Each marked
     # scenario with the number of questions along its way, as its story counts them. Whether a scenario in progress is
@@ -294,7 +294,7 @@ module Vademecum
 
       # The first line of status, and one line of check. Of the open questions, how many carry an answer, by its kind,
       # where there are any. It counts statements: a question said twice on one line counts twice, though waits lists it
-      # once.
+      # once when it is along the way of a marked scenario.
       def waiting
         questions = lines(:question)
         labels = { assumed: "assumed without the owner", recommended: "with a recommendation" }
