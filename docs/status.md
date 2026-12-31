@@ -139,12 +139,13 @@ This is an early version. The vocabulary has gone through four rounds and may st
   a text over 50,000 characters and shows a notice instead, and the page then hides the sketch: a map of some 250
   things with names that are not plain words reaches it, as such a name makes a longer id. Campfire's longest drawing
   has about 2,300 characters.
-- In the drawn document an effect listed under a drawing stands as written, and an address in it is no link: seen in
-  two Markdown renderers, marked and md4c. GitHub was checked on 2026-12-31. On github.com every drawing in the
-  `DIAGRAMS.md` of both examples is drawn (29 of 29 and 5 of 5), and the lists show as lists. GitHub's own Markdown
-  renderer (its API, given 38 hostile items, as a file and as a comment) keeps the list whole, with every item in its
-  place. It turns the code of an emoji (`:rocket:`) into the emoji, and no backslash prevents that; it can make
-  an address (`http://…`, `www.…`, a mail address) a link, with its text left as written. As a comment it also shows
+- In the drawn document a name or a sentence outside the drawings (a heading, a goal, a cell of the table, an effect
+  listed under a drawing) stands as written, and an address in it is no link: seen in three Markdown renderers,
+  marked, markdown-it and md4c. GitHub was checked on 2026-12-31. On github.com every drawing in the `DIAGRAMS.md` of
+  both examples is drawn (29 of 29 and 5 of 5), and the lists show as lists. GitHub's own Markdown renderer (its API,
+  given 38 hostile items of such a list, as a file and as a comment) keeps the list whole, with every item in its
+  place. It turns the code of an emoji (`:rocket:`) into the emoji, and no backslash prevents that; it can make an
+  address (`http://…`, `www.…`, a mail address) a link, with its text left as written. As a comment it also shows
   `$x$` as math, `@name` as a mention and `#1` as a reference. Which of these a file in a repository shows was not
   seen, because no such document is committed.
 - The Campfire example was derived from code and never confirmed by its owner. It has 37 gaps and 22 questions.

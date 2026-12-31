@@ -189,10 +189,11 @@ class PageTest < Minitest::Test
   end
 
   def test_who_may_do_what_is_the_table_of_the_drawn_document
-    BOOKS.each do |spec, book|   # no sentence of these specs holds a | or a backtick, which the drawn document keeps
+    BOOKS.each do |spec, book|   # no cell of these specs holds a | or a backtick, or a backslash in a code span
       table = book.draw.lines(chomp: true).grep(/\A\| /).map { it.split("|", -1)[1...-1].map(&:strip) }
       assert_operator table.size, :>=, 2, spec
-      assert_equal table.map { |row| row.map { it.delete("`") } }, cells(WHOLE.fetch(spec)), "#{spec}: head and rows"
+      said  = table.map { |row| row.map { it.delete("`").gsub(/\\([[:punct:]])/, '\1') } }
+      assert_equal said, cells(WHOLE.fetch(spec)), "#{spec}: head and rows"
     end
     assert_includes cells(WHOLE.fetch(:hostile)), ["", "pay", BOOKS[:hostile].intro(:pay).text, "yes", ""]
   end

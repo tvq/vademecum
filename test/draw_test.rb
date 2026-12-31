@@ -584,11 +584,52 @@ class DrawTest < Minitest::Test
                   "`yes`: no condition of its own. `if`: only under a condition. Empty: never. The conditions, the " \
                   "`never` lines and the gate of the place are in `who ACTION`.",
                   "| area | action | | buyer # HACK |", "|---|---|---|---|",
-                  "|  | `pay # HACK` | to pay # HACK  | yes |", "| till # HACK | `look` | to look | yes |",
+                  "|  | `pay # HACK` | to pay # HACK | yes |", "| till # HACK | `look` | to look | yes |",
                   "## States", "### order # HACK",
-                  "## Scenarios", "### across areas", "#### checkout # HACK", "As buyer # HACK: to buy # HACK ",
+                  "## Scenarios", "### across areas", "#### checkout # HACK", "As buyer # HACK: to buy # HACK",
                   "### till # HACK", "#### browse # HACK", "As buyer # HACK: to look",
                   "## Journeys", "### visit # HACK", "As buyer # HACK: to come # HACK"], prose
+  end
+
+  # Every place of the document outside the drawings where a name or a sentence stands, each written in HTML and in the
+  # marks of Markdown: a heading, a goal with its hero and every cell say it as its words. A name that is a plain word
+  # stays as it is, also with an underscore inside.
+  def test_a_name_or_a_sentence_adds_no_markup_to_the_document
+    album = tiny(<<~'SPEC', <<~'AREA').draw
+      product :"*shop*</details>", "a shop"
+      actor :"<b>buyer</b>", "who buys"
+      actor :shop_keeper, "who sells"
+      define :"[order](http://x.y) #", "what was bought" do
+        states :open, :paid
+      end
+      action :pay, "to pay <!-- `now` *or* never | later -->", changes: :"[order](http://x.y) #", from: :open,
+             to: :paid, by: :"<b>buyer</b>"
+      scenario :"1. checkout ##", :"<b>buyer</b>", "to buy</details><script>x</script> & *go*" do
+        step :"<b>buyer</b>", :pay
+      end
+      scenario :_check_, :shop_keeper, "- to see" do
+        step :shop_keeper, "looks"
+      end
+      journey :"~~visit~~", :"<b>buyer</b>", "to come to www.x.y, see [paid] &amp; go", through: [:_check_]
+    SPEC
+      area :"`till`|", "where orders are paid"
+      action :look_up, "- to look", reads: :"[order](http://x.y) #", by: :shop_keeper
+      scenario :look_around, :shop_keeper, "to look" do
+        step :shop_keeper, :look_up
+      end
+    AREA
+    prose = album.gsub(/^```mermaid\n.*?^```$/m, "").split("\n").grep(/\A(?:#|As |\| )/)
+    assert_equal ['# \*shop\*\</details\>: diagrams', "## Map", "## Who may do what",
+                  '| area | action | | \<b\>buyer\</b\> | shop_keeper |',
+                  '|  | `pay` | to pay \<!-- \`now\` \*or\* never \| later --\> | yes |  |',
+                  '| \`till\`\| | `look_up` | \- to look |  | yes |',
+                  "## States", '### \[order\](http\://x.y) \#',
+                  "## Scenarios", "### across areas", '#### 1\. checkout \#\#',
+                  'As \<b\>buyer\</b\>: to buy\</details\>\<script\>x\</script\> \& \*go\*',
+                  '#### \_check\_', 'As shop_keeper: \- to see',
+                  '### \`till\`\|', "#### look_around", "As shop_keeper: to look",
+                  "## Journeys", '### \~\~visit\~\~',
+                  'As \<b\>buyer\</b\>: to come to www\.x.y, see \[paid\] \&amp; go'], prose
   end
 
   # Under a scenario, the effects its notes leave out: a step that leaves out none, a step outside the system and
@@ -661,6 +702,7 @@ class DrawTest < Minitest::Test
   def test_a_sentence_in_the_document_is_read_as_its_words
     written = {
       "---" => '\---', "***" => '\*\*\*', "===" => '\===', "# x" => '\# x', "- x" => '\- x', "+ x" => '\+ x',
+      "x ##" => 'x \#\#',
       "* x" => '\* x', "1. x" => '1\. x', "12) x" => '12\) x', "1) x" => '1\) x', "> x" => '\> x',
       "    x" => "x", "\tx" => "x", "x  " => "x", "\n- x" => '\- x', "x\\" => 'x\\\\',
       "```mermaid\nx\n```" => '\`\`\`mermaid x \`\`\`', "~~~" => '\~\~\~', "`x`" => '\`x\`',

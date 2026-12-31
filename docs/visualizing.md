@@ -47,10 +47,10 @@ goes through a service (`via:` on the action) has an arrow labelled with the nam
 
 An action can have many effects, and a picture with twenty notes is not a picture any more. So a note lists at
 most five effects, those written by the scenario's own area first, and says how many it left out. In the drawn
-document (`vademecum draw`) these are listed under the drawing, step by step; on the page of the whole spec the story
-under such a drawing stands open. `vademecum scenario NAME` prints every effect of each step. The note itself points
-to `about ACTION`, which lists every effect of the action, not only those of this step: a step taken for one kind or
-state leaves out the effects said for another.
+document (`vademecum draw`) these are listed under the drawing, step by step, as text like every name and sentence
+outside the drawings there; on the page of the whole spec the story under such a drawing stands open. `vademecum
+scenario NAME` prints every effect of each step. The note itself points to `about ACTION`, which lists every effect of
+the action, not only those of this step: a step taken for one kind or state leaves out the effects said for another.
 
 We chose a sequence diagram over a flowchart because a flowchart loses who is acting, and over Mermaid's own
 `journey` chart because that chart needs a satisfaction score for every step, which a spec does not have and
