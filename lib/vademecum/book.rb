@@ -623,8 +623,8 @@ module Vademecum
           next [formless(line, option, given)] if Vademecum.nothing?(given)
 
           Vademecum.list(given).flat_map { condition(line, option, it, entity) } +
-            never_at_once(line, option, entity) + never_of_another(line, option)
-        end + undone(line)
+            never_at_once(line, option, entity) + never_of_another(line, option, entity)
+        end + undone(line, entity)
       end
 
       # The kinds, states and values among names, by the line of the entity that lists them: it has one of a line at a
@@ -660,8 +660,10 @@ module Vademecum
 
       # The same of conditions on another thing, each of which names one value or a choice of them: all of one line of
       # that thing, and none that every one of the conditions leaves.
-      def never_of_another(line, option)
+      def never_of_another(line, option, entity)
         parts(line.opts[option]).group_by(&:first).flat_map do |other, all|
+          next [] unless one_meant?(entity, other)
+
           choices = all.map { [families(other, _2), _2] }.select do |found, given|
             found.one? && found.values.first.size == given.size
           end
@@ -681,6 +683,19 @@ module Vademecum
               else life?(list) ? "is in one of its states" : "has one value of :#{list.name}"
               end
         "#{line.at}: #{option}: #{together(said)} can never hold at once: :#{entity} #{one} at a time"
+      end
+
+      # Is it for certain that conditions on another thing all mean the same one of its kind? Only where one tie joins
+      # the two, and it leads from the thing of the statement to a single one: in: of it, or a one line. With two ties,
+      # many, a tie from the other side alone or none, two may be meant; so may an actor, as whoever acts is one too.
+      def one_meant?(entity, other)
+        return false if entity == other || [entity, other].any? { twice?(it) || !entity?(it) } || sort(other) == :actor
+
+        ties = ->(from, to) do
+          home, whose = intro(from).opts.values_at(:in, :of).map { Vademecum.list(it) }
+          [*(home + whose).grep(to).map { :one }, *linked_to(to).select { it.within.name == from }.map(&:word)]
+        end
+        ties.(entity, other) == [:one] && ties.(other, entity).empty?
       end
 
       # The conditions on other things under if: or unless:, one by one: the thing and the values it may have.
@@ -703,9 +718,9 @@ module Vademecum
 
       # unless: holds when all its conditions do; where if: asks for all of them, it takes away every case. One on
       # another thing holds too where if: leaves that thing fewer values.
-      def undone(line)
+      def undone(line, entity)
         ifs, unlesses = line.opts.values_at(:if, :unless).map { Vademecum.list(it) }
-        return [] if unlesses.empty? || unlesses.any? { !follows?(it, ifs) }
+        return [] if unlesses.empty? || unlesses.any? { !follows?(it, ifs, entity) }
 
         said = together(unlesses.map { Vademecum.literal(it) })
         why  = if (unlesses - ifs).empty? then "if: and unless: both say #{said}"
@@ -714,12 +729,13 @@ module Vademecum
         ["#{line.at}: #{why}, so this can never hold"]
       end
 
-      # Does a condition hold whenever all these do?
-      def follows?(condition, ifs)
-        return true if ifs.include?(condition)
+      # Does a condition hold whenever all these do? One on another thing may be about another one of its kind.
+      def follows?(condition, ifs, entity)
+        return ifs.include?(condition) unless Hash === condition
 
-        Hash === condition && condition.any? && parts(condition).all? do |other, values|
-          parts(ifs).any? { |one, given| one == other && given.any? && (given - values).empty? }
+        condition.any? && parts(condition).all? do |other, values|
+          one_meant?(entity, other) &&
+            parts(ifs).any? { |one, given| one == other && given.any? && (given - values).empty? }
         end
       end
 

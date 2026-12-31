@@ -252,9 +252,9 @@ class NegativeControlsTest < Minitest::Test
      ["if: :direct and :open can never hold at once: :room is of one of its kinds at a time"]],
     ["if: and unless: the same", :accounting, "accounting.rb", "by: :accountant, if: :issued",
      "by: :accountant, if: :issued, unless: :issued", ["if: and unless: both say :issued, so this can never hold"]],
-    ["if: two states of another thing at once", :accounting, "accounting.rb", "by: :accountant, if: :issued",
-     "by: :accountant, if: [{ invoice: :issued }, { invoice: :draft }]",
-     ["if: {invoice: :issued} and {invoice: :draft} can never hold at once: :invoice is in one of its states at a time"]],
+    ["if: two kinds of another thing at once", :campfire, "rooms.rb", "effect \"a level outside this list is not rejected\", if: { room: :direct }",
+     "effect \"a level outside this list is not rejected\", if: [{ room: :direct }, { room: :open }]",
+     ["if: {room: :direct} and {room: :open} can never hold at once: :room is of one of its kinds at a time"]],
     ["never twice with the same condition", :campfire, "conversation.rb",
      "never  if: \"it is a voice note\", unless: :voice_notes",
      "never  if: \"the attached file is larger than the set limit\"",
@@ -1245,8 +1245,7 @@ class NegativeControlsTest < Minitest::Test
               "if: :late, unless: :late" => both.(":late"), "if: [:late, :open], unless: :open" => both.(":open"),
               "if: [:late, :open], unless: [:open, :late]" => both.(":open and :late"),
               "if: :rainy, unless: :rainy" => both.(":rainy"), "if: \"x\", unless: \"x\"" => both.('"x"'),
-              "if: :own, unless: :own" => both.(":own"),
-              "if: { sale: :open }, unless: { sale: :open }" => both.("{sale: :open}") }
+              "if: :own, unless: :own" => both.(":own") }
     fine  = ["if: [:open, :big, :gilt, :gift, :late, :full, :rainy, :own]", "if: [:open, { box: :shut }]",
              "if: { box: [:open, :shut] }", "if: [{ sale: :open }, :shut]", "if: :late, unless: [:late, :full]",
              "if: :open, unless: :big", "if: :open, unless: { sale: :open }", "if: :open, unless: { box: :open }",
@@ -1280,7 +1279,7 @@ class NegativeControlsTest < Minitest::Test
   def test_what_is_advised_for_one_or_the_other_says_so
     spec = lambda do |statement, starts = nil|
       text = "#{SHOP}define :box, \"a box\" do\n  states :shut, :open, :gone\n  states :look, \"its look\", :plain, :gilt\n" \
-             "#{starts}end\n#{statement}\nscenario :day, :clerk, \"a day\" do\n  step :clerk, :x\nend\n"
+             "#{starts}end\ndefine :bag, \"a bag\" do\n  one :box\nend\n#{statement}\nscenario :day, :clerk, \"a day\" do\n  step :clerk, :x\nend\n"
       Dir.mktmpdir("vademecum-advice") { |dir| Vademecum.load(File.join(dir, "s.rb").tap { File.write(it, text) }) }
     end
     head, block = "action :x, \"x\", on: :box, by: :clerk", "do\n  %s\nend"
@@ -1316,9 +1315,9 @@ class NegativeControlsTest < Minitest::Test
                            "`effect`, `starts_as`), and for another thing as `{ customer: [:new, :active] }`. |"
 
     # Another thing, on every statement and under both options: a list in braces is one of them.
-    ["#{head}, %s", "action :x, \"x\", on: :sale #{format(block, "allow :clerk, %s")}", "#{head} #{format(block, "never %s")}",
+    ["#{head}, %s", "action :x, \"x\", on: :box #{format(block, "allow :clerk, %s")}", "#{head} #{format(block, "never %s")}",
      "#{head} #{format(block, "effect \"y\", %s")}"].product(%w[if unless]).each do |statement, option|
-      statement = statement.sub("on: :box", "on: :sale")
+      statement = statement.sub("on: :box", "on: :bag")
       error = assert_raises(Vademecum::Error) { spec.(format(statement, "#{option}: [{ box: :shut }, { box: :open }]")) }
       form = error.message[/; if one of them is enough, write (.*)\z/, 1]
       book = spec.(format(statement, "#{option}: #{form}"))
@@ -1352,6 +1351,10 @@ class NegativeControlsTest < Minitest::Test
       end
       define :jar, "a jar" do
         states :full, :empty
+      end
+      define :bag, "a bag", in: :jar do
+        states :open, :closed
+        one :box
       end
     SPEC
     state, kind = ":box is in one of its states at a time", ":box is of one of its kinds at a time"
@@ -1391,17 +1394,40 @@ class NegativeControlsTest < Minitest::Test
       named = said.scan(/\{box: \[?(.*?)\]?\}/).flatten.flat_map { it.split(", ") }.uniq
       "#{said}; if one of them is enough, write {box: [#{named.join(", ")}]}"
     end
-    { "action :x, \"x\", on: :sale, by: :clerk, %s" => 20, "action :x, \"x\", on: :sale do\n  allow :clerk, %s\nend" => 21,
-      "action :x, \"x\", on: :sale, by: :clerk do\n  never %s\nend" => 21,
-      "action :x, \"x\", on: :sale, by: :clerk do\n  effect \"y\", %s\nend" => 21 }.each do |statement, at|
+    { "action :x, \"x\", on: :bag, by: :clerk, %s" => 24, "action :x, \"x\", on: :bag do\n  allow :clerk, %s\nend" => 25,
+      "action :x, \"x\", on: :bag, by: :clerk do\n  never %s\nend" => 25,
+      "action :x, \"x\", on: :bag, by: :clerk do\n  effect \"y\", %s\nend" => 25 }.each do |statement, at|
       never.each { |held, said| assert_equal ["s.rb:#{at}: #{said}"], mistakes("#{SHOP}#{box}#{format(statement, held)}\n"), held }
       fine.each { |held| assert loads("#{SHOP}#{box}#{format(statement, held)}\n"), held }
     end
     # The line that lists the values, or a value itself, is refused: that alone is said.
-    wrong = "action :x, \"x\", on: :sale, by: :clerk, if: [{ box: :shut }, { box: :goone }]\n"
-    assert_match(/\As\.rb:20: :goone is not /, mistakes(SHOP + box + wrong).then { |all| all.one? ? all.first : all.inspect })
+    wrong = "action :x, \"x\", on: :bag, by: :clerk, if: [{ box: :shut }, { box: :goone }]\n"
+    assert_match(/\As\.rb:24: :goone is not /, mistakes(SHOP + box + wrong).then { |all| all.one? ? all.first : all.inspect })
     broken = box.sub("states :shut", "states 5, :shut")
-    assert_equal 1, mistakes("#{SHOP}#{broken}action :x, \"x\", on: :sale, by: :clerk, if: [{ box: :shut }, { box: :gone }]\n").size
+    assert_equal 1, mistakes("#{SHOP}#{broken}action :x, \"x\", on: :bag, by: :clerk, if: [{ box: :shut }, { box: :gone }]\n").size
+  end
+
+  # Two things of one entity may be meant wherever the thing of the action has not exactly one tie to it, and that one
+  # to a single thing: then both conditions can hold, and nothing is said.
+  def test_conditions_on_two_things_of_one_entity_can_hold
+    box  = "define :box, \"a box\" do\n  states :shut, :gone\n%send\n"
+    held = ["if: [{ box: :shut }, { box: :gone }]", "if: { box: :shut }, unless: { box: :shut }",
+            "if: { box: :shut }, unless: { box: [:shut, :gone] }", "unless: [{ box: :shut }, { box: :gone }]"]
+    bag  = ->(ties, home = "", of_box = "") { "#{format(box, of_box)}define :bag, \"a bag\"#{home} do\n  flag :late, \"late\"\n#{ties}end\n" }
+    act  = "action :x, \"x\", on: %s, by: :clerk, %s\n"
+    { "one" => bag.("  one :box\n"), "one, perhaps none" => bag.("  one :box, optional: true\n"), "in" => bag.("", ", in: :box") }.each do |what, spec|
+      held.each { |said| assert_equal 1, mistakes(SHOP + spec + format(act, ":bag", said)).size, "#{what}: #{said}" }
+    end
+    { "two" => bag.("  one :source, \"it leaves\", is: :box\n  one :target, \"it reaches\", is: :box\n"),
+      "many" => bag.("  many :boxes, \"in it\", is: :box\n"), "one and in" => bag.("  one :other, \"another\", is: :box\n", ", in: :box"),
+      "one, and one back" => bag.("  one :box\n", "", "  one :spare, \"a spare bag\", is: :bag\n"),
+      "only from the other" => bag.("", "", "  many :bags, \"on it\", is: :bag\n"), "none" => bag.("") }.each do |what, spec|
+      held.each { |said| assert loads(SHOP + spec + format(act, ":bag", said)), "#{what}: #{said}" }
+    end
+    held.each { |said| assert loads(SHOP + bag.("") + format(act, ":box", said)), "another box: #{said}" }
+    # An actor may be whose the thing is, and also who acts.
+    host = "actor :host, \"a host\" do\n  states :shut, :gone\nend\ndefine :hall, \"a hall\", of: :host\n"
+    held.each { |said| assert loads(SHOP + host + format(act, ":hall", said.gsub("box", "host"))), said }
   end
 
   # A word that takes any number of values by position would drop one that is extra or in the wrong place.
