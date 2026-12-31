@@ -429,6 +429,40 @@ class DrawTest < Minitest::Test
       .each { assert_includes all, it, "a name or a sentence stands as text" }
   end
 
+  # Mermaid breaks a label at a backslash and an n, also one written as a code when the label has a row of its own
+  # already, and at its own spelling of the code of a line break: a name with either would forge a mark.
+  def test_no_name_or_sentence_forges_a_row_of_a_label
+    drawn = every_drawing(tiny(<<~'SPEC', <<~'AREA'))
+      product :'shop\nof buyer', "a shop"
+      actor :'buyer\nplace', "somebody who buys" do
+        role :'vip\nin cup', "a buyer who comes often"
+      end
+      define :'cup\nof buyer\nplace', "a cup"
+      define :"mug\ufb02\u00b0\u00b010\u00b6\u00dfof buyer", "a mug"
+      define :jar, "a jar", in: [:'cup\nof buyer\nplace', :"mug\ufb02\u00b0\u00b010\u00b6\u00dfof buyer"],
+             of: :'buyer\nplace' do
+        one :'lid\nof buyer', "who made it", is: :'buyer\nplace'
+        states :'open\\\\nnow', :shut
+      end
+      action :'close\nit', 'to close\nit', changes: :jar, from: :'open\\\\nnow', to: :shut, by: :'buyer\nplace'
+      scenario :'look\nup', :'buyer\nplace', 'to look\nup' do
+        step :'buyer\nplace', :'close\nit'
+        step :'buyer\nplace', 'walks\naway'
+      end
+      journey :'visit\nit', :'buyer\nplace', "to come", through: [:'look\nup']
+    SPEC
+      area :'shelf\nof buyer', "an area"
+      define :tin, "a tin"
+    AREA
+    drawn.each { assert_inert it }
+    all = drawn.join("\n")
+    ['["cup#92;#8288;nof buyer#92;#8288;nplace"]', '(["buyer#92;#8288;nplace<br/>as vip#92;#8288;nin cup"])',
+     '["jar<br/>in cup#92;#8288;nof buyer#92;#8288;nplace<br/>in mug' + "\ufb02#8288;\u00b0\u00b010",
+     '-- "one lid#92;#8288;nof buyer" -->', '["shelf#92;#8288;nof buyer"]', 'state "open\\#92;#8288;nnow"',
+     "walks#92;#8288;naway", "to close#92;#8288;nit"]
+      .each { assert_includes all, it, "a name or a sentence stands as text" }
+  end
+
   def test_a_name_the_spec_does_not_know
     assert_raises(Vademecum::Unknown) { CAMPFIRE.draw(:scenario, :no_such) }
     assert_raises(Vademecum::Unknown) { CAMPFIRE.draw(:map, :message) }   # a map is of the product, an area or a place
@@ -452,6 +486,7 @@ class DrawTest < Minitest::Test
       refute_match(/[#;]/, text.gsub(/#(?:35|59|quot|lt|gt|\d+);/, ""), "no label ended early")
       decoded = text.gsub(/#(\d+);/) { $1.to_i.chr(Encoding::UTF_8) }
       refute_match(/\$\$|fa[bklrs]?:fa-/, decoded, "no math and no icon once Mermaid has decoded its codes")
+      refute_match(/\\n|\ufb02\u00b0/, decoded, "no row of a label but draw's own, once decoded too")
     end
 
     # The boxes of a map, { area => names of the things in it }, in the order drawn.

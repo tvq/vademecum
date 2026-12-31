@@ -12,12 +12,15 @@ module Vademecum
     SHOWN    = 5   # effects listed under one step of a drawn scenario
     # What Mermaid reads in a label as more than text, and how it is written: a hash, a semicolon or a quote ends the
     # label early; < and > are markup, a backtick a Markdown string; %% opens a directive, [[ a choice, a fork or
-    # a join of states: each as its entity code, of a pair the first. $$ is math and fa:fa-NAME an icon, which Mermaid
-    # looks for after it has decoded its codes in a label that holds a line break: there a word joiner (U+2060, which
-    # shows as nothing) stands after the first $ of a pair and after the colon of an icon.
+    # a join of states: each as its entity code, of a pair the first. $$ is math, fa:fa-NAME an icon and \n a line
+    # break, which would start a row of its own, a forged mark, under a name; and Mermaid's own spelling of a code
+    # while it reads (U+FB02 and a degree sign for &) would come out as that code. It looks for these after it has
+    # decoded its codes in a label that holds a line break, so there a code is no help: a word joiner (U+2060, which
+    # shows as nothing) stands after the first $ of a pair, the colon of an icon, the backslash and the U+FB02.
     MERMAID_CODES = { "#" => "#35;", ";" => "#59;", '"' => "#quot;", "<" => "#lt;", ">" => "#gt;", "`" => "#96;",
-                      "%" => "#37;", "[" => "#91;", "$" => "$#8288;", ":" => ":#8288;" }.freeze
-    MERMAID_MARKS = /[#;"<>`]|%(?=%)|\$(?=\$)|\[(?=\[)|(?<=fa|fa[bklrs]):(?=fa-[A-Za-z0-9_-])/
+                      "%" => "#37;", "[" => "#91;", "$" => "$#8288;", ":" => ":#8288;", "\\" => "#92;#8288;",
+                      "\ufb02" => "\ufb02#8288;" }.freeze
+    MERMAID_MARKS = /[#;"<>`]|%(?=%)|\$(?=\$)|\[(?=\[)|(?<=fa|fa[bklrs]):(?=fa-[A-Za-z0-9_-])|\\(?=n)|\ufb02(?=\u00b0)/
     # A line of a flowchart or a state diagram that holds direction, a space and a way (direction LR) is taken whole
     # as a statement of the direction, in any case and wherever it stands: one letter of the word is written as its
     # code. The spaces are those of JavaScript's \s.

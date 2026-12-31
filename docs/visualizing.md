@@ -205,14 +205,14 @@ bin/vademecum draw scenario ask_bot examples/campfire > ask_bot.mmd
 mmdc -i ask_bot.mmd -o ask_bot.svg
 ```
 
-Every diagram of both examples has been rendered this way (Mermaid 12.4) to check that the text is valid. A name or
-a sentence of a spec stands in a drawing as text and adds nothing to it, no line, link, markup, Markdown string,
-math, icon, directive or direction: `draw` writes what Mermaid would take as more than text (`<`, `>`, `#`, `;`, `"`,
-a backtick, the first of `%%` or `[[`, a letter of `direction LR` and its kin) as Mermaid's entity codes, sets
-a word joiner, which shows as nothing, inside `$$` and `fa:fa-NAME`, writes a line break as a space, and gives
-a name that is not a plain word an id of its own. A few texts still look otherwise than written
-([`status.md`](status.md#known-weaknesses)). The tests of this repository check every line of the text against what
-`draw` writes, on both examples and on specs that try; they do not run Mermaid.
+Every diagram of both examples has been rendered this way (Mermaid 12.4) to check that the text is valid. A name or a
+sentence of a spec stands in a drawing as text and adds nothing to it, no line, link, markup, Markdown string, math,
+icon, directive or direction: `draw` writes what Mermaid would take as more than text (`<`, `>`, `#`, `;`, `"`, a
+backtick, the first of `%%` or `[[`, a letter of `direction LR` and its kin) as Mermaid's entity codes, sets a word
+joiner, which shows as nothing, inside `$$`, `fa:fa-NAME`, `\n` and Mermaid's own spelling of a code, writes a line
+break as a space, and gives a name that is not a plain word an id of its own. A few texts still look otherwise than
+written ([`status.md`](status.md#known-weaknesses)). The tests of this repository check every line of the text against
+what `draw` writes, on both examples and on specs that try; they do not run Mermaid.
 
 ## What we advise against
 
