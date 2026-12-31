@@ -7,7 +7,7 @@ This is an early version. The vocabulary has gone through four rounds and may st
 
 ## What has been tested
 
-- **The loader:** 134 deliberate mistakes that cover every word and option; each stops loading at the right line
+- **The loader:** 136 deliberate mistakes that cover every word and option; each stops loading at the right line
   with a message that says what is wrong. A Ruby file that is not a spec file, next to the spec or in place of it,
   stops loading before any file runs; a file that cannot be read is named in one line.
 - **The command line:** the launcher is tested with stand-ins for mise and Ruby on an otherwise empty path: which
@@ -118,9 +118,8 @@ This is an early version. The vocabulary has gone through four rounds and may st
 - Permission cases come only from who may do what. A condition written as a sentence, `unless:` with a list, a
   condition on another thing with a list or several pairs, and a setting whose default is not `true` or `false` are
   left to a reading; so are some cases of acting from outside a place (the list says which).
-- Where the thing of an action lives inside a place that is itself inside a place, or an `in:` on the way up is
-  a list, the tool does not work out which belonging the action takes: only who is not named gets cases, and the rest
-  is left to a reading.
+- Where the thing of an action lives inside a place that is itself inside a place, the tool does not work out which
+  belonging the action takes: only who is not named gets cases, and the rest is left to a reading.
 - The tool does not always tell whether the situation of a case can arise: a creator, an owner or a member that the
   names of the spec never allow still gets cases. A builder reports such a case to the owner.
 - The page (`vademecum page`) goes into `~/.cache`, or else `/tmp`. A browser installed as a snap or a Flatpak, as

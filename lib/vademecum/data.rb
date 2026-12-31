@@ -133,7 +133,7 @@ module Vademecum
 
       # place is where it lives, climbing in:; nil for one that lives nowhere, also for a place, which is not its own.
       def entity(line)
-        place = Vademecum.list(line.opts[:in]).first&.then { @book.place_of(it) }
+        place = line.opts[:in]&.then { @book.place_of(it) }
         named(line, word: Plain.name(line.word), in: Plain.names(line.opts[:in]), of: Plain.names(line.opts[:of]),
                     place: Plain.name(place), place_area: (Plain.name(@book.intro(place).area) if place),
                     accessed_by: inner(line, :accessed_by).map { door(it) },

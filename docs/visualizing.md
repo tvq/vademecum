@@ -89,9 +89,9 @@ Actors have round corners and list their roles. In a sketch the marks stand besi
 
 The map of an area holds what the area defines, what lives in its places, what these things have, the things they live
 in and whose they are, each in the box of its own area: the map of `rooms` shows `message` in a box `conversation`.
-The map of a place does the same for the place and what lives in it. A thing counts under one place, the one that the
-first name in its `in:` leads to, and that place is drawn with it. A place inside a place is not on the map of the
-outer one, and a place that only a mark names, a second one of a thing or the one around a place, may not be drawn.
+The map of a place does the same for the place and what lives in it. A thing counts under one place, the one that its
+`in:` leads to, and that place is drawn with it. A place inside a place is not on the map of the outer one, and
+a place that only a mark names, the one around a place, may not be drawn.
 
 The map runs across (`flowchart LR`) and every area runs down (`direction TB`). Mermaid sets what no arrow joins beside
 that way, so the areas stand one under another, and what an area defines stands in a row, or in two or three under a

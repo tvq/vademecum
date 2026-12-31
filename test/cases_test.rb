@@ -546,7 +546,7 @@ class CasesTest < Minitest::Test
                                       ":club: accessed_by does not name them (main.rb:11, main.rb:7)"
   end
 
-  def test_a_place_inside_a_place_and_in_a_list
+  def test_a_place_inside_a_place
     book = tiny(<<~RUBY, "")
       product :p, "a product"
       actor :user, "an account" do
@@ -566,21 +566,20 @@ class CasesTest < Minitest::Test
         accessed_by :member, through: :pass
       end
       define :pass, "a pass", in: :yard, of: :user
-      define :chair, "a chair", in: [:building, :yard]
+      define :chair, "a chair", in: :yard
       action :build_flat, "to make a flat", creates: :flat, by: :tenant
       action :add_shelf, "to add a shelf", creates: :shelf, by: :tenant
       action :chat, "to chat in the building", on: :building, by: [:member, :tenant]
       action :sit, "to sit on a chair", on: :chair, by: :member
     RUBY
     assert_equal %w[build_flat.member.refused add_shelf.member.refused chat.member.allowed chat.member.outside.refused
-                    chat.tenant.allowed chat.tenant.outside.refused sit.tenant.refused], all(book)
+                    chat.tenant.allowed chat.tenant.outside.refused sit.member.allowed sit.member.outside.refused
+                    sit.tenant.refused], all(book)
     text = flat(book.cases)
     [":build_flat (:tenant) — :flat is a place inside the place :building: which belonging it takes is not worked " \
      "out (main.rb:20, main.rb:10)",
      ":add_shelf (:tenant) — its thing lives in :flat, a place inside the place :building: which belonging it takes " \
-     "is not worked out (main.rb:21, main.rb:10)",
-     ":sit (:member) — :chair has in: a list (:building, :yard): which belonging it takes is not worked out " \
-     "(main.rb:23, main.rb:19)"].each { assert_includes text, it }
+     "is not worked out (main.rb:21, main.rb:10)"].each { assert_includes text, it }
   end
 
   def test_a_never_made_of_names
