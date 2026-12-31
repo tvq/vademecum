@@ -55,7 +55,8 @@ that nobody touched. [Comparing two documents](#comparing-two-documents) lists w
 ### Conditions
 
 `if` and `unless` are lists of terms; all the terms of a list count together, as they do in the spec. `[]` means that
-no condition is written. A term has one of these forms:
+the list has no term: no condition is written, or an empty one is (`if: {}`). In a record of `allow`, `bare` is the
+key that tells whether a condition was written. A term has one of these forms:
 
 - `{"name": "issued", "sort": "state", "entity": "invoice"}`: a name. `name` is written, `sort` and `entity` are
   computed.
