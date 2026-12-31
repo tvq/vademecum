@@ -59,15 +59,17 @@ This is an early version. The vocabulary has gone through four rounds and may st
   file, a directory of another user's, a broken output and exit code 73 are tested in scratch directories. The page
   has been opened once, in headless Chromium, with both examples: every drawing was drawn (29 on the Campfire page,
   1 on a scenario of accounting). Not looked at in Firefox or Safari, nor on a phone. New, and untried in use.
-- **What a spec says, in a drawing** (`draw`, and so the page): no name or sentence adds to the Mermaid text a line,
-  a link, markup, a Markdown string, math, an icon, a choice of states, a directive or a direction of its own. `draw`
-  writes a line break (a carriage return alone too) as a space; `<`, `>`, `#`, `;`, `"`, a backtick and the first of
-  `%%` or `[[` as Mermaid's entity codes; one letter of `direction` before a way (`direction LR`) as its code; a word
-  joiner (U+2060, which shows as nothing) after the first `$` of `$$` and after the colon of `fa:fa-NAME`, since
-  Mermaid looks for math and icons after it has decoded its codes in a label that holds a line break; and a name that
-  is not a plain word (letters, digits and `_`) as an id of its own. A test checks every line of every drawing against
-  what `draw` writes, on both examples and on specs that try. That Mermaid then shows the text as text was seen in
-  headless Chromium, on such specs.
+- **What a spec says, in a drawing** (`draw`, and so the page): no name or sentence adds to the Mermaid text a line, a
+  row of a label, a link, markup, a Markdown string, math, an icon, a choice of states, a directive or a direction of
+  its own. `draw` writes a line break (a carriage return alone too) as a space; `<`, `>`, `#`, `;`, `"`, a backtick
+  and the first of `%%` or `[[` as Mermaid's entity codes; one letter of `direction` before a way (`direction LR`) as
+  its code; a word joiner (U+2060, which shows as nothing) after the first `$` of `$$`, after the colon of
+  `fa:fa-NAME`, after the backslash (itself a code) of a literal `\n`, which Mermaid takes for a line break, and after
+  the `ﬂ` of `ﬂ°…¶ß`, Mermaid's internal spelling of a code, since Mermaid looks for these after it has decoded its
+  codes in a label that holds a line break; the spaces of a name or a mark in a node of the map as no-break ones, so
+  that a long name does not wrap into a row that reads as a mark; and a name that is not a plain word (letters, digits
+  and `_`) as an id of its own. A test checks every line of every drawing against what `draw` writes, on both examples
+  and on specs that try. That Mermaid then shows the text as text was seen in headless Chromium, on such specs.
 - **The names read from the tests** (`vademecum covered` without names): the answer is tested from values handed in,
   the walk on trees written in a temporary directory (links, pipes, files it cannot read, other projects inside,
   a file name that is not UTF-8, the C locale), and the markers on invented test files of Minitest, RSpec, pytest,
@@ -124,12 +126,14 @@ This is an early version. The vocabulary has gone through four rounds and may st
   loads Mermaid at a pinned version, which may lay out a drawing otherwise than GitHub does, and which grows old until
   someone changes it by hand.
 - Some texts look otherwise in a picture than written, though never as more than text: Mermaid drops `wrap:` or
-  `nowrap:` at the start of a label of a scenario, and the last `;` of a line that reads like a style
-  (`style …:#…;`), and a reference to an entity written by the author (`&lt;`) does not come back whole. An action
-  whose name holds `::` or ends with `:` breaks the picture of the life it moves; there the sketch stands. Mermaid
-  draws no picture of a text over 50,000 characters and shows a notice instead, and the page then hides the sketch:
-  a map of some 250 things with names that are not plain words reaches it, as such a name makes a longer id.
-  Campfire's longest drawing has about 2,200 characters.
+  `nowrap:` at the start of a label of a scenario, and the last `;` of a line that reads like a style (`style …:#…;`),
+  and a reference to an entity written by the author (`&lt;`) does not come back whole. An action whose name holds
+  `::` or ends with `:` breaks the picture of the life it moves; there the sketch stands. On the map a long name may
+  still wrap where it has no space, after a hyphen or between Chinese or Japanese characters
+  (`a_name_of_some_length_here-of buyer`), and a long list of roles after a comma; what follows then stands on a row
+  of its own, like a mark. The sketch has no such rows. Mermaid draws no picture of a text over 50,000 characters and
+  shows a notice instead, and the page then hides the sketch: a map of some 250 things with names that are not plain
+  words reaches it, as such a name makes a longer id. Campfire's longest drawing has about 2,200 characters.
 - The Campfire example was derived from code and never confirmed by its owner. It has 37 gaps and 22 questions.
 
 ## Not built yet
