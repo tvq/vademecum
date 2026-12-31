@@ -363,13 +363,17 @@ module Vademecum
       # A drawing from its lines, none of which reads as a style.
       def picture(lines) = lines.map { it.match?(STYLED) ? it.gsub(STYLE_WORD) { "##{it.ord};" } : it }.join("\n")
 
-      # A label broken between words into rows of at most so many characters.
+      # A label broken between words into rows of at most so many characters, as many as they show: a code is the one
+      # it stands for, and a word joiner is none.
       def rows(label, most)
         label.split.each_with_object([+""]) do |word, rows|
-          fits = rows.last.empty? || rows.last.size + word.size < most
+          fits = rows.last.empty? || seen(rows.last) + seen(word) < most
           fits ? rows.last << (rows.last.empty? ? "" : " ") << word : rows << +word
         end.join("<br/>")
       end
+
+      # How many characters of a label are seen.
+      def seen(label) = label.gsub("#8288;", "").gsub(/#\w+;/, ".").size
 
       # The title of a scenario in a journey, its name and its goal: rows of ROW characters, longer where it would have
       # more than TITLE_ROWS of them.

@@ -156,13 +156,34 @@ class DrawTest < Minitest::Test
       book.names(:scenario).each do |name|
         labels = book.draw(:scenario, name).scan(/^  (?:Note [^:]*|\w+->>\w+): (.*)$/).flatten
         labels.flat_map { it.split("<br/>") }.each do |row|
-          assert row.size <= 30 || !row.delete_prefix("• ").include?(" "), "#{name}: #{row}"
+          assert shown(row).size <= 30 || !row.delete_prefix("• ").include?(" "), "#{name}: #{row}"
         end
         steps = book.draw(:scenario, name)
                     .scan(/^  (?:p_\w+->>p_#{book.lines(:product).first.name}|Note over p_\w+): (.*)$/).flatten
         assert_equal book.send(:scene_of, book.intro(name)).steps.map(&:text), steps.map { shown(it) }, name
       end
     end
+  end
+
+  # A row is as long as what it shows: a code is the one character it stands for, and a word joiner, which shows as
+  # nothing, is none.
+  def test_a_code_counts_in_a_row_as_what_it_shows
+    drawn = tiny(<<~'SPEC')
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      scenario :look, :buyer, "to <a> <b> <c> <d> <e> <f> <g> &lt; <h> <i> <j>" do
+        step :buyer, 'a;b; "c" <d> #e $$f \n g; h; i j'
+      end
+      journey :visit, :buyer, "to come", through: [:look]
+    SPEC
+    note = drawn.draw(:scenario, :look)[/^  Note over p_buyer: (.*)$/, 1].split("<br/>").map { shown(it) }
+    assert_equal ['a;b; "c" <d> #e $$f \n g; h; i', "j"], note
+    assert_equal 30, note.first.size
+    trip = drawn.draw(:scenario, :visit)
+    assert_equal ["1. look: to <a> <b> <c> <d> <e> <f> <g> &lt;", "<h> <i> <j>"],
+                 trip[/^  subgraph g_look\["(.*)"\]$/, 1].split("<br/>").map { shown(it) }
+    assert_equal ['buyer: a;b; "c" <d> #e $$f \n g; h; i j'],
+                 trip[/^    j_look_0\(\["(.*)"\]\)$/, 1].split("<br/>").map { shown(it) }
   end
 
   # The settings of a journey make room for two rows of a title and no more, so a title has at most two: a long one has
@@ -236,10 +257,10 @@ class DrawTest < Minitest::Test
         step :buyer, :pay
       end
     SPEC
-    assert_equal ["  p_shop->>p_bank: the bank is told#59; because<br/>it moves the money#59; " \
-                  "about<br/>:order",
-                  "  Note right of p_shop: • a receipt is sent (if the<br/>buyer asks)#59; because the<br/>" \
-                  "law asks for it#59; about<br/>:order"], drawn.lines(chomp: true).last(2)
+    assert_equal ["  p_shop->>p_bank: the bank is told#59; because it<br/>moves the money#59; " \
+                  "about :order",
+                  "  Note right of p_shop: • a receipt is sent (if the<br/>buyer asks)#59; because the law<br/>" \
+                  "asks for it#59; about :order"], drawn.lines(chomp: true).last(2)
   end
 
   # A step taken for one kind leaves out what is said for another, and the outside service that alone goes through.

@@ -528,7 +528,7 @@ sequenceDiagram
   Note right of p_campfire: • you can see how many rooms<br/>have already been loaded<br/>• a failed import gives the<br/>reason (if :import is :failed)
   p_member->>p_campfire: share_join_link: to share the<br/>join link
   p_guest->>p_campfire: join: to join the chat from a<br/>join link
-  p_campfire->>p_mail_server: it starts with verifying the<br/>address through a link from an<br/>email#59; the rest of the<br/>details are given after<br/>opening the link (if the<br/>setting :verify_email_on_join<br/>is on, if the setting<br/>:outgoing_mail is on)#59;<br/>because without mail nobody<br/>would finish creating an<br/>account
+  p_campfire->>p_mail_server: it starts with verifying the<br/>address through a link from an<br/>email#59; the rest of the details<br/>are given after opening the<br/>link (if the setting<br/>:verify_email_on_join is on,<br/>if the setting :outgoing_mail<br/>is on)#59; because without mail<br/>nobody would finish creating<br/>an account
   Note right of p_campfire: • an account is created, and<br/>the new person is signed in at<br/>once<br/>• instead of a new account,<br/>leads to signing in (if this<br/>email already has an account)
 ```
 
@@ -658,7 +658,7 @@ sequenceDiagram
   p_member->>p_campfire: share_join_link: to share the<br/>join link — copies the join<br/>link or shows its QR code
   Note over p_member: passes the link on outside the<br/>system, through any channel
   p_guest->>p_campfire: join: to join the chat from a<br/>join link — opens the link and<br/>enters a name, email, password<br/>and optionally an avatar
-  p_campfire->>p_mail_server: it starts with verifying the<br/>address through a link from an<br/>email#59; the rest of the<br/>details are given after<br/>opening the link (if the<br/>setting :verify_email_on_join<br/>is on, if the setting<br/>:outgoing_mail is on)#59;<br/>because without mail nobody<br/>would finish creating an<br/>account
+  p_campfire->>p_mail_server: it starts with verifying the<br/>address through a link from an<br/>email#59; the rest of the details<br/>are given after opening the<br/>link (if the setting<br/>:verify_email_on_join is on,<br/>if the setting :outgoing_mail<br/>is on)#59; because without mail<br/>nobody would finish creating<br/>an account
   Note right of p_campfire: • an account is created, and<br/>the new person is signed in at<br/>once<br/>• instead of a new account,<br/>leads to signing in (if this<br/>email already has an account)
 ```
 
