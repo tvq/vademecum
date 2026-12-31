@@ -72,12 +72,13 @@ yes to the exact text, and with nothing from their project in it.
   many technologies with what is taken wrongly and what is missed pinned, runs the command end to end, and pins what
   `covered NAME…` prints. `test/draw_test.rb` checks every line of every drawing against what `draw` writes, on both
   examples and on specs whose names and sentences try to add lines, links, markup, math, icons, directives and
-  directions to them.
+  directions to them. It also holds that what a drawn step shows and leaves out is what its story says follows, and
+  that the document lists what is left out.
   `test/page_test.rb` reads the pages of both examples, the README's spec and specs of hostile names as text, with
   a small parser of its own: every drawing as `draw` prints it next to its sketch, every text the answer it was made
-  from, nothing of a spec able to add a tag to the page's HTML, and the one script under its policy; it fetches
-  nothing. `test/cli_test.rb` hands the program a cache and a temporary directory of its own, so no test writes a page
-  into the user's.
+  from, nothing of a spec able to add a tag to the page's HTML, a story open only where its drawing leaves effects
+  out, and the one script under its policy; it fetches nothing. `test/cli_test.rb` hands the program a cache and
+  a temporary directory of its own, so no test writes a page into the user's.
 - **The drawn documents of the examples** (`examples/*/DIAGRAMS.md`) are generated. After changing a spec or the
   drawings, write them again: `bin/vademecum draw examples/campfire > examples/campfire/DIAGRAMS.md`, and the same for
   the other examples.
