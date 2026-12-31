@@ -121,11 +121,11 @@ exceptions, both in a scenario: the mark of a scenario the system does not do ye
 step does to the state of a thing, after the name of its action (`issue (invoice: draft → issued)`). The conditions
 of the steps stay out, and the last line says where they are.
 
-A line has at most 100 characters. A terminal gives a wide character, such as a Chinese or Japanese one, two
-columns, so a sketch in such a language comes out wider. A scenario with one or two actors has a column for each,
-the hero first, and each step is written under whoever takes it; from three actors on, each row starts with its
-actor instead. Calls to outside services (`→`) and what follows (`•`) stand in the column of the system. In a life,
-`──▶` before a state marks where the thing starts:
+A line has at most 100 characters, and a line break of any kind in a name or a sentence is a space. A terminal gives a
+wide character, such as a Chinese or Japanese one, two columns, so a sketch in such a language comes out wider. A
+scenario with one or two actors has a column for each, the hero first, and each step is written under whoever takes
+it; from three actors on, each row starts with its actor instead. Calls to outside services (`→`) and what follows
+(`•`) stand in the column of the system. In a life, `──▶` before a state marks where the thing starts:
 
 ```
 $ vademecum sketch scenario get_paid examples/accounting

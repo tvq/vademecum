@@ -136,7 +136,7 @@ module Vademecum
         end
       end
 
-      def stateless(entity) = "not stated: :#{entity.name} has no states"
+      def stateless(entity) = "not stated: :#{flat(entity.name)} has no states"
 
       # What lives where, whose it is and what it has: the whole product, one area or one place. An area is a box
       # around what it defines, wherever that lives. The things that these live in and whose they are are shown too,

@@ -436,6 +436,67 @@ class SketchTest < Minitest::Test
     end
   end
 
+  # The names a sketch sets beside its texts, not in them: the actors over the columns or at the start of a row, the
+  # system and its services, an area, a state, an action on an arrow, the columns and rows of who may do what, and the
+  # headings. A break in one is a space too, and moves no column.
+  def test_every_line_break_in_a_name_is_a_space_in_a_sketch
+    main = <<~'SPEC'
+      product :"the@shop", "a shop"
+      actor :"first@buyer", "somebody who buys"
+      actor :"second@seller", "somebody who sells" do
+        role :"night@clerk", "a seller at night"
+      end
+      actor :"third@porter", "somebody who carries"
+      external :"the@bank", "moves money"
+      place :"front@store", "a store" do
+        accessed_by :"first@buyer", :"night@clerk"
+      end
+      define :"big@order", "what was bought", in: :"front@store" do
+        states :"wide@open", :"paid@up", :"lost@now"
+      end
+      action :"pay@now", "to pay", changes: :"big@order", from: :"wide@open", to: :"paid@up", by: :"first@buyer",
+             via: :"the@bank" do
+        %w[a b c d e f g].each { effect it }
+      end
+      action :"open@again", "to open", changes: :"big@order", to: :"wide@open", by: :"second@seller"
+      event :"bank@said", "it is paid", changes: :"big@order", from: :"wide@open", to: :"paid@up"
+      scenario :"buy@it", :"first@buyer", "to buy" do
+        step :"first@buyer", :"pay@now"
+        step :"second@seller", :"open@again"
+      end
+      journey :"visit@us", :"first@buyer", "to come", through: [:"buy@it", :"carry@it"]
+    SPEC
+    zone = <<~'SPEC'
+      area :"back@yard", "where parcels wait"
+      define :"small@crate", "a crate"
+      action :"lift@up", "to lift", changes: :"small@crate", by: :"third@porter"
+      scenario :"carry@it", :"first@buyer", "to get it home" do
+        step :"third@porter", :"lift@up"
+        step :"second@seller", "waves"
+        step :"first@buyer", :"pay@now"
+      end
+    SPEC
+    bare  = %(area :"empty@shelf", "a shelf"\naction :"look@up", "to look", reads: :"big@order", by: :"third@porter"\n)
+    asked = [[], [:map], [:map, "empty@shelf"], [:map, "back@yard"], [:map, "front@store"],
+             [:states, "big@order"], [:states, "small@crate"], [:scenario, "buy@it"], [:scenario, "carry@it"],
+             [:scenario, "visit@us"]]
+    shown = lambda do |ending|
+      files = { "main.rb" => main, "zone.rb" => zone, "bare.rb" => bare }
+      book  = tiny(files.transform_values { |text| text.gsub("@") { ending } })
+      with  = ending == " " ? ending : %("#{ending}").undump
+      asked.map { |kind, name| book.sketch(*kind, *name&.sub("@") { with }&.to_sym) }
+    end
+    plain = shown.(" ")
+    ["first buyer  second seller  the shop → the bank", "… and 2 more: about pay now", "back yard (area)",
+     "big order: ──▶ wide open ──pay now──▶ paid up", "lost now — nothing leads here", "night clerk ┄┄belongs┄┄▶",
+     "first buyer, third porter, second seller → the shop", "not stated: :small crate has no states",
+     "not stated: nothing lives in :empty shelf",
+     "── scenario carry it, area back yard ─"].each { assert_includes plain.join("\n"), it }
+    ['\n', '\r', '\r\n', '\v', '\f', '\u0085', '\u2028', '\u2029'].each do |ending|
+      asked.zip(plain, shown.(ending)) { |what, told, broken| assert_equal told, broken, "#{ending} in #{what}" }
+    end
+  end
+
   # The sketches docs/visualizing.md shows are what the tool prints for them today.
   def test_the_guide_shows_what_the_tool_prints
     guide = File.read(File.join(ROOT, "docs", "visualizing.md"), encoding: Encoding::UTF_8)

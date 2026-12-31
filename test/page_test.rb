@@ -90,7 +90,7 @@ class PageTest < Minitest::Test
     product :shop, "a shop"
     actor :buyer, "somebody who buys"
     define :order, "what was bought" do
-      states :"**open**", :"_paid_<b>"
+      states :"**open**", :"_paid_<b>", :"gone\u2028</pre>\n<b>"
     end
     action :"*pay*</div>", "to pay", changes: :order, from: :"**open**", to: :"_paid_<b>", by: :buyer
     action :"pay::back:", "to pay back", changes: :order, from: :"_paid_<b>", to: :"**open**", by: :buyer
@@ -267,6 +267,8 @@ class PageTest < Minitest::Test
     ['state "#42;#42;open#42;#42;" as ', 'state "#95;paid#95;#lt;b#gt;" as ', ": #42;pay#42;#lt;/div#gt;",
      ": pay#58;:back#58;\n"]
       .each { assert_includes marked, it, "the marks of Markdown and the colons stand as text" }
+    sketched = elements(WHOLE.fetch(:marked)).select { it.attrs["class"] == "sketch" }.map(&:text).join("\n")
+    assert_includes sketched, " gone </pre> <b> — nothing leads here", "a line break in a state is a space"
     assert_includes injected, "#lt;a<br/>href=https://e.x/look#gt;look#lt;/a#gt;", "a tag stands as text"
     assert_includes injected, "#37;%{init:", "a directive stands as text"
     assert_includes injected, %(["#96;bold#96; a directio#110; LR b"]), "a Markdown string and a direction as text"

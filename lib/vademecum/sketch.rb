@@ -34,15 +34,15 @@ module Vademecum
         scene     = scene_of(scenario)
         people    = [scenario.args[1], *scene.steps.map(&:who)].uniq
         number    = scene.steps.size.to_s.size + 2                           # "12. "
-        widths    = people.map { [it.size + 2, LANE].max }
+        widths    = people.map { [on_row(it).size + 2, LANE].max }
         system_at = number + widths.sum
         return crowded(scenario, scene, people, number) if people.size >= CROWD || system_at > WIDE / 2
 
         at   = people.each_with_index.to_h { |who, i| [who, number + widths.first(i).sum] }
-        head = "#{" " * number}#{people.zip(widths).map { _1.to_s.ljust(_2) }.join}"
+        head = "#{" " * number}#{people.zip(widths).map { on_row(_1).ljust(_2) }.join}"
         [*title(scenario),
-         *(busy?(scene) ? hang("#{head}#{scene.system}#{" → " if scene.outside.any?}", scene.outside.join(", "),
-                               system_at + 2) : [head.rstrip]),
+         *(busy?(scene) ? hang("#{head}#{on_row(scene.system)}#{" → " if scene.outside.any?}",
+                               scene.outside.join(", "), system_at + 2) : [head.rstrip]),
          *scene.steps.each.with_index(1).flat_map do |step, i|
            [*hang("#{i}.".rjust(number - 1).ljust(at[step.who]), words(step)), *after(step, system_at)]
          end, *where_else(scenario)].join("\n")
@@ -50,12 +50,12 @@ module Vademecum
 
       # A scenario with more actors than fit as columns: each row starts with its actor.
       def crowded(scenario, scene, people, number)
-        width   = people.map(&:size).max + 2
+        width   = people.map { on_row(it).size }.max + 2
         text_at = number + width
         calls   = " → #{scene.outside.join(", ")}" if scene.outside.any?
         [*title(scenario), *hang(" " * number, "#{people.join(", ")}#{" → #{scene.system}#{calls}" if busy?(scene)}"),
          *scene.steps.each.with_index(1).flat_map do |step, i|
-           [*hang("#{"#{i}.".rjust(number - 1)} #{step.who.to_s.ljust(width)}", words(step)),
+           [*hang("#{"#{i}.".rjust(number - 1)} #{on_row(step.who).ljust(width)}", words(step)),
             *after(step, text_at + 2)]
          end, *where_else(scenario)].join("\n")
       end
@@ -85,9 +85,10 @@ module Vademecum
       # What follows a step, from column at: the service the action goes through, the calls, the effects said.
       def after(step, at)
         pad = " " * at
-        [*("#{pad}→ #{step.via}" if step.via), *step.calls.flat_map { |to, text| hang("#{pad}→ ", "#{to}: #{text}") },
+        [*("#{pad}→ #{on_row(step.via)}" if step.via),
+         *step.calls.flat_map { |to, text| hang("#{pad}→ ", "#{to}: #{text}") },
          *step.said.flat_map { hang("#{pad}• ", it) },
-         *("#{pad}… and #{step.more} more: about #{step.action}" if step.more > 0)]
+         *("#{pad}… and #{step.more} more: about #{on_row(step.action)}" if step.more > 0)]
       end
 
       # The last line of a scenario: where what the sketch leaves out is said.
@@ -98,10 +99,10 @@ module Vademecum
       # do. Effects are left out, as in the drawing.
       def route(journey)
         legs  = legs_of(journey)
-        width = legs.flat_map { |_, steps| steps.map { it[0].size } }.max.to_i + 2
+        width = legs.flat_map { |_, steps| steps.map { on_row(it[0]).size } }.max.to_i + 2
         [*title(journey), *legs.each.with_index(1).flat_map do |(part, steps), i|
           [*hang("#{i}. ", "#{named(part)}: #{part.text}"),
-           *steps.flat_map { |who, what, action| hang("   #{who.to_s.ljust(width)}", action ? what : aside(what)) }]
+           *steps.flat_map { |who, what, action| hang("   #{on_row(who).ljust(width)}", action ? what : aside(what)) }]
         end].join("\n")
       end
 
@@ -115,17 +116,18 @@ module Vademecum
       def course(entity)
         return stateless(entity) unless (life = life_of(entity))
 
-        head = "#{entity.name}: "
+        head = "#{on_row(entity.name)}: "
         base = head.size + START.size
         rows, used = life.starts.reduce([[], []]) do |(rows, used), state|
-          follow(life, state, base, base, [*rows, "#{rows.empty? ? head : " " * head.size}#{START}#{state}"], used)
+          first = rows.empty? ? head : " " * head.size
+          follow(life, state, base, base, [*rows, "#{first}#{START}#{on_row(state)}"], used)
         end
         rows, = [nil, *life.states, *life.moves.map(&:first)].uniq.reduce([rows, used]) do |(rows, used), state|
           next [rows, used] unless life.moves.any? { it[0] == state && !used.include?(it) }
 
           follow(life, state, base, base, [*rows, "#{" " * base}#{state_called(state)}"], used)
         end
-        [*rows, *life.lost.map { "#{" " * base}#{it} — nothing leads here" }].join("\n")
+        [*rows, *life.lost.map { "#{" " * base}#{on_row(it)} — nothing leads here" }].join("\n")
       end
 
       # The moves not yet written out of the state that stands last on the last row, at column at: the first goes on
@@ -135,16 +137,16 @@ module Vademecum
         life.moves.select { it[0] == from }.reduce([rows, used, at, false]) do |(rows, used, at, taken), move|
           next [rows, used, at, taken] if used.include?(move)
 
-          arrow = " ──#{move[2]}──▶ #{move[1]}"
+          arrow = " ──#{on_row(move[2])}──▶ #{on_row(move[1])}"
           col   = at + state_called(from).size + arrow.size <= WIDE ? at : base
           rows  = [*rows, "#{" " * col}#{state_called(from)}"] if taken || col != at
-          rows, used = follow(life, move[1], rows.last.size + arrow.size - move[1].size, base,
+          rows, used = follow(life, move[1], rows.last.size + arrow.size - on_row(move[1]).size, base,
                               [*rows[...-1], rows.last + arrow], [*used, move])
           [rows, used, col, true]
         end.first(2)
       end
 
-      def state_called(state) = state ? state.to_s : "any state"   # nil: the box of the drawing for any state
+      def state_called(state) = state ? on_row(state) : "any state"   # nil: the box of the drawing for any state
 
       # What lives where, as an indented tree: an area holds what it defines. Beside each entity, what it lives in
       # and whose it is; under it, the ties that leave it: ──▶ what it has, ┄┄▶ what it belongs to; the tie of whoever
@@ -158,9 +160,9 @@ module Vademecum
             [*hang("  " * deep, called(line, WIDE - deep * 2 - 4), deep * 2 + 4),
              *map.ties.select { it[0] == line.name }.flat_map { tie(it, deep + 1) }]
           end
-          area ? ["#{area} (area)", *items] : items
+          area ? ["#{on_row(area)} (area)", *items] : items
         end, *map.ties.reject { drawn.include?(it[0]) }.flat_map { tie(it, 0, named: true) }]
-        rows.empty? ? "not stated: nothing lives in :#{(scope || lines(:product).first).name}" : rows.join("\n")
+        rows.empty? ? "not stated: nothing lives in :#{on_row((scope || lines(:product).first).name)}" : rows.join("\n")
       end
 
       # An entity on the map, in the pieces its rows may end between: the words of an actor with its roles, a place or
@@ -171,7 +173,7 @@ module Vademecum
                when :place then "#{line.name} (place)"
                else line.name.to_s
                end
-        told = marks(line).map { pieces(it).join(" ") }
+        told = marks(line).map { on_row(it) }
         told = [*told[...-1].map { "#{it}," }, *told.last(1)]
         [*pieces(name), *("—" if told.any?), *told.flat_map { it.size > room ? pieces(it) : [it] }]
       end
@@ -184,16 +186,17 @@ module Vademecum
       # definition of the action last, or on a line of its own under the row when less than ROOM is left for it.
       def permissions
         columns, rows = grid
-        name    = rows.map { it[0].name.size }.max.to_i + 4
-        cells   = columns.map { [it.size, 3].max + 2 }
+        name    = rows.map { on_row(it[0].name).size }.max.to_i + 4
+        cells   = columns.map { [on_row(it).size, 3].max + 2 }
         text_at = name + cells.sum
         areas   = rows.any? { it[0].area }
         return "not stated: the spec has no action" if rows.empty?
 
-        ["#{" " * name}#{columns.zip(cells).map { _1.to_s.ljust(_2) }.join}".rstrip,
+        ["#{" " * name}#{columns.zip(cells).map { on_row(_1).ljust(_2) }.join}".rstrip,
          *rows.each_with_index.flat_map do |(doing, marks), i|
-           row = "  #{doing.name}".ljust(name) + marks.zip(cells).map { _1.ljust(_2) }.join
-           [*(doing.area&.to_s || "across areas" if areas && (i.zero? || rows[i - 1][0].area != doing.area)),
+           row = "  #{on_row(doing.name)}".ljust(name) + marks.zip(cells).map { _1.ljust(_2) }.join
+           under = doing.area ? on_row(doing.area) : "across areas"
+           [*(under if areas && (i.zero? || rows[i - 1][0].area != doing.area)),
             *(WIDE - text_at < ROOM ? [row.rstrip, *hang("    ", doing.text)] : hang(row, doing.text, text_at))]
          end].join("\n")
       end
@@ -203,15 +206,16 @@ module Vademecum
         product = lines(:product).first
         part    = ->(title, *text) { ["── #{title} #{"─" * [WIDE - title.size - 4, 2].max}", *text, ""] }
         stories = lines(:scenario).group_by(&:area).flat_map do |area, found|
-          found.flat_map { part.("scenario #{it.name}, #{area ? "area #{area}" : "across areas"}", lanes(it)) }
+          where = area ? "area #{on_row(area)}" : "across areas"
+          found.flat_map { part.("scenario #{on_row(it.name)}, #{where}", lanes(it)) }
         end
         [*hang("", "#{product.name}: the drawings of the spec as plain text; `draw` gives them in Mermaid."), "",
          *part.("map", "What lives where, whose it is and what it has.", "", tree(nil)),
          *part.("who may do what", *hang("", "`yes`: no condition of its own. `if`: only under a condition. Empty: " \
                                              "never. The conditions, the `never` lines and the gate of the place " \
                                              "are in `who ACTION`."), "", permissions),
-         *living.flat_map { part.("states of #{it.name}", course(it)) }, *stories,
-         *lines(:journey).flat_map { part.("journey #{it.name}", route(it)) }].join("\n")
+         *living.flat_map { part.("states of #{on_row(it.name)}", course(it)) }, *stories,
+         *lines(:journey).flat_map { part.("journey #{on_row(it.name)}", route(it)) }].join("\n")
       end
 
       # Text, or the pieces of one, in rows that fit WIDE: the first after lead, the others after indent spaces, by
@@ -225,6 +229,9 @@ module Vademecum
 
         rows.each_with_index.map { |row, i| "#{i.zero? ? lead : " " * indent}#{row}" }
       end
+
+      # A name set beside the texts, where no row may end: its words, a space between each two.
+      def on_row(name) = pieces(name).join(" ")
 
       # The words of a text, between which its rows may end. A line break of any kind is a space, as in the drawing.
       def pieces(text) = flat(text).split
