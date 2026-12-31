@@ -37,8 +37,13 @@ The examples have their documents drawn: [`examples/campfire/DIAGRAMS.md`](../ex
 A scenario is a conversation between people and the system, so it is drawn as one. The hero stands next to the
 system, other actors to the left, outside services to the right. Each step is an arrow labelled with the action,
 its definition and the note of the step. A step that happens outside the system is a note over the person who
-takes it. Calls to outside services (`via:`) are arrows from the system. What follows a step is one note under the
-arrow.
+takes it. Calls to outside services (`via:`) are arrows from the system. The other effects of a step are one note
+under the arrow. An outside service is drawn only when a step of this scenario calls it: one named only in an effect
+said for another kind or state than the step is taken for is not there.
+
+The label of a call and each line of a note say an effect in the words of the story, the `then:` line of `vademecum
+scenario NAME`: what follows, under which condition, why (`because:`) and about what (`about:`). An action that itself
+goes through a service (`via:` on the action) has an arrow labelled with the name of the service.
 
 An action can have many effects, and a picture with twenty notes is not a picture any more. So a note lists at
 most five effects, those written by the scenario's own area first, and says how many it left out. In the drawn
