@@ -206,6 +206,25 @@ class DataTest < Minitest::Test
     end
   end
 
+  # Against the table of who may do what in `draw`: "yes" where a row that names them, or that they are heirs of, is
+  # bare; "if" where only other rows do. The gate does not count in either.
+  def test_a_row_without_a_condition_of_its_own_is_a_yes_of_the_table
+    BOOKS.each_value do |book|
+      head, _, *rows = book.draw.lines(chomp: true).drop_while { !it.start_with?("| area | action |") }
+                           .take_while { it.start_with?("|") }.map { it.split("|", -1)[1...-1].map(&:strip) }
+      table = rows.to_h { [it[1].delete("`"), head.drop(3).zip(it.drop(3)).to_h] }
+      said  = read(book)["actions"].to_h do |action|
+        [action["name"], head.drop(3).to_h do |who|
+          mine = action["allow"].select { (it["who"] + it["heirs"]).include?(who) }
+          [who, mine.empty? ? "" : (mine.any? { it["bare"] } ? "yes" : "if")]
+        end]
+      end
+      assert_equal table, said
+    end
+    book = named(read(BOOKS[:accounting])["actions"], "issue")["allow"].first
+    assert_equal [true, false], book.values_at("bare", "always"), "a gate, and no condition of its own"
+  end
+
   def test_the_moves_the_conditions_and_the_reasons_of_an_action
     issue = named(read(BOOKS[:accounting])["actions"], "issue")
     assert_equal ["changes", "invoice", ["draft"], ["issued"], ["owner"], [], [], false, "company"],
@@ -239,7 +258,7 @@ class DataTest < Minitest::Test
                    "drop" => [[["clerk"], %w[junior senior], false, false]] }, seen)
     assert_equal [["junior"], actions["sell"]["at"]], [actions["sell"]["by"], actions["sell"]["allow"].first["at"]]
     assert_equal({ "who" => ["senior"], "heirs" => [], "if" => [], "unless" => [], "also_outside" => true,
-                   "always" => true, "because" => "the senior closes the shop", "about" => ["till"], "area" => nil,
+                   "bare" => true, "always" => true, "because" => "the senior closes the shop", "about" => ["till"], "area" => nil,
                    "at" => { "file" => "main.rb", "line" => 13, "last_line" => 13 } }, actions["look"]["allow"].first)
   end
 
