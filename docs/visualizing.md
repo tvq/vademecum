@@ -52,6 +52,13 @@ outside the drawings there; on the page of the whole spec the story under such a
 scenario NAME` prints every effect of each step. The note itself points to `about ACTION`, which lists every effect of
 the action, not only those of this step: a step taken for one kind or state leaves out the effects said for another.
 
+The text of a note and the label of an arrow are cut into rows of at most 30 characters, between words. At the top of
+the drawing three lines (`---`, `config: …`, `---`) hold settings for Mermaid, the same in every scenario: the
+participants stand closer together (`actorMargin: 10`) and in smaller boxes (`width: 100`) than Mermaid sets them, and
+the font is named, so that Mermaid measures a note in the font it draws it in and the text stays in its box on any page.
+Drawn so, the widest scenarios of the Campfire example are some 900 to 1,065 pixels wide, close to the 880 or so of
+GitHub's column, and longer than they would be otherwise.
+
 We chose a sequence diagram over a flowchart because a flowchart loses who is acting, and over Mermaid's own
 `journey` chart because that chart needs a satisfaction score for every step, which a spec does not have and
 should not invent.

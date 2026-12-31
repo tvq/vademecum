@@ -21,6 +21,14 @@ class DrawTest < Minitest::Test
                \A\ {2,}(?:subgraph\ [ga]_\w+\["[^"]*"\]|direction\ TB|end|[jg]_\w+\ -->\ [jg]_\w+|
                         [jn]_\w+(?:\["[^"]*"\]|\(\["[^"]*"\]\))|n_\w+\ (?:--\ "[^"]*"\ -->|-\.\ "[^"]*"\ \.->)\ n_\w+|
                         state\ "[^"]*"\ as\ (?:s_\w+|any)|\[\*\]\ -->\ s_\w+)\z/x
+  # The line of settings at the top of every drawing of a scenario, between the two that mark it: draw's own, and the
+  # same in all of them. The margins and the boxes of the participants are narrower than Mermaid's own, and the font is
+  # named, so that Mermaid measures a text in the font it draws it in.
+  SETTINGS = <<~TEXT.chomp
+    ---
+    config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+    ---
+  TEXT
   # A spec whose names and sentences try to end their line or their label and add a click, a link, a style, a
   # directive or markup to the drawing they stand in.
   INJECT = { "main.rb" => <<~'SPEC', "zone.rb" => <<~'SPEC' }.freeze
@@ -112,8 +120,39 @@ class DrawTest < Minitest::Test
 
   def test_every_scenario_is_a_sequence_and_every_journey_a_strip
     BOOKS.each do |book|
-      book.names(:scenario).each { assert_match(/\AsequenceDiagram\n/, book.draw(:scenario, it), it) }
+      book.names(:scenario).each { assert_match(/\AsequenceDiagram\n/, own(book.draw(:scenario, it)), it) }
       book.names(:journey).each { assert_match(/\Aflowchart TB\n  subgraph /, book.draw(:scenario, it), it) }
+    end
+  end
+
+  # The settings stand once, at the top of a scenario and of no other drawing, and whatever a spec says, they are the
+  # same: a name or a sentence neither changes them nor adds one of its own. They are no directive (%%{init: …}%%): on a
+  # page whose first drawing has one, Mermaid looks for the kind of the drawing before it knows any and draws nothing.
+  def test_every_scenario_starts_with_the_same_settings
+    [*BOOKS, tiny(*INJECT.values_at("main.rb", "zone.rb")), tiny(SYNTAX)].each do |book|
+      scenarios = book.names(:scenario).map { book.draw(:scenario, it) }
+      refute_empty scenarios
+      scenarios.each { assert_operator it, :start_with?, "#{SETTINGS}\nsequenceDiagram\n" }
+      assert_empty (every_drawing(book) - scenarios).grep(/^\s*(?:---|config:)/)
+      assert_empty every_drawing(book).map { own(it) }.grep(/^\s*(?:---|config:)|%%/)
+      assert_equal scenarios.size, book.draw.scan("```mermaid\n#{SETTINGS}\n").size, "in the whole document too"
+    end
+  end
+
+  # A row of a note or of the label of an arrow has at most 30 characters, unless it is one word. The cut changes rows
+  # and never words: each arrow and each note over a person says its step, word for word. The test below holds the same
+  # for the effects.
+  def test_the_texts_of_a_scenario_are_cut_into_short_rows
+    BOOKS.each do |book|
+      book.names(:scenario).each do |name|
+        labels = book.draw(:scenario, name).lines(chomp: true).filter_map { it[/\A  (?:Note [^:]*|\w+->>\w+): (.*)/, 1] }
+        labels.flat_map { it.split("<br/>") }.each do |row|
+          assert row.size <= 30 || !row.delete_prefix("• ").include?(" "), "#{name}: #{row}"
+        end
+        steps = book.draw(:scenario, name)
+                    .scan(/^  (?:p_\w+->>p_#{book.lines(:product).first.name}|Note over p_\w+): (.*)$/).flatten
+        assert_equal book.send(:scene_of, book.intro(name)).steps.map(&:text), steps.map { shown(it) }, name
+      end
     end
   end
 
@@ -164,9 +203,10 @@ class DrawTest < Minitest::Test
         step :buyer, :pay
       end
     SPEC
-    assert_equal ["  p_shop->>p_bank: the bank is told#59; because it moves the<br/>money#59; about :order",
-                  "  Note right of p_shop: • a receipt is sent (if the buyer asks)#59;<br/>because the law asks for " \
-                  "it#59; about :order"], drawn.lines(chomp: true).last(2)
+    assert_equal ["  p_shop->>p_bank: the bank is told#59; because<br/>it moves the money#59; " \
+                  "about<br/>:order",
+                  "  Note right of p_shop: • a receipt is sent (if the<br/>buyer asks)#59; because the<br/>" \
+                  "law asks for it#59; about<br/>:order"], drawn.lines(chomp: true).last(2)
   end
 
   # A step taken for one kind leaves out what is said for another, and the outside service that alone goes through.
@@ -406,7 +446,7 @@ class DrawTest < Minitest::Test
   def test_every_id_a_drawing_uses_is_introduced_under_a_name
     books = [*BOOKS, tiny(*INJECT.values_at("main.rb", "zone.rb")), tiny(SYNTAX)]
     books.flat_map { every_drawing(it) }.each do |drawn|
-      rows  = drawn.lines(chomp: true).drop(1)
+      rows  = own(drawn).lines(chomp: true).drop(1)
       named = rows.filter_map do
         it[/\A +(?:actor|participant|subgraph|state "[^"]*" as) (\w+)/, 1] || it[/\A +([jn]_\w+)[\[(]/, 1]
       end
@@ -809,14 +849,14 @@ class DrawTest < Minitest::Test
         step :buyer, :pay, "types; clicks"
       end
     SPEC
-    refute_match(/[;"]/, drawn.gsub(/#(35|59|quot);/, ""))
+    refute_match(/[;"]/, own(drawn).gsub(/#(35|59|quot);/, ""))
     assert_includes drawn, "#quot;card#quot;"
     assert_includes drawn, "#35;cash"
   end
 
   def test_draw_writes_every_line_of_a_drawing
     BOOKS.each do |book|
-      every_drawing(book).each { |drawn| drawn.lines(chomp: true).drop(1).each { assert_match STATEMENT, it } }
+      every_drawing(book).each { |drawn| own(drawn).lines(chomp: true).drop(1).each { assert_match STATEMENT, it } }
     end
   end
 
@@ -828,7 +868,7 @@ class DrawTest < Minitest::Test
     all = spaced(drawn.join("\n"))
     all = "#{all}\n#{all.gsub("<br/>", " ")}"
     ["#lt;a href=https://e.x/s#gt;", "#lt;b#gt;now#lt;/b#gt;", "#37;%{init:", "#lt;/pre#gt;", "pay link p_x: Home",
-     "as post   link p_shop: Home", "… and 1 more: about pay   link p_x: Home",
+     "as post   link p_shop: Home", "… and 1 more: about pay link p_x: Home",
      "because the #lt;i#gt;law#lt;/i#gt;#59; click p_x href #quot;https://e.x/why#quot; #37;%{init:",
      "because it is #lt;u#gt;heavy#lt;/u#gt; link p_shop: Why @ https://e.x/r#59; about :stall#quot;]",
      %(["zone#lt;i#gt;   click a_z href), "<br/>in stall#quot;]   style n_x fill:red<br/>of buyer   click p_buyer href"]
@@ -977,7 +1017,8 @@ class DrawTest < Minitest::Test
   private
     # A drawing that holds of the spec nothing but text: every line one that draw writes, no direction but its own, and
     # nothing Mermaid reads as more than text.
-    def assert_inert(text)
+    def assert_inert(drawing)
+      text = own(drawing)
       text.lines(chomp: true).drop(1).each do |line|
         assert_match STATEMENT, line, "no line of a name or a sentence's own"
       end
@@ -1003,7 +1044,7 @@ class DrawTest < Minitest::Test
     # through says its name alone and is no effect.
     def drawn_effects(book, name)
       system = book.lines(:product).first.name
-      drawn  = book.draw(:scenario, name).lines(chomp: true).drop(1).grep_v(/\A  (?:actor|participant) /)
+      drawn  = own(book.draw(:scenario, name)).lines(chomp: true).drop(1).grep_v(/\A  (?:actor|participant) /)
       drawn.slice_before(/\A  (?:p_\w+->>p_#{system}: |Note over )/).map do |_, *rows|
         calls = rows.filter_map { it[/\A  p_#{system}->>p_\w+: (.*)/, 1] unless it.match?(/->>p_(\w+): \1\z/) }
         note  = rows.filter_map { it[/\A  Note right of p_#{system}: (.*)/, 1] }
@@ -1011,6 +1052,9 @@ class DrawTest < Minitest::Test
         [calls, note.grep(/\A• /).map { it.delete_prefix("• ") }].map { |texts| texts.map { shown(it) } }
       end
     end
+
+    # A drawing without the settings of draw's own, which stand only at its top: what is left holds no other.
+    def own(drawing) = drawing.delete_prefix("#{SETTINGS}\n")
 
     # A label as Mermaid shows it, on one line.
     def shown(label)

@@ -12,6 +12,19 @@ module Vademecum
   class Book
     DRAWINGS = %i[scenario states map].freeze
     SHOWN    = 5   # effects listed under one step of a drawn scenario
+    ROW      = 44  # characters in a row of a label, unless one word is longer
+    SHORT    = 30  # the same in a scenario, whose width is that of its notes and arrows set side by side
+    # The top of every scenario, one line of settings between the two that mark it: the participants closer together
+    # and in smaller boxes than Mermaid sets them, so that a scenario fits a page, and a font. Without a font Mermaid
+    # measures a note in the font of the page around it and draws the text in its own, wider than the box. The list is
+    # Mermaid's own at version 11 without the semicolon at its end, which makes the whole of it void where Mermaid
+    # measures. The settings are no directive (%%{init: ...}%%): Mermaid draws nothing on a page whose first drawing has
+    # one, as it asks for the kind of that drawing before it knows any.
+    SETTINGS = <<~TEXT.chomp.freeze
+      ---
+      config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+      ---
+    TEXT
     # What Mermaid reads in a label as more than text, and how it is written: a hash, a semicolon or a quote ends the
     # label early; < and > are markup, a backtick a Markdown string; %% opens a directive, [[ a choice, a fork or
     # a join of states: each as its entity code, of a pair the first. $$ is math, fa:fa-NAME an icon and \n a line
@@ -185,7 +198,7 @@ module Vademecum
       def sequence(scenario)
         scene  = scene_of(scenario)
         system = scene.system
-        ["sequenceDiagram", *scene.people.map { "  actor p_#{ident(it)} as #{inert(it)}" },
+        [SETTINGS, "sequenceDiagram", *scene.people.map { "  actor p_#{ident(it)} as #{inert(it)}" },
          "  participant p_#{ident(system)} as #{inert(system)}",
          *scene.outside.map { "  participant p_#{ident(it)} as #{inert(it)}" },
          *scene.steps.flat_map { arrows(it, system) }].join("\n")
@@ -193,13 +206,13 @@ module Vademecum
 
       # One step: the request, the calls to outside services, and one note with what follows.
       def arrows(step, system)
-        return ["  Note over p_#{ident(step.who)}: #{mermaid(step.text)}"] unless step.action
+        return ["  Note over p_#{ident(step.who)}: #{mermaid(step.text, SHORT)}"] unless step.action
 
-        note = [*step.said.map { "• #{mermaid(it)}" },
-                *("… and #{step.more} more: about #{inert(step.action)}" if step.more > 0)]
-        ["  p_#{ident(step.who)}->>p_#{ident(system)}: #{mermaid(step.text)}",
-         *("  p_#{ident(system)}->>p_#{ident(step.via)}: #{inert(step.via)}" if step.via),
-         *step.calls.map { |to, text| "  p_#{ident(system)}->>p_#{ident(to)}: #{mermaid(text)}" },
+        note = [*step.said.map { "• #{it}" }, *("… and #{step.more} more: about #{step.action}" if step.more > 0)]
+          .map { mermaid(it, SHORT) }
+        ["  p_#{ident(step.who)}->>p_#{ident(system)}: #{mermaid(step.text, SHORT)}",
+         *("  p_#{ident(system)}->>p_#{ident(step.via)}: #{mermaid(step.via, SHORT)}" if step.via),
+         *step.calls.map { |to, text| "  p_#{ident(system)}->>p_#{ident(to)}: #{mermaid(text, SHORT)}" },
          *("  Note right of p_#{ident(system)}: #{note.join("<br/>")}" unless note.empty?)]
       end
 
@@ -329,10 +342,10 @@ module Vademecum
       # a backslash before each pipe. A name that has one there itself cannot be written so, and stands as text.
       def cell(name) = flat(name).include?("\\|") ? sentence(name) : code(name).gsub("|") { "\\|" }
 
-      # A sentence as a label, inert, long lines broken.
-      def mermaid(text)
+      # A sentence as a label, inert, broken between words into rows of at most so many characters.
+      def mermaid(text, row = ROW)
         inert(text).split.each_with_object([+""]) do |word, rows|
-          fits = rows.last.empty? || rows.last.size + word.size < 44
+          fits = rows.last.empty? || rows.last.size + word.size < row
           fits ? rows.last << (rows.last.empty? ? "" : " ") << word : rows << +word
         end.join("<br/>")
       end

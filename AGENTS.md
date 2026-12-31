@@ -81,7 +81,9 @@ yes to the exact text, and with nothing from their project in it.
   `covered NAME…` prints. `test/draw_test.rb` checks every line of every drawing against what `draw` writes, on both
   examples and on specs whose names and sentences try to add lines, links, markup, math, icons, directives and
   directions to them. It also holds that what a drawn step shows and leaves out is what its story says follows, word
-  for word, that an outside service is drawn only where a step calls it, and that the document lists what is left out.
+  for word, that the rows its texts are cut into lose no word, that the settings at the top of a scenario are `draw`'s
+  own and the same in all of them, that an outside service is drawn only where a step calls it, and that the document
+  lists what is left out.
   `test/sketch_test.rb` holds the same words for the sketches.
   `test/page_test.rb` reads the pages of both examples, the README's spec and specs of hostile names as text, with
   a small parser of its own: every drawing as `draw` prints it next to its sketch, every text the answer it was made

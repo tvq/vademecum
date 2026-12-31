@@ -60,8 +60,9 @@ This is an early version. The vocabulary has gone through four rounds and may st
   the answer it was made from; nothing a spec says adds a tag, an attribute or a script to the page's HTML; the policy
   and the one script are as written. Where the page goes, the fallback to the temporary directory, a planted link or
   file, a directory of another user's, a broken output and exit code 73 are tested in scratch directories. The page
-  has been opened once, in headless Chromium, with both examples: every drawing was drawn (29 on the Campfire page,
-  1 on a scenario of accounting). Not looked at in Firefox or Safari, nor on a phone. New, and untried in use.
+  has been opened only in headless Chromium, with both examples: every drawing was drawn (29 on the Campfire page, 1 on
+  a scenario of accounting), and again once the scenarios carried settings, on the same pages and on that of one
+  Campfire scenario. Not looked at in Firefox or Safari, nor on a phone. New, and untried in use.
 - **What a spec says, in a drawing** (`draw`, and so the page): no name or sentence adds to the Mermaid text a line, a
   row of a label, a link, markup, a Markdown string, math, an icon, a choice of states, a directive or a direction of
   its own. `draw` writes a line break (a carriage return alone too) as a space; `<`, `>`, `#`, `;`, `"`, a backtick
@@ -76,6 +77,10 @@ This is an early version. The vocabulary has gone through four rounds and may st
   digits and `_`) as an id of its own. A test checks every line of every drawing against what `draw` writes, on both
   examples and on specs that try. That Mermaid then shows the text as text was seen in headless Chromium, on such
   specs.
+- **How wide a scenario is drawn:** every scenario of both examples was rendered in headless Chromium by Mermaid 11.17.2
+  and 12.4.1, on a page with a sans-serif font and on one with none. The widest is 1,065 pixels wide (1,660 before its
+  texts were cut at 30 characters and its participants set closer), no note is wider than its box, and every text is
+  there. Not looked at on github.com since.
 - **The names read from the tests** (`vademecum covered` without names): the answer is tested from values handed in,
   the walk on trees written in a temporary directory (links, pipes, files it cannot read, other projects inside,
   a file name that is not UTF-8, the C locale), and the markers on invented test files of Minitest, RSpec, pytest,
@@ -141,7 +146,7 @@ This is an early version. The vocabulary has gone through four rounds and may st
   what follows then stands on a row of its own, like a mark. The sketch has no such rows. Mermaid draws no picture of
   a text over 50,000 characters and shows a notice instead, and the page then hides the sketch: a map of some 250
   things with names that are not plain words reaches it, as such a name makes a longer id. Campfire's longest drawing
-  has about 2,300 characters.
+  has about 2,500 characters.
 - In the drawn document a name or a sentence outside the drawings (a heading, a goal, a cell of the table, an effect
   listed under a drawing) stands as written, and an address in it is no link: seen in three Markdown renderers,
   marked, markdown-it and md4c. md4c alone shows the backslash that `draw` sets before a pipe in the name of an

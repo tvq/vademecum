@@ -143,18 +143,21 @@ stateDiagram-v2
 As member: to get an answer from another system in the conversation
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_bot as bot
   actor p_member as member
   participant p_campfire as campfire
   participant p_web_page as web_page
   participant p_push_service as push_service
-  p_member->>p_campfire: post: to send a message — mentions the bot<br/>or writes to it in a direct conversation
-  p_campfire->>p_web_page: a pasted link gets a preview from the data<br/>the page gives about itself
-  p_campfire->>p_push_service: a member with involvement “everything” gets<br/>a push
-  p_campfire->>p_push_service: a member with involvement “mentions” gets a<br/>push when the message mentions them
-  Note right of p_campfire: • the system sends the content, the author and<br/>the room to the webhook of the bot the<br/>message mentions<br/>• in a direct conversation with a bot, the<br/>system calls its webhook on every message<br/>• a message from the bot itself does not call<br/>the webhook<br/>• from there on, a bot's message works like a<br/>human's message<br/>• appears at once for everyone who has the<br/>room open<br/>… and 10 more: about post
-  Note over p_bot: replies to the webhook with text or a file
+  p_member->>p_campfire: post: to send a message —<br/>mentions the bot or writes to<br/>it in a direct conversation
+  p_campfire->>p_web_page: a pasted link gets a preview<br/>from the data the page gives<br/>about itself
+  p_campfire->>p_push_service: a member with involvement<br/>“everything” gets a push
+  p_campfire->>p_push_service: a member with involvement<br/>“mentions” gets a push when<br/>the message mentions them
+  Note right of p_campfire: • the system sends the<br/>content, the author and the<br/>room to the webhook of the bot<br/>the message mentions<br/>• in a direct conversation<br/>with a bot, the system calls<br/>its webhook on every message<br/>• a message from the bot<br/>itself does not call the<br/>webhook<br/>• from there on, a bot's<br/>message works like a human's<br/>message<br/>• appears at once for everyone<br/>who has the room open<br/>… and 10 more: about post
+  Note over p_bot: replies to the webhook with<br/>text or a file
 ```
 
 The drawing leaves out 10 effects of step 1 (`post`):
@@ -175,16 +178,19 @@ The drawing leaves out 10 effects of step 1 (`post`):
 As bot: to tell people in a room about something from another system
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_bot as bot
   participant p_campfire as campfire
   participant p_web_page as web_page
   participant p_push_service as push_service
-  p_bot->>p_campfire: post: to send a message — sends text or a<br/>file to the room's URL, giving its key
-  p_campfire->>p_web_page: a pasted link gets a preview from the data<br/>the page gives about itself
-  p_campfire->>p_push_service: a member with involvement “everything” gets<br/>a push
-  p_campfire->>p_push_service: a member with involvement “mentions” gets a<br/>push when the message mentions them
-  Note right of p_campfire: • the system sends the content, the author and<br/>the room to the webhook of the bot the<br/>message mentions<br/>• in a direct conversation with a bot, the<br/>system calls its webhook on every message<br/>• a message from the bot itself does not call<br/>the webhook<br/>• from there on, a bot's message works like a<br/>human's message<br/>• appears at once for everyone who has the<br/>room open<br/>… and 10 more: about post
+  p_bot->>p_campfire: post: to send a message —<br/>sends text or a file to the<br/>room's URL, giving its key
+  p_campfire->>p_web_page: a pasted link gets a preview<br/>from the data the page gives<br/>about itself
+  p_campfire->>p_push_service: a member with involvement<br/>“everything” gets a push
+  p_campfire->>p_push_service: a member with involvement<br/>“mentions” gets a push when<br/>the message mentions them
+  Note right of p_campfire: • the system sends the<br/>content, the author and the<br/>room to the webhook of the bot<br/>the message mentions<br/>• in a direct conversation<br/>with a bot, the system calls<br/>its webhook on every message<br/>• a message from the bot<br/>itself does not call the<br/>webhook<br/>• from there on, a bot's<br/>message works like a human's<br/>message<br/>• appears at once for everyone<br/>who has the room open<br/>… and 10 more: about post
 ```
 
 The drawing leaves out 10 effects of step 1 (`post`):
@@ -207,13 +213,16 @@ The drawing leaves out 10 effects of step 1 (`post`):
 As member: to read the conversation in a room
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_member as member
   participant p_campfire as campfire
   p_member->>p_campfire: enter: to enter a room
-  Note right of p_campfire: • shows the latest messages<br/>• shows the conversation around that message<br/>(if they come in from a link to a specific<br/>message)<br/>• clears the unread mark
-  p_member->>p_campfire: read_messages: to read a room's messages —<br/>scrolls up for older messages
-  Note right of p_campfire: • a bot fetches a room's messages page by page
+  Note right of p_campfire: • shows the latest messages<br/>• shows the conversation<br/>around that message (if they<br/>come in from a link to a<br/>specific message)<br/>• clears the unread mark
+  p_member->>p_campfire: read_messages: to read a<br/>room's messages — scrolls up<br/>for older messages
+  Note right of p_campfire: • a bot fetches a room's<br/>messages page by page
 ```
 
 #### post_message
@@ -221,16 +230,19 @@ sequenceDiagram
 As member: to say something to the people in a room
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_member as member
   participant p_campfire as campfire
   participant p_web_page as web_page
   participant p_push_service as push_service
   p_member->>p_campfire: post: to send a message
-  p_campfire->>p_web_page: a pasted link gets a preview from the data<br/>the page gives about itself
-  p_campfire->>p_push_service: a member with involvement “everything” gets<br/>a push
-  p_campfire->>p_push_service: a member with involvement “mentions” gets a<br/>push when the message mentions them
-  Note right of p_campfire: • appears at once for everyone who has the<br/>room open<br/>• the refusal gives the largest allowed size<br/>(if the attached file is larger than the set<br/>limit)<br/>• an image gets a thumbnail, and a video gets<br/>a preview frame and a version for playing<br/>• a file that cannot be read as an image or a<br/>video is posted without a preview#59;<br/>because a file that could not be decoded is<br/>still a message<br/>• the content “/play name” shows as a sound to<br/>play, if such a sound exists<br/>… and 10 more: about post
+  p_campfire->>p_web_page: a pasted link gets a preview<br/>from the data the page gives<br/>about itself
+  p_campfire->>p_push_service: a member with involvement<br/>“everything” gets a push
+  p_campfire->>p_push_service: a member with involvement<br/>“mentions” gets a push when<br/>the message mentions them
+  Note right of p_campfire: • appears at once for everyone<br/>who has the room open<br/>• the refusal gives the<br/>largest allowed size (if the<br/>attached file is larger than<br/>the set limit)<br/>• an image gets a thumbnail,<br/>and a video gets a preview<br/>frame and a version for<br/>playing<br/>• a file that cannot be read<br/>as an image or a video is<br/>posted without a preview#59;<br/>because a file that could not<br/>be decoded is still a message<br/>• the content “/play name”<br/>shows as a sound to play, if<br/>such a sound exists<br/>… and 10 more: about post
 ```
 
 The drawing leaves out 10 effects of step 1 (`post`):
@@ -251,11 +263,14 @@ The drawing leaves out 10 effects of step 1 (`post`):
 As member: to add a short reaction to a message
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_member as member
   participant p_campfire as campfire
-  p_member->>p_campfire: add_boost: to add a boost to a message
-  Note right of p_campfire: • appears at once for everyone who has the<br/>room open
+  p_member->>p_campfire: add_boost: to add a boost to a<br/>message
+  Note right of p_campfire: • appears at once for everyone<br/>who has the room open
 ```
 
 ### identity
@@ -265,11 +280,14 @@ sequenceDiagram
 As guest: to get into the chat
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_guest as guest
   participant p_campfire as campfire
-  p_guest->>p_campfire: sign_in: to sign in with email and password<br/>— enters email and password
-  Note right of p_campfire: • shows the last visited room<br/>• the refusal reads the same for wrong<br/>details, an inactive account and too many<br/>attempts
+  p_guest->>p_campfire: sign_in: to sign in with email<br/>and password — enters email<br/>and password
+  Note right of p_campfire: • shows the last visited room<br/>• the refusal reads the same<br/>for wrong details, an inactive<br/>account and too many attempts
 ```
 
 #### back_in_by_mail
@@ -277,13 +295,16 @@ sequenceDiagram
 As guest: to get back into the chat after forgetting the password, without anyone's help
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_guest as guest
   participant p_campfire as campfire
   participant p_mail_server as mail_server
-  p_guest->>p_campfire: request_password_reset: to ask for a<br/>password reset link — enters their email on<br/>the sign-in page
-  p_campfire->>p_mail_server: sends a link for setting a new password
-  p_guest->>p_campfire: reset_password: to set a new password from<br/>the link in an email — opens the link from<br/>the email and enters a new password
+  p_guest->>p_campfire: request_password_reset: to ask<br/>for a password reset link —<br/>enters their email on the<br/>sign-in page
+  p_campfire->>p_mail_server: sends a link for setting a new<br/>password
+  p_guest->>p_campfire: reset_password: to set a new<br/>password from the link in an<br/>email — opens the link from<br/>the email and enters a new<br/>password
 ```
 
 #### back_in_with_admin
@@ -291,14 +312,17 @@ sequenceDiagram
 As administrator: to help a person who has lost access, even without outgoing mail
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_guest as guest
   actor p_administrator as administrator
   participant p_campfire as campfire
-  p_administrator->>p_campfire: get_sign_in_link: to get a user's sign-in<br/>link — opens that person's profile and<br/>copies their sign-in link
-  Note over p_administrator: passes the link on outside the system,<br/>through any channel
-  p_guest->>p_campfire: sign_in_with_link: to get in with a sign-in<br/>link, without a password — still does not<br/>know the password
-  Note right of p_campfire: • getting in must be confirmed<br/>• the password does not change, and the device<br/>is signed in
+  p_administrator->>p_campfire: get_sign_in_link: to get a<br/>user's sign-in link — opens<br/>that person's profile and<br/>copies their sign-in link
+  Note over p_administrator: passes the link on outside the<br/>system, through any channel
+  p_guest->>p_campfire: sign_in_with_link: to get in<br/>with a sign-in link, without a<br/>password — still does not know<br/>the password
+  Note right of p_campfire: • getting in must be confirmed<br/>• the password does not<br/>change, and the device is<br/>signed in
 ```
 
 #### back_in_by_operator
@@ -306,11 +330,14 @@ sequenceDiagram
 As guest: to get a new password when there is no outgoing mail
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_operator as operator
   actor p_guest as guest
   participant p_campfire as campfire
-  Note over p_operator: sets a new password with an administrative<br/>command on the server and passes it to the<br/>person
+  Note over p_operator: sets a new password with an<br/>administrative command on the<br/>server and passes it to the<br/>person
 ```
 
 #### close_account
@@ -318,11 +345,14 @@ sequenceDiagram
 As administrator: to close the account of someone who has left the team, or to remove a bot
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_administrator as administrator
   participant p_campfire as campfire
-  p_administrator->>p_campfire: deactivate: to deactivate a user's account
-  Note right of p_campfire: • their sessions and open connections end<br/>• they lose open and closed rooms#59; direct<br/>conversations stay<br/>• they lose push subscriptions and search<br/>history
+  p_administrator->>p_campfire: deactivate: to deactivate a<br/>user's account
+  Note right of p_campfire: • their sessions and open<br/>connections end<br/>• they lose open and closed<br/>rooms#59; direct conversations<br/>stay<br/>• they lose push subscriptions<br/>and search history
 ```
 
 #### undo_mistaken_ban
@@ -330,11 +360,14 @@ sequenceDiagram
 As administrator: to bring back someone whose ban turned out to be a mistake
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_administrator as administrator
   participant p_campfire as campfire
   p_administrator->>p_campfire: unban: to remove the ban
-  Note right of p_campfire: • the address blocks disappear<br/>• deleted messages do not come back
+  Note right of p_campfire: • the address blocks disappear<br/>• deleted messages do not come<br/>back
 ```
 
 ### notifications
@@ -344,10 +377,13 @@ sequenceDiagram
 As member: to know about messages even when the chat is not open
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_member as member
   participant p_campfire as campfire
-  p_member->>p_campfire: subscribe: to turn on notifications on a<br/>device — allows notifications in the browser
+  p_member->>p_campfire: subscribe: to turn on<br/>notifications on a device —<br/>allows notifications in the<br/>browser
 ```
 
 #### get_notified
@@ -355,18 +391,21 @@ sequenceDiagram
 As member: to tell those who want to know but are not looking
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_member as member
   participant p_campfire as campfire
   participant p_web_page as web_page
   participant p_push_service as push_service
   p_member->>p_campfire: post: to send a message
-  p_campfire->>p_web_page: a pasted link gets a preview from the data<br/>the page gives about itself
-  p_campfire->>p_push_service: a member with involvement “everything” gets<br/>a push
-  p_campfire->>p_push_service: a member with involvement “mentions” gets a<br/>push when the message mentions them
-  Note right of p_campfire: • marks the room as unread for members who are<br/>not present, except the author and those who<br/>have it invisible<br/>• no push goes to the author or to anyone who<br/>is present in the room<br/>• only an active user gets a push<br/>• the notification shows the author and the<br/>start of the message<br/>• the notification also shows the room's name<br/>(unless it is a direct conversation)<br/>… and 10 more: about post
-  p_member->>p_campfire: enter: to enter a room — another member<br/>opens the notification and lands in the room
-  Note right of p_campfire: • clears the unread mark<br/>• shows the latest messages<br/>• shows the conversation around that message<br/>(if they come in from a link to a specific<br/>message)
+  p_campfire->>p_web_page: a pasted link gets a preview<br/>from the data the page gives<br/>about itself
+  p_campfire->>p_push_service: a member with involvement<br/>“everything” gets a push
+  p_campfire->>p_push_service: a member with involvement<br/>“mentions” gets a push when<br/>the message mentions them
+  Note right of p_campfire: • marks the room as unread for<br/>members who are not present,<br/>except the author and those<br/>who have it invisible<br/>• no push goes to the author<br/>or to anyone who is present in<br/>the room<br/>• only an active user gets a<br/>push<br/>• the notification shows the<br/>author and the start of the<br/>message<br/>• the notification also shows<br/>the room's name (unless it is<br/>a direct conversation)<br/>… and 10 more: about post
+  p_member->>p_campfire: enter: to enter a room —<br/>another member opens the<br/>notification and lands in the<br/>room
+  Note right of p_campfire: • clears the unread mark<br/>• shows the latest messages<br/>• shows the conversation<br/>around that message (if they<br/>come in from a link to a<br/>specific message)
 ```
 
 The drawing leaves out 10 effects of step 1 (`post`):
@@ -389,11 +428,14 @@ The drawing leaves out 10 effects of step 1 (`post`):
 As member: to give the whole team a place for a shared topic
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_member as member
   participant p_campfire as campfire
-  p_member->>p_campfire: create_room (open): to create a room —<br/>enters the room's name
-  Note right of p_campfire: • the room appears on the list for everyone<br/>who belongs to it
+  p_member->>p_campfire: create_room (open): to create<br/>a room — enters the room's<br/>name
+  Note right of p_campfire: • the room appears on the list<br/>for everyone who belongs to it
 ```
 
 #### create_closed_room
@@ -401,11 +443,14 @@ sequenceDiagram
 As member: to talk in a chosen group
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_member as member
   participant p_campfire as campfire
-  p_member->>p_campfire: create_room (closed): to create a room —<br/>enters the room's name and chooses people
-  Note right of p_campfire: • the room appears on the list for everyone<br/>who belongs to it
+  p_member->>p_campfire: create_room (closed): to<br/>create a room — enters the<br/>room's name and chooses people
+  Note right of p_campfire: • the room appears on the list<br/>for everyone who belongs to it
 ```
 
 #### start_direct_conversation
@@ -413,11 +458,14 @@ sequenceDiagram
 As member: to talk privately with one or more people
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_member as member
   participant p_campfire as campfire
-  p_member->>p_campfire: create_room (direct): to create a room —<br/>chooses one or more people
-  Note right of p_campfire: • the room appears on the list for everyone<br/>who belongs to it<br/>• instead of a second room for the same set of<br/>people, the existing one opens (if the new<br/>:room is :direct)
+  p_member->>p_campfire: create_room (direct): to<br/>create a room — chooses one or<br/>more people
+  Note right of p_campfire: • the room appears on the list<br/>for everyone who belongs to it<br/>• instead of a second room for<br/>the same set of people, the<br/>existing one opens (if the new<br/>:room is :direct)
 ```
 
 #### talk_from_profile
@@ -425,12 +473,15 @@ sequenceDiagram
 As member: to talk privately with the person whose profile I am viewing
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_member as member
   participant p_campfire as campfire
-  p_member->>p_campfire: view_profile: to view a user's profile
-  p_member->>p_campfire: create_room (direct): to create a room —<br/>starts the conversation from the profile
-  Note right of p_campfire: • the room appears on the list for everyone<br/>who belongs to it<br/>• instead of a second room for the same set of<br/>people, the existing one opens (if the new<br/>:room is :direct)
+  p_member->>p_campfire: view_profile: to view a user's<br/>profile
+  p_member->>p_campfire: create_room (direct): to<br/>create a room — starts the<br/>conversation from the profile
+  Note right of p_campfire: • the room appears on the list<br/>for everyone who belongs to it<br/>• instead of a second room for<br/>the same set of people, the<br/>existing one opens (if the new<br/>:room is :direct)
 ```
 
 ### across areas
@@ -440,16 +491,19 @@ sequenceDiagram
 As member: to be signed in on the phone too, without typing the password, and to get only wanted notifications
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_guest as guest
   actor p_member as member
   participant p_campfire as campfire
-  p_member->>p_campfire: get_sign_in_link: to get a user's sign-in<br/>link — opens their profile and shows the QR<br/>code of the sign-in link
-  p_guest->>p_campfire: sign_in_with_link: to get in with a sign-in<br/>link, without a password — scans the code<br/>with the phone and confirms
-  Note right of p_campfire: • getting in must be confirmed<br/>• the password does not change, and the device<br/>is signed in
-  p_member->>p_campfire: subscribe: to turn on notifications on a<br/>device — on the phone
-  p_member->>p_campfire: set_involvement: to set your own involvement<br/>in a given room — in the rooms that should<br/>stay quiet
-  Note right of p_campfire: • only these levels can be chosen (if :room is<br/>:direct)<br/>• a level outside this list is not rejected<br/>(if :room is :direct)
+  p_member->>p_campfire: get_sign_in_link: to get a<br/>user's sign-in link — opens<br/>their profile and shows the QR<br/>code of the sign-in link
+  p_guest->>p_campfire: sign_in_with_link: to get in<br/>with a sign-in link, without a<br/>password — scans the code with<br/>the phone and confirms
+  Note right of p_campfire: • getting in must be confirmed<br/>• the password does not<br/>change, and the device is<br/>signed in
+  p_member->>p_campfire: subscribe: to turn on<br/>notifications on a device — on<br/>the phone
+  p_member->>p_campfire: set_involvement: to set your<br/>own involvement in a given<br/>room — in the rooms that<br/>should stay quiet
+  Note right of p_campfire: • only these levels can be<br/>chosen (if :room is :direct)<br/>• a level outside this list is<br/>not rejected (if :room is<br/>:direct)
 ```
 
 #### move_from_another_chat
@@ -457,22 +511,25 @@ sequenceDiagram
 As administrator: to move the team from another chat without losing history
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_member as member
   actor p_guest as guest
   actor p_administrator as administrator
   participant p_campfire as campfire
   participant p_mail_server as mail_server
-  p_guest->>p_campfire: set_up: to start the installation for the<br/>first time
-  Note right of p_campfire: • the account is created, and the person who<br/>creates it becomes the first administrator<br/>• an open room “All Talk” is created<br/>• the administrator is signed in and sees that<br/>room
-  p_administrator->>p_campfire: start_import: to start an import from an<br/>export file — uploads the export archive
-  Note right of p_campfire: • accepts only a Slack or Discord export<br/>archive<br/>• recognizes by itself whether it is a Slack<br/>or a Discord export<br/>• loads rooms, people and messages from the<br/>archive, room by room
-  p_administrator->>p_campfire: follow_import: to follow the progress of an<br/>import
-  Note right of p_campfire: • you can see how many rooms have already been<br/>loaded<br/>• a failed import gives the reason (if :import<br/>is :failed)
-  p_member->>p_campfire: share_join_link: to share the join link
-  p_guest->>p_campfire: join: to join the chat from a join link
-  p_campfire->>p_mail_server: it starts with verifying the address through<br/>a link from an email#59; the rest of the<br/>details are given after opening the link (if<br/>the setting :verify_email_on_join is on, if<br/>the setting :outgoing_mail is on)#59;<br/>because without mail nobody would finish<br/>creating an account
-  Note right of p_campfire: • an account is created, and the new person is<br/>signed in at once<br/>• instead of a new account, leads to signing<br/>in (if this email already has an account)
+  p_guest->>p_campfire: set_up: to start the<br/>installation for the first<br/>time
+  Note right of p_campfire: • the account is created, and<br/>the person who creates it<br/>becomes the first<br/>administrator<br/>• an open room “All Talk” is<br/>created<br/>• the administrator is signed<br/>in and sees that room
+  p_administrator->>p_campfire: start_import: to start an<br/>import from an export file —<br/>uploads the export archive
+  Note right of p_campfire: • accepts only a Slack or<br/>Discord export archive<br/>• recognizes by itself whether<br/>it is a Slack or a Discord<br/>export<br/>• loads rooms, people and<br/>messages from the archive,<br/>room by room
+  p_administrator->>p_campfire: follow_import: to follow the<br/>progress of an import
+  Note right of p_campfire: • you can see how many rooms<br/>have already been loaded<br/>• a failed import gives the<br/>reason (if :import is :failed)
+  p_member->>p_campfire: share_join_link: to share the<br/>join link
+  p_guest->>p_campfire: join: to join the chat from a<br/>join link
+  p_campfire->>p_mail_server: it starts with verifying the<br/>address through a link from an<br/>email#59; the rest of the<br/>details are given after<br/>opening the link (if the<br/>setting :verify_email_on_join<br/>is on, if the setting<br/>:outgoing_mail is on)#59;<br/>because without mail nobody<br/>would finish creating an<br/>account
+  Note right of p_campfire: • an account is created, and<br/>the new person is signed in at<br/>once<br/>• instead of a new account,<br/>leads to signing in (if this<br/>email already has an account)
 ```
 
 #### bot_joins_the_team
@@ -480,6 +537,9 @@ sequenceDiagram
 As administrator: to plug another system into the conversation, so that people see its information without leaving the chat
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_member as member
   actor p_bot as bot
@@ -487,18 +547,18 @@ sequenceDiagram
   participant p_campfire as campfire
   participant p_web_page as web_page
   participant p_push_service as push_service
-  p_administrator->>p_campfire: add_bot: to add a bot — enters the bot's<br/>name, optionally an avatar and a webhook URL
-  Note right of p_campfire: • you can see the bot key and the API URLs
-  p_bot->>p_campfire: post: to send a message — another system<br/>reports events in the room
-  p_campfire->>p_web_page: a pasted link gets a preview from the data<br/>the page gives about itself
-  p_campfire->>p_push_service: a member with involvement “everything” gets<br/>a push
-  p_campfire->>p_push_service: a member with involvement “mentions” gets a<br/>push when the message mentions them
-  Note right of p_campfire: • appears at once for everyone who has the<br/>room open<br/>• the refusal gives the largest allowed size<br/>(if the attached file is larger than the set<br/>limit)<br/>• an image gets a thumbnail, and a video gets<br/>a preview frame and a version for playing<br/>• a file that cannot be read as an image or a<br/>video is posted without a preview#59;<br/>because a file that could not be decoded is<br/>still a message<br/>• the content “/play name” shows as a sound to<br/>play, if such a sound exists<br/>… and 10 more: about post
-  p_member->>p_campfire: post: to send a message — people ask the bot<br/>in the conversation
-  p_campfire->>p_web_page: a pasted link gets a preview from the data<br/>the page gives about itself
-  p_campfire->>p_push_service: a member with involvement “everything” gets<br/>a push
-  p_campfire->>p_push_service: a member with involvement “mentions” gets a<br/>push when the message mentions them
-  Note right of p_campfire: • appears at once for everyone who has the<br/>room open<br/>• the refusal gives the largest allowed size<br/>(if the attached file is larger than the set<br/>limit)<br/>• an image gets a thumbnail, and a video gets<br/>a preview frame and a version for playing<br/>• a file that cannot be read as an image or a<br/>video is posted without a preview#59;<br/>because a file that could not be decoded is<br/>still a message<br/>• the content “/play name” shows as a sound to<br/>play, if such a sound exists<br/>… and 10 more: about post
+  p_administrator->>p_campfire: add_bot: to add a bot — enters<br/>the bot's name, optionally an<br/>avatar and a webhook URL
+  Note right of p_campfire: • you can see the bot key and<br/>the API URLs
+  p_bot->>p_campfire: post: to send a message —<br/>another system reports events<br/>in the room
+  p_campfire->>p_web_page: a pasted link gets a preview<br/>from the data the page gives<br/>about itself
+  p_campfire->>p_push_service: a member with involvement<br/>“everything” gets a push
+  p_campfire->>p_push_service: a member with involvement<br/>“mentions” gets a push when<br/>the message mentions them
+  Note right of p_campfire: • appears at once for everyone<br/>who has the room open<br/>• the refusal gives the<br/>largest allowed size (if the<br/>attached file is larger than<br/>the set limit)<br/>• an image gets a thumbnail,<br/>and a video gets a preview<br/>frame and a version for<br/>playing<br/>• a file that cannot be read<br/>as an image or a video is<br/>posted without a preview#59;<br/>because a file that could not<br/>be decoded is still a message<br/>• the content “/play name”<br/>shows as a sound to play, if<br/>such a sound exists<br/>… and 10 more: about post
+  p_member->>p_campfire: post: to send a message —<br/>people ask the bot in the<br/>conversation
+  p_campfire->>p_web_page: a pasted link gets a preview<br/>from the data the page gives<br/>about itself
+  p_campfire->>p_push_service: a member with involvement<br/>“everything” gets a push
+  p_campfire->>p_push_service: a member with involvement<br/>“mentions” gets a push when<br/>the message mentions them
+  Note right of p_campfire: • appears at once for everyone<br/>who has the room open<br/>• the refusal gives the<br/>largest allowed size (if the<br/>attached file is larger than<br/>the set limit)<br/>• an image gets a thumbnail,<br/>and a video gets a preview<br/>frame and a version for<br/>playing<br/>• a file that cannot be read<br/>as an image or a video is<br/>posted without a preview#59;<br/>because a file that could not<br/>be decoded is still a message<br/>• the content “/play name”<br/>shows as a sound to play, if<br/>such a sound exists<br/>… and 10 more: about post
 ```
 
 The drawing leaves out 10 effects of step 2 (`post`):
@@ -532,13 +592,16 @@ The drawing leaves out 10 effects of step 3 (`post`):
 As administrator: to cut off at once someone who does harm, and to remove what they wrote
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_administrator as administrator
   participant p_campfire as campfire
-  p_administrator->>p_campfire: ban: to ban a user — from that person's<br/>profile
-  Note right of p_campfire: • their sessions and open connections end<br/>• the public IP addresses they connected from<br/>are blocked<br/>• all their messages are deleted#59; they<br/>disappear for everyone live<br/>• push subscriptions stay, but nothing arrives<br/>on them#59; because removing the ban should<br/>bring notifications back, and someone who<br/>cannot sign in should not get the content of<br/>conversations
-  p_administrator->>p_campfire: reset_join_code: to generate a new join code<br/>— so that the old join link does not let<br/>them in again
-  Note right of p_campfire: • the new code invalidates the existing join<br/>link
+  p_administrator->>p_campfire: ban: to ban a user — from that<br/>person's profile
+  Note right of p_campfire: • their sessions and open<br/>connections end<br/>• the public IP addresses they<br/>connected from are blocked<br/>• all their messages are<br/>deleted#59; they disappear for<br/>everyone live<br/>• push subscriptions stay, but<br/>nothing arrives on them#59;<br/>because removing the ban<br/>should bring notifications<br/>back, and someone who cannot<br/>sign in should not get the<br/>content of conversations
+  p_administrator->>p_campfire: reset_join_code: to generate a<br/>new join code — so that the<br/>old join link does not let<br/>them in again
+  Note right of p_campfire: • the new code invalidates the<br/>existing join link
 ```
 
 ### search
@@ -548,13 +611,16 @@ sequenceDiagram
 As member: to get back to something that was said in a conversation
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_member as member
   participant p_campfire as campfire
-  p_member->>p_campfire: search_messages: to search messages — types<br/>the words
-  Note right of p_campfire: • results come only from rooms the searcher<br/>belongs to<br/>• only messages that contain all the words of<br/>the query match<br/>• search operators do not work
-  p_member->>p_campfire: enter: to enter a room — goes from a result<br/>to the conversation around that message
-  Note right of p_campfire: • shows the latest messages<br/>• shows the conversation around that message<br/>(if they come in from a link to a specific<br/>message)<br/>• clears the unread mark
+  p_member->>p_campfire: search_messages: to search<br/>messages — types the words
+  Note right of p_campfire: • results come only from rooms<br/>the searcher belongs to<br/>• only messages that contain<br/>all the words of the query<br/>match<br/>• search operators do not work
+  p_member->>p_campfire: enter: to enter a room — goes<br/>from a result to the<br/>conversation around that<br/>message
+  Note right of p_campfire: • shows the latest messages<br/>• shows the conversation<br/>around that message (if they<br/>come in from a link to a<br/>specific message)<br/>• clears the unread mark
 ```
 
 ### setup
@@ -564,13 +630,16 @@ sequenceDiagram
 As guest: to set up the organization's chat on a fresh installation
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_operator as operator
   actor p_guest as guest
   participant p_campfire as campfire
-  Note over p_operator: starts the installation on a server
-  p_guest->>p_campfire: set_up: to start the installation for the<br/>first time — on a fresh installation, enters<br/>a name, email, password and optionally an<br/>avatar
-  Note right of p_campfire: • the account is created, and the person who<br/>creates it becomes the first administrator<br/>• an open room “All Talk” is created<br/>• the administrator is signed in and sees that<br/>room
+  Note over p_operator: starts the installation on a<br/>server
+  p_guest->>p_campfire: set_up: to start the<br/>installation for the first<br/>time — on a fresh<br/>installation, enters a name,<br/>email, password and optionally<br/>an avatar
+  Note right of p_campfire: • the account is created, and<br/>the person who creates it<br/>becomes the first<br/>administrator<br/>• an open room “All Talk” is<br/>created<br/>• the administrator is signed<br/>in and sees that room
 ```
 
 #### invite_people
@@ -578,16 +647,19 @@ sequenceDiagram
 As member: to bring more people into the chat, so that they start talking with the team
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_guest as guest
   actor p_member as member
   participant p_campfire as campfire
   participant p_mail_server as mail_server
-  p_member->>p_campfire: share_join_link: to share the join link —<br/>copies the join link or shows its QR code
-  Note over p_member: passes the link on outside the system,<br/>through any channel
-  p_guest->>p_campfire: join: to join the chat from a join link —<br/>opens the link and enters a name, email,<br/>password and optionally an avatar
-  p_campfire->>p_mail_server: it starts with verifying the address through<br/>a link from an email#59; the rest of the<br/>details are given after opening the link (if<br/>the setting :verify_email_on_join is on, if<br/>the setting :outgoing_mail is on)#59;<br/>because without mail nobody would finish<br/>creating an account
-  Note right of p_campfire: • an account is created, and the new person is<br/>signed in at once<br/>• instead of a new account, leads to signing<br/>in (if this email already has an account)
+  p_member->>p_campfire: share_join_link: to share the<br/>join link — copies the join<br/>link or shows its QR code
+  Note over p_member: passes the link on outside the<br/>system, through any channel
+  p_guest->>p_campfire: join: to join the chat from a<br/>join link — opens the link and<br/>enters a name, email, password<br/>and optionally an avatar
+  p_campfire->>p_mail_server: it starts with verifying the<br/>address through a link from an<br/>email#59; the rest of the<br/>details are given after<br/>opening the link (if the<br/>setting :verify_email_on_join<br/>is on, if the setting<br/>:outgoing_mail is on)#59;<br/>because without mail nobody<br/>would finish creating an<br/>account
+  Note right of p_campfire: • an account is created, and<br/>the new person is signed in at<br/>once<br/>• instead of a new account,<br/>leads to signing in (if this<br/>email already has an account)
 ```
 
 ## Journeys

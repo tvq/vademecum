@@ -241,14 +241,17 @@ documentation says).
 
 <!-- vademecum draw scenario know_who_comes -->
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_singer as singer
   actor p_conductor as conductor
   participant p_rehearsals as rehearsals
-  p_conductor->>p_rehearsals: plan_rehearsal: to plan a rehearsal
-  Note right of p_rehearsals: • every singer is asked whether they will come
-  p_singer->>p_rehearsals: reply: to say whether one will come
-  p_conductor->>p_rehearsals: see_answers: to see who will come and who<br/>has not answered
+  p_conductor->>p_rehearsals: plan_rehearsal: to plan a<br/>rehearsal
+  Note right of p_rehearsals: • every singer is asked<br/>whether they will come
+  p_singer->>p_rehearsals: reply: to say whether one will<br/>come
+  p_conductor->>p_rehearsals: see_answers: to see who will<br/>come and who has not answered
 ```
 
 `vademecum draw` writes every drawing of a spec as one Markdown document that GitHub renders
@@ -284,7 +287,7 @@ page shows each drawing as text.
 - A feature was written into a spec once, by the agent that then built it; handing a scenario by name to another
   builder has not been tried. The draft and in-progress marks, `vademecum status`, the session-start hook and the
   sketches are new and untried in use.
-- `vademecum page` is new and untried in use. It has been opened once, in headless Chromium, with both examples:
+- `vademecum page` is new and untried in use. It has been opened only in headless Chromium, with both examples:
   every drawing was drawn (29 on the Campfire page, 1 on a scenario of accounting). It has not been looked at in
   Firefox or Safari, nor on a phone.
 

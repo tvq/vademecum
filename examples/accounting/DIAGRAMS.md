@@ -60,13 +60,16 @@ stateDiagram-v2
 As owner: to run the company together with an accounting office
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_owner as owner
   participant p_accounting as accounting
-  p_owner->>p_accounting: create_company: to set up a company
-  Note right of p_accounting: • the business owner gets the right to enter<br/>their company
-  p_owner->>p_accounting: let_in_accountant: to let an accountant into<br/>the company
-  p_owner->>p_accounting: add_customer: to add a customer
+  p_owner->>p_accounting: create_company: to set up a<br/>company
+  Note right of p_accounting: • the business owner gets the<br/>right to enter their company
+  p_owner->>p_accounting: let_in_accountant: to let an<br/>accountant into the company
+  p_owner->>p_accounting: add_customer: to add a<br/>customer
 ```
 
 #### get_paid
@@ -74,15 +77,18 @@ sequenceDiagram
 As owner: to get paid for the work done
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_accountant as accountant
   actor p_owner as owner
   participant p_accounting as accounting
-  p_owner->>p_accounting: draft_invoice: to prepare an invoice
+  p_owner->>p_accounting: draft_invoice: to prepare an<br/>invoice
   p_owner->>p_accounting: issue: to issue an invoice
-  p_owner->>p_accounting: send: to send an invoice to the customer
+  p_owner->>p_accounting: send: to send an invoice to<br/>the customer
   p_accountant->>p_accounting: book: to book an invoice
-  p_owner->>p_accounting: mark_paid: to mark an invoice as paid — when<br/>the bank did not report the payment itself
+  p_owner->>p_accounting: mark_paid: to mark an invoice<br/>as paid — when the bank did<br/>not report the payment itself
 ```
 
 #### change_accountant
@@ -90,10 +96,13 @@ sequenceDiagram
 As owner: to move the bookkeeping to another office
 
 ```mermaid
+---
+config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
+---
 sequenceDiagram
   actor p_owner as owner
   participant p_accounting as accounting
-  p_owner->>p_accounting: let_out_accountant: to take away an<br/>accountant's access to the company
-  Note right of p_accounting: • the accountant at once loses access to the<br/>invoices and customers of the company
-  p_owner->>p_accounting: let_in_accountant: to let an accountant into<br/>the company — lets in an accountant from the<br/>new office
+  p_owner->>p_accounting: let_out_accountant: to take<br/>away an accountant's access to<br/>the company
+  Note right of p_accounting: • the accountant at once loses<br/>access to the invoices and<br/>customers of the company
+  p_owner->>p_accounting: let_in_accountant: to let an<br/>accountant into the company —<br/>lets in an accountant from the<br/>new office
 ```
