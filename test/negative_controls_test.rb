@@ -140,6 +140,13 @@ class NegativeControlsTest < Minitest::Test
     ["kinds about: a string", :accounting, "accounting.rb", "  one    :buyer,",
      "  kinds :domestic, :foreign, about: \"customer\"\n  one    :buyer,",
      ["about: \"customer\" is not a name; a symbol goes here"]],
+    ["states with a misspelt because:", :campfire, "setup.rb", ":completed, :failed\n",
+     ":completed, :failed, becuase: \"the job says so\"\n",
+     ["states does not take becuase:. Did you mean because:? It takes: because:, about:, and values, but none of " \
+      "this name, so that a misspelt reason never becomes a value"]],
+    ["kinds with a misspelt about:", :accounting, "accounting.rb", "  one    :buyer,",
+     "  kinds domestic: \"from here\", foreign: \"from abroad\", abuot: :customer\n  one    :buyer,",
+     ["kinds does not take abuot:. Did you mean about:?"]],
     ["states of the life a second time", :campfire, "setup.rb", "  states :pending, :processing, :completed, :failed\n",
      "  states :pending, :processing, :completed, :failed\n  states :new, :old\n",
      ["states (the life of the entity) stands once in an entity"], 55],
@@ -599,6 +606,36 @@ class NegativeControlsTest < Minitest::Test
     assert_equal ["s.rb:#{SHOP.lines.size + 1}: \"\\xFF\" is not a state in :sale."], mistakes(spec)
   end
 
+  # On kinds and states every key but because: and about: is a value, so a misspelt one would become a value. The rule
+  # is the owner's: one edit away from because, or about with two neighbouring letters swapped.
+  def test_what_counts_as_a_misspelt_reason
+    slips = { because: %w[ecause bcause beause becuse becase becaue becaus   abecause bbecause beecause becausse becauses
+                          because_ xecause bacause becouse becausd   ebcause bceause beacuse becuase becasue becaues],
+              about: %w[baout aobut abuot abotu] }
+    slips.each { |option, keys| keys.each { assert_equal option, Vademecum.slip(it.to_sym), it } }
+    values = %w[because about   abot abort bout abou aboutt bbout abouts About cause becuas becaesu ebcuase becauseof
+                besause_ paid draft b x a]
+    values.each { assert_nil Vademecum.slip(it.to_sym), it }
+  end
+
+  def test_a_misspelt_reason_is_refused_in_every_form_and_every_other_key_is_a_value
+    forms = { "kinds" => ["kinds :a, :b, %s", 'kinds a: "one", b: "two", %s', "kinds :a, %s", 'kinds %s, a: "one", b: "two"'],
+              "states" => ["states :a, :b, %s", 'states a: "one", b: "two", %s', 'states :x, "a feature", :a, :b, %s',
+                           'states :x, "a feature", a: "one", b: "two", %s'] }
+    thing = ->(line) { "#{SHOP}define :box, \"a box\" do\n  #{line}\nend\n" }
+    said  = "s.rb:#{SHOP.lines.size + 2}: %s does not take %s:. Did you mean %s:? It takes: because:, about:, and " \
+            "values, but none of this name, so that a misspelt reason never becomes a value"
+    forms.each do |word, lines|
+      lines.each do |line|
+        { becuase: :because, abuot: :about }.each do |key, meant|
+          assert_equal [format(said, word, key, meant)], mistakes(thing.(format(line, "#{key}: \"why\""))), line
+        end
+        %w[abot abort bout].each { assert loads(thing.(format(line, "#{it}: \"a name\""))).locals(it.to_sym).any?, line }
+      end
+    end
+    assert loads(thing.("states :becuase, :draft")).locals(:becuase).any?, "a name written by its position is a name"
+  end
+
   def test_one_control_for_every_word_and_every_option
     said = CONTROLS.map { |control| control.values_at(0, 4, 5).flatten.join(" ") }.join(" ")
     missing = (Vademecum::WORDS + Vademecum::OPTIONS.values.flatten.uniq + %i[because about]).reject do |word|
@@ -651,6 +688,14 @@ class NegativeControlsTest < Minitest::Test
       Dir.mktmpdir("vademecum-control") do |dir|
         File.write(File.join(dir, "s.rb"), spec)
         assert_raises(Vademecum::Error, spec) { Vademecum.load(dir) }.message.lines(chomp: true)
+      end
+    end
+
+    # A spec of one file that loads.
+    def loads(spec)
+      Dir.mktmpdir("vademecum-control") do |dir|
+        File.write(File.join(dir, "s.rb"), spec)
+        Vademecum.load(dir)
       end
     end
 

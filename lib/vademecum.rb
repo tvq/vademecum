@@ -174,6 +174,19 @@ module Vademecum
       nil
     end
 
+    # The option of a kinds or states line that a key there misspells, or nil: because with one letter missing, extra,
+    # different or swapped with its neighbour; about only with two neighbours swapped, as abort or bout may be a value.
+    def slip(key)
+      word    = key.to_s
+      cut     = ->(text) { text.size.times.map { |at| text[0...at] + text[at + 1..] } }
+      swapped = ->(text) { (text.size - 1).times.map { |at| text[0...at] + text[at, 2].reverse + text[at + 2..] } }
+      changed = ->(text) { word.size == text.size && word.chars.zip(text.chars).one? { _1 != _2 } }
+      return :because if cut.("because").include?(word) || cut.(word).include?("because") || changed.("because") ||
+        swapped.("because").include?(word)
+
+      :about if swapped.("about").include?(word)
+    end
+
     def unknown(value, among, what)
       Unknown.new(":#{value} is not #{what}.#{hint(value, among)}\n" \
                   "The spec does not know it. Do not guess and do not add it yourself: ask the owner of the spec.")
@@ -372,7 +385,20 @@ module Vademecum
           raise Error, "#{here}: #{word} does not take #{key}:.#{hint(key, known).sub(/:(\w+)\?/, '\1:?')} " \
                        "It takes: #{known.map { "#{it}:" }.join(", ")}"
         end
+        misspelt!(word, opts, here)
         answered!(word, opts, here)
+      end
+
+      # On kinds and states every other key is a value, so a misspelt because: or about: would become one.
+      def misspelt!(word, opts, here)
+        return unless %i[kinds states].include?(word)
+
+        opts.each_key do |key|
+          meant = slip(key) or next
+          raise Error, "#{here}: #{word} does not take #{key}:. Did you mean #{meant}:? It takes: " \
+                       "#{REASONS.map { "#{it}:" }.join(", ")}, and values, but none of this name, so that " \
+                       "a misspelt reason never becomes a value"
+        end
       end
 
       # An argument is any expression of Ruby. What a statement says is made of names, sentences, numbers, and lists and
