@@ -429,6 +429,7 @@ module Vademecum
 
       def role(line)
         return [] unless line.opts.key?(:is)
+        return single(line, :is, :who) if line.opts[:is].is_a?(Array)
         return ["#{line.at}: is: #{line.opts[:is].inspect} is not a name; a symbol goes here"] unless
           line.opts[:is].is_a?(Symbol)
 

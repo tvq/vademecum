@@ -37,7 +37,10 @@ module Vademecum
   MARKS   = { draft: "not agreed with the owner yet; the system does not do it",
               in_progress: "agreed, the owner said to build it; the system does not do it yet" }.freeze
   FREE    = %i[kinds states example].freeze   # their other keywords are values or inputs, not options
-  LOOSE   = { setting: %i[default], rule: %i[source] }.freeze   # options whose value may be of any of these kinds:
+  LOOSE   = { setting: %i[default], rule: %i[source] }.freeze   # options whose value may be of any kind of PLAIN
+  # Options that take no list of names, so a list is the mistake there, whatever it holds; through: of a journey does,
+  # but the scenarios stand in order in it, and one may stand there twice.
+  SINGLE  = [*CRUD, :in, :is, :optional, :via, :through, :also_outside, :status, :per].freeze
   PLAIN   = [NilClass, TrueClass, FalseClass, Symbol, String, Integer, Float, Rational, Array, Hash].freeze
   BREAK   = /[[:space:]]*\R[[:space:]]*/   # a line break in a name or a sentence, and the space around it
   FIXED   = %i[creator own].freeze            # condition words that are not names of the spec
@@ -499,12 +502,11 @@ module Vademecum
       end
 
       # A name that stands twice in one list, also in one inside { … }. The names that kinds and states introduce have
-      # an error of their own, and a journey may go through one scenario twice.
+      # an error of their own, and so has a list where one name goes; a journey may go through one scenario twice.
       def repeated!(word, args, opts, here)
         named = %i[accessed_by allow].include?(word) ? { word => args } : {}
         named = named.merge(FREE.include?(word) ? opts.slice(*REASONS) : opts.except(*LOOSE.fetch(word, [])))
-        named.delete(:through) if word == :journey
-        named.each do |said, value|
+        named.except(*SINGLE).each do |said, value|
           lists = [value, *list(value).grep(Hash).flat_map(&:values)].grep(Array)
           twice = lists.filter_map { |all| all.grep(Symbol).tally.find { _2 > 1 } }.first or next
           raise Error, "#{here}: #{said}: #{literal(twice.first)} stands twice in one statement or list; only one of " \

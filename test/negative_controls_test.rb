@@ -772,6 +772,34 @@ class NegativeControlsTest < Minitest::Test
     assert loads(%(#{SHOP}action :x, "x", on: :sale, by: :clerk, if: [{ sale: :open }, :open]\n))
   end
 
+  # Where an option takes one name, a list is the mistake, whatever it holds: with each name written once it would be
+  # refused all the same.
+  def test_a_list_is_refused_as_one_where_one_name_goes
+    act = "action :x, \"x\", on: :sale, by: :clerk"
+    { "place :x, \"x\", in: [%s] do\n  accessed_by :clerk\nend" => [11, "in: takes one name, not a list; a thing lives in exactly one place or thing"],
+      "define :x, \"x\", in: [%s]" => [11, "in: takes one name, not a list; a thing lives in exactly one place or thing"],
+      "place :x, \"x\" do\n  accessed_by :clerk, through: [%s]\nend" => [12, "through: takes one name, not a list"],
+      "define :x, \"x\" do\n  one :y, \"y\", is: [%s]\nend" => [12, "is: takes one name, not a list"],
+      "define :x, \"x\" do\n  many :y, \"y\", is: [%s]\nend" => [12, "is: takes one name, not a list"],
+      "define :x, \"x\" do\n  one :y, \"y\", optional: [%s]\nend" => [12, "optional: takes only true: one or none"],
+      "actor :x, \"x\" do\n  role :y, \"y\", is: [%s]\nend" => [12, "is: takes one name, not a list"],
+      "#{act}, via: [%s]" => [11, "via: takes one name, not a list"], "event :x, \"x\", on: :sale, via: [%s]" => [11, "via: takes one name, not a list"],
+      "#{act}, also_outside: [%s]" => [11, "also_outside: takes only true"],
+      "#{act} do\n  effect \"y\", via: [%s]\nend" => [12, "via: takes one name, not a list; write one effect for each outside service"],
+      "scenario :x, :clerk, \"x\", status: [%s] do\n  step :clerk, :sell\nend" => [11, "status: takes :draft or :in_progress, not "],
+      "limit :x, \"x\", 1, :attempts, per: [%s]" => [11, "per: takes [number above zero, unit of time], not "],
+      **Vademecum::CRUD.to_h { |key| ["event :x, \"x\", #{key}: [%s]", [11, "#{key}: takes one name, not a list; write one event for each thing"]] },
+      **%w[creates changes deletes].to_h do |key|
+        ["#{act} do\n  effect \"y\", #{key}: [%s]\nend", [12, "#{key}: takes one name, not a list; write one effect for each thing"]]
+      end }.each do |statement, (line, said)|
+      [":sale", ":sale, :sale", ":sale, :till", '"sale", "sale"', "nil, :sale", "{ sale: [:open, :open] }"].each do |held|
+        found = mistakes("#{SHOP}#{format(statement, held)}\n")
+        assert_equal 1, found.size, "#{statement} #{held}: #{found}"
+        assert found.first.start_with?("s.rb:#{line}: #{said}"), "#{statement} #{held}: #{found}"
+      end
+    end
+  end
+
   # An example gives its inputs by name, so a formula that takes one by its position would get all of them as one hash.
   def test_a_formula_takes_its_inputs_by_name
     said = "s.rb:12: formula takes its inputs by name, as an example gives them: ->(a:, b:) { … }"
