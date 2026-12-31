@@ -50,8 +50,9 @@ yes to the exact text, and with nothing from their project in it.
   starts in a project that has `vademecum/`, it prints the answer of `vademecum status`, calling the tool by the
   plugin's own path; elsewhere it prints nothing. It always exits with 0, also when the spec does not load, so it
   never fails a session. A test runs it in a scratch project, without Claude Code or the real mise.
-- **Errors name the file and the line**, say what is wrong and, where a name is near, which one was meant. A spec
-  that does not load exits with 1; a name the spec does not know exits with 2 and tells the reader not to guess;
+- **Errors name the file and the line**, the file by its path below the directory of the spec, as every answer does.
+  They say what is wrong and, where a name is near, which one was meant. A spec that does not load exits with 1;
+  a name the spec does not know exits with 2 and tells the reader not to guess;
   vademecum that cannot run here exits with 69, says why, and is never worded as a mistake in the spec.
   A check that reads one statement to judge another says nothing when the one it reads is itself refused, and
   whatever is written, loading never ends with a backtrace.
