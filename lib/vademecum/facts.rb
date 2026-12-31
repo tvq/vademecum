@@ -99,11 +99,18 @@ module Vademecum
       def all  = own + more
     end
 
-    def coverage(found)
-      at      = found.scenarios.group_by(&:name)
-      sought  = lines(:scenario).map do
+    # Each scenario with the markers that name it. The answer of covered from the tests, the one from names given and the
+    # document of data all count from here.
+    def sought(markers)
+      at = markers.group_by(&:name)
+      lines(:scenario).map do
         Sought.new(line: it, usable: it.name.to_s.match?(Case::SPELLED), markers: at.fetch(it.name, []))
       end
+    end
+
+    def coverage(found)
+      at      = found.scenarios.group_by(&:name)
+      sought  = sought(found.scenarios)
       strangers = at.except(*sought.select(&:usable).map { it.line.name }).map do |name, markers|
         known = known_as(name)
         Stranger.new(name:, known:, near: (Vademecum.near(name, names(:scenario)) unless known), markers:)

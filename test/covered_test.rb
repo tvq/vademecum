@@ -721,6 +721,25 @@ class CoveredTest < Minitest::Test
                          "add it yourself: ask the owner of the spec.\n"], ask("covered", "book.owner.refused")
   end
 
+  # The answer from the tests, the one from names given and the document of data count from one place, so whatever the
+  # tests name, the three say the same: which scenarios are named, how many, and which are not.
+  def test_names_given_the_tests_and_data_never_disagree
+    book = Vademecum.load(File.join(ROOT, "examples", "campfire"))
+    all  = book.names(:scenario)
+    [[], all.first(1), all.first(5), all.last(4) + all.first(1), all, all.first(2) * 2].each do |names|
+      tests = found(scenarios: names.map { [it, "test/a_test.rb:1"] })
+      named = JSON.parse(book.data(tests))["covered"]["scenarios"].reject { it["named_at"].empty? }.map { it["name"] }
+      given = book.covered(*names)
+      left  = given[/^Not covered: (.*)$/, 1].to_s.scan(/:(\w+)/).flatten
+      assert_equal named, all.map(&:to_s) - left
+      assert_equal "Scenarios covered: #{named.size} of #{all.size}", given[/\A[^(]+/].strip
+      assert_equal [named.size, all.size], given.scan(%r{^  \S.*: (\d+)/(\d+)$}).map { it.map(&:to_i) }.transpose.map(&:sum)
+      told = book.covered_by(tests)[/^Scenarios the system does \(no status:\): #{all.size}; the test files read name (\d+)/, 1]
+      assert_equal named.size, told.to_i, "every scenario of Campfire is one the system does"
+    end
+  end
+
+
   private
     # The invented shop, loaded once per test.
     def shop

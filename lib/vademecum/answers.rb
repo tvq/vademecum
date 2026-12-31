@@ -176,19 +176,22 @@ module Vademecum
       out.join("\n")
     end
 
+    # covered with names: their share of the scenarios, counted as if a test file named each of them.
     def covered(*tested)
       all = names(:scenario)
       (tested - all).each { raise Vademecum.unknown(it, all, "a scenario") }
-      done = all & tested
-      areas = all.group_by { intro(it).area }
-        .map { |area, its| "  #{area ? ":#{area}" : "without an area"}: #{(its & done).size}/#{its.size}" }
+      sought = sought(tested.map { Tests::Marker.new(name: it, file: nil, line: nil) })
+      left  = sought.reject(&:named?).map { it.line.name }
+      areas = sought.group_by { it.line.area }
+        .map { |area, its| "  #{area ? ":#{area}" : "without an area"}: #{its.count(&:named?)}/#{its.size}" }
       trips = lines(:journey).map do |trip|
-        missing = Vademecum.list(trip.opts[:through]) - done
+        missing = Vademecum.list(trip.opts[:through]).select { left.include?(it) }
         "  :#{trip.name}: #{missing.empty? ? "all covered" : "missing #{syms(missing)}"}"
       end
-      share = all.empty? ? 0 : (100.0 * done.size / all.size).round
-      ["Scenarios covered: #{done.size} of #{all.size} (#{share}%).", *areas, "Journeys:", *trips,
-       *("Not covered: #{syms(all - done)}" if done != all)].join("\n")
+      done  = all.size - left.size
+      share = all.empty? ? 0 : (100.0 * done / all.size).round
+      ["Scenarios covered: #{done} of #{all.size} (#{share}%).", *areas, "Journeys:", *trips,
+       *("Not covered: #{syms(left)}" if left.any?)].join("\n")
     end
 
     # covered without names: the names that the test files carry (found, the values Tests.walk returns), set against
