@@ -995,7 +995,7 @@ class DataTest < Minitest::Test
     # The statements whose position no record of the document has.
     def lost(book)
       found = positions(read(book))
-      book.said.reject { found.include?({ "file" => book.path_of(it), "line" => it.line, "last_line" => it.last_line }) }
+      book.said.reject { found.include?({ "file" => it.below, "line" => it.line, "last_line" => it.last_line }) }
           .map(&:to_s)
     end
 

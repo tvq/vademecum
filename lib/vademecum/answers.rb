@@ -42,7 +42,7 @@ module Vademecum
       row = ->(line, more = nil) { "    :#{line.name} — #{line.text}#{" (#{more})" if more}" }
       actors = lines(:actor).map { |actor| row.(actor, (roles(actor.name).any? ? "roles: #{syms(roles(actor.name))}" : nil)) }
       areas = lines(:area).map do |area|
-        row.(area, "#{File.basename(area.file)}: actions #{count.(:action, area.name)}, " \
+        row.(area, "#{area.below}: actions #{count.(:action, area.name)}, " \
                    "scenarios #{count.(:scenario, area.name)}, questions #{count.(:question, area.name)}")
       end
       trips = lines(:journey).map do
@@ -207,7 +207,7 @@ module Vademecum
 
     # Statements per word and per file.
     def stats
-      columns = files.map { File.basename(it, ".rb") }
+      columns = @below.values.map { it.delete_suffix(".rb") }
       width = WORDS.map(&:size).max
       per = said.group_by(&:file)
       row = lambda do |label, test|

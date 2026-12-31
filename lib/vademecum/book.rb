@@ -31,17 +31,17 @@ module Vademecum
   # of a sort, what stands in a block, the roles a role is) is worked out the first time it is asked for and kept:
   # each memo is written once and frozen, so that an answer does not read the whole spec again for every name it meets.
   class Book
-    attr_reader :said, :files
+    attr_reader :said
 
-    def initialize(said, files, root)
-      @said, @files, @root = said, files, root
+    # said are the statements; below, the path of each file below the directory of the spec, by its absolute path.
+    def initialize(said, below)
+      @said, @below = said, below
       @intro = said.select { NAMING.include?(it.word) }.group_by(&:name)
       @inner = said.group_by(&:within)
       @local = said.select { it.within && ENTITY.include?(it.within.word) }.flat_map { locals_in(it) }.freeze
     end
 
-    # The file of a statement as a path below the directory of the spec: two files may share a base name.
-    def path_of(statement)       = statement.file.delete_prefix(File.join(@root, ""))
+    def files                    = @below.keys
     def intro(name)              = @intro[name]&.first
     def sort(name)               = intro(name)&.word
     def names(*words)            = (@names ||= {})[words] ||= @intro.keys.select { words.include?(sort(it)) }.freeze

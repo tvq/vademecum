@@ -123,15 +123,55 @@ class PositionsTest < Minitest::Test
       File.write(File.join(dir, "other", "same.rb"), %(rule :clean, "nobody eats"\n))
       book = Vademecum.load(File.join(dir, ""))
       assert_equal({ library: "main.rb", quiet: "sub/same.rb", clean: "other/same.rb" },
-                   %i[library quiet clean].to_h { [it, book.path_of(book.intro(it))] })
-      assert_equal %w[same.rb:1 same.rb:1], %i[quiet clean].map { book.intro(it).at }
+                   %i[library quiet clean].to_h { [it, book.intro(it).below] })
+      assert_equal %w[sub/same.rb:1 other/same.rb:1], %i[quiet clean].map { book.intro(it).at }
 
       alone = Vademecum.load(File.join(dir, "main.rb"))   # a spec of one file: below the directory it stands in
-      assert_equal "main.rb", alone.path_of(alone.intro(:library))
+      assert_equal "main.rb", alone.intro(:library).below
     end
   end
 
+  # Two files of one name in different directories: every answer and every error says which of them it means, by the
+  # path below the directory of the spec. A spec whose files all stand at its top reads as it always did.
+  def test_a_position_says_which_of_two_files_of_one_name_it_means
+    files = { "main.rb" => START, "a/s.rb" => %(area :lending, "lending"\naction :lend, "to lend", changes: :book, ) +
+                                              %(from: :free, to: :lent, by: :reader\nquestion "For how long?", about: :lend\n),
+              "b/s.rb" => %(area :returns, "returns"\naction :return, "to bring back", changes: :book, ) +
+                          %(from: :lent, to: :free, by: :reader\nquestion "Is there a fine?", about: :return\n) }
+    in_files(files) do |dir|
+      book = Vademecum.load(dir)
+      [book.about(:lend), book.who(:lend), book.cases(:lend), book.status, book.gaps_report].each do
+        assert_includes it, "a/s.rb:"
+        refute_match(%r{(?<!a/|b/)\bs\.rb}, it)
+      end
+      assert_includes book.about(:lend), 'question "For how long?", about: :lend   (a/s.rb:3)'
+      assert_includes book.about(:library), ":returns — returns (b/s.rb: actions 1, scenarios 0, questions 1)"
+      assert_match(%r{\Aword +main a/s b/s total$}, book.stats.lines.first.chomp)
+    end
+    # Said as a file is read, and once all are in; the second place in the same message too.
+    { %(rule "x", "a rule") => 'b/s.rb:4: rule: the name is a symbol (:name)', "limit :x" => "b/s.rb:4: a name, a sentence",
+      %(rule :x, "a" + 5) => "b/s.rb:4: no implicit conversion", %(rule :x, raise("no")) => "b/s.rb:4: this line cannot be read",
+      %(define :lend, "a loan") => "b/s.rb:4: :lend was already introduced at a/s.rb:2",
+      %(rule :x, "x", about: :nope) => "b/s.rb:4: :nope is not a name" }.each do |line, said|
+      in_files(files.merge("b/s.rb" => files.fetch("b/s.rb") + line)) do |dir|
+        assert_includes assert_raises(Vademecum::Error, line) { Vademecum.load(dir) }.message, said
+      end
+    end
+  end
+
+
   private
+    # Yields a directory with these files, by their paths below it.
+    def in_files(files)
+      Dir.mktmpdir("vademecum-positions") do |dir|
+        files.each do |path, text|
+          FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+          File.write(File.join(dir, path), text)
+        end
+        yield dir
+      end
+    end
+
     def spec(more)
       Dir.mktmpdir("vademecum-positions") do |dir|
         File.write(File.join(dir, "main.rb"), START + more)

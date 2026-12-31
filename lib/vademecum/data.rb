@@ -110,7 +110,7 @@ module Vademecum
     end
 
     # Where a statement stands: its file below the directory of the spec, and its lines there.
-    def position(line) = { file: Plain.text(@book.path_of(line)), line: line.line, last_line: line.last_line }
+    def position(line) = { file: line.below, line: line.line, last_line: line.last_line }
 
     private
       def all(*words) = @book.lines(*words)

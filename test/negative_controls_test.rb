@@ -851,7 +851,7 @@ class NegativeControlsTest < Minitest::Test
   # answer can change a later one. A memo fills as it is asked, so only what it holds is looked at; a statement is
   # the spec's own, frozen by the loader (a formula is code).
   def test_what_a_book_keeps_is_frozen
-    older = %i[@said @files @intro @inner @gaps @permissions @idle]   # set when it is built, or not memos of lookups
+    older = %i[@said @below @intro @inner @gaps @permissions @idle]   # set when it is built, or not memos of lookups
     frozen = lambda do |value|
       case value
       when Vademecum::Statement then true

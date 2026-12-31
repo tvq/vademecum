@@ -46,11 +46,12 @@ module Vademecum
   TIME    = %i[seconds minutes hours days].freeze
   UNITS   = (TIME + %i[characters kilobytes attempts requests queries]).freeze
 
-  # line and last_line: where its source text starts and ends in the file, its block included.
-  Statement = Data.define(:word, :args, :opts, :within, :area, :file, :line, :last_line) do
+  # file is its absolute path, and below the same below the directory of the spec: two files may share a base name, so
+  # that is what every answer and error shows. line and last_line: where its source text starts and ends in the file, its block included.
+  Statement = Data.define(:word, :args, :opts, :within, :area, :file, :below, :line, :last_line) do
     def name = args.first.is_a?(Symbol) ? args.first : nil
     def text = args.find { it.is_a?(String) }
-    def at   = "#{File.basename(file)}:#{line}"
+    def at   = "#{below}:#{line}"
     def to_s = "#{source}   (#{at})"
 
     # The lines it takes, quoted from the file, read as UTF-8 as Ruby reads the file itself, whatever the locale says.
@@ -114,13 +115,14 @@ module Vademecum
               end
       raise Error, "#{path}: there are no spec files here" if files.empty?
 
+      @below = files.to_h { [it, below(it, root)] }
       # All of them before the first one runs.
-      @ends = files.to_h { [it, ends(examine(it, it.delete_prefix(File.join(root, ""))))] }
+      @ends = files.to_h { [it, ends(examine(it, @below.fetch(it)))] }
       @said, @open = [], []
       files.each { read(it) }
-      Book.new(@said.freeze, files.freeze, root.freeze).check!
+      Book.new(@said.freeze, @below.freeze).check!
     ensure
-      @said = @open = @file = @area = @ends = nil
+      @said = @open = @file = @area = @ends = @below = nil
     end
 
     def say(word, args, **opts, &block)
@@ -128,14 +130,14 @@ module Vademecum
 
       place = caller_locations.find { it.path == @file }
       line = place&.lineno
-      here = "#{File.basename(@file)}:#{line}"
+      here = "#{@below.fetch(@file)}:#{line}"
       placed!(word, args, opts, here)
       raise Error, "#{here}: #{word} does not open a block (do … end); these do: #{INSIDE.keys.join(", ")}" if
         block && !INSIDE.key?(word)
 
       @area, @first = (word == :area ? args.first : @area), false
       statement = Statement.new(word:, args: args.freeze, opts: opts.freeze, within: @open.last, area: @area,
-                                file: @file, line:, last_line: last_line(word, place))
+                                file: @file, below: @below.fetch(@file), line:, last_line: last_line(word, place))
       @said << (statement = word == :formula ? statement : Ractor.make_shareable(statement))   # a formula is code
       return statement unless block
 
@@ -207,6 +209,9 @@ module Vademecum
     end
 
     private
+      # The path of a file below the directory of the spec, as UTF-8 whatever the locale says.
+      def below(file, root) = file.b.delete_prefix(File.join(root, "").b).force_encoding(Encoding::UTF_8).scrub.freeze
+
       # A spec file is a list of statements, each a word said at the top level. Given the wrong directory, the tool
       # must not run the Ruby it finds there, so a file that is anything else stops loading before any file runs.
       # This is no sandbox: the arguments and blocks of a statement are Ruby too, and they run when the file does.
@@ -361,12 +366,12 @@ module Vademecum
             "a name, a sentence or a number is missing, or there is something extra (#{error.message})"
           else error.message
           end
-        raise Error, "#{File.basename(file)}:#{line}: #{message}"
+        raise Error, "#{@below.fetch(file)}:#{line}: #{message}"
       rescue SyntaxError => error
         raise Error, error.message
       rescue StandardError, ScriptError, SystemStackError, SystemExit => error   # Ruby that is no sentence of a spec
         line = error.backtrace_locations&.find { it.path == file }&.lineno
-        raise Error, "#{File.basename(file)}:#{line}: this line cannot be read as a statement of a spec " \
+        raise Error, "#{@below.fetch(file)}:#{line}: this line cannot be read as a statement of a spec " \
                      "(#{error.class}: #{error.message.lines.first&.strip})"
       end
 
