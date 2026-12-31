@@ -71,8 +71,9 @@ should not invent.
 
 A journey is drawn from top to bottom, one box per scenario with its goal as the title and its steps inside, one under
 another too. Side by side the scenarios would be wider than a page can show. Steps taken outside the system have round
-corners. Effects are left out: a journey is about the order of goals. This is the backbone of a user story map, and it
-is a good first page for somebody planning work.
+corners. A title has at most two rows, longer ones for a long goal, and a line of settings at the top (`config: …`,
+the same in every journey) keeps room for the second. Effects are left out: a journey is about the order of goals.
+This is the backbone of a user story map, and it is a good first page for somebody planning work.
 
 ### States: the life of a thing
 

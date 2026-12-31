@@ -21,7 +21,9 @@ class PageTest < Minitest::Test
   MERMAID = Vademecum::Book::MERMAID
   POLICY  = Vademecum::Book::POLICY
   WRITTEN = "2026-12-18 11:40"
-  SETTINGS = Vademecum::Book::SETTINGS   # the top of a drawn scenario, which test/draw_test.rb holds as text
+  # The top of a drawn scenario and of a journey, which test/draw_test.rb holds as text.
+  SETTINGS = Vademecum::Book::SETTINGS
+  TITLED   = Vademecum::Book::TITLED
   # A spec whose names and sentences try to end what they stand in: an element, an attribute, a comment, a script.
   HOSTILE = <<~'RUBY'
     product :"shop<b>", %(a shop </pre><script>alert(1)</script> & "quotes" 'single' <!-- --> ]]> </style></title>)
@@ -255,7 +257,7 @@ class PageTest < Minitest::Test
   def test_no_text_of_a_spec_reaches_mermaid_as_anything_but_text
     PAGES.each do |page|
       elements(page).select { it.attrs["class"] == "mermaid" }.map(&:text).each do |drawing|
-        drawn = drawing.delete_prefix("#{SETTINGS}\n")   # draw's own, at the top of every scenario
+        drawn = drawing.delete_prefix("#{SETTINGS}\n").delete_prefix("#{TITLED}\n")   # draw's own
         refute_match(/[<>]|%%/, drawn.gsub(%r{<br/>|->>|-->|\.->}, ""), "no < or > but draw's own <br/> and arrows")
         refute_match(/^\s*(click|link|links|callback|%%|style|classDef|class)\b/, drawn, "no statement of a spec's own")
         rest = drawn.gsub(/^(  subgraph [ag]_.*\n)    direction TB$/, '\1')

@@ -669,6 +669,9 @@ sequenceDiagram
 As administrator: to launch a chat for the organization, so that the team talks in one place
 
 ```mermaid
+---
+config: {flowchart: {subGraphTitleMargin: {top: 0, bottom: 24}}}
+---
 flowchart TB
   subgraph g_first_run["1. first_run: to set up the organization's chat<br/>on a fresh installation"]
     direction TB
@@ -676,7 +679,7 @@ flowchart TB
     j_first_run_1["guest: to start the installation for the<br/>first time"]
     j_first_run_0 --> j_first_run_1
   end
-  subgraph g_invite_people["2. invite_people: to bring more people into the<br/>chat, so that they start talking with the<br/>team"]
+  subgraph g_invite_people["2. invite_people: to bring more people into the<br/>chat, so that they start talking with the team"]
     direction TB
     j_invite_people_0["member: to share the join link"]
     j_invite_people_1(["member: passes the link on outside the<br/>system, through any channel"])
@@ -697,6 +700,9 @@ flowchart TB
 As member: an ordinary day: nobody misses what concerns them, and everyone finds what they are looking for
 
 ```mermaid
+---
+config: {flowchart: {subGraphTitleMargin: {top: 0, bottom: 24}}}
+---
 flowchart TB
   subgraph g_sign_in_with_password["1. sign_in_with_password: to get into the chat"]
     direction TB

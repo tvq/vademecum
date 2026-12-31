@@ -29,6 +29,13 @@ class DrawTest < Minitest::Test
     config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
     ---
   TEXT
+  # The same at the top of every drawing of a journey: room for the second row of a scenario's title, which Mermaid 11
+  # sets under the first step without it.
+  TITLED = <<~TEXT.chomp
+    ---
+    config: {flowchart: {subGraphTitleMargin: {top: 0, bottom: 24}}}
+    ---
+  TEXT
   # A spec whose names and sentences try to end their line or their label and add a click, a link, a style, a
   # directive or markup to the drawing they stand in.
   INJECT = { "main.rb" => <<~'SPEC', "zone.rb" => <<~'SPEC' }.freeze
@@ -121,19 +128,21 @@ class DrawTest < Minitest::Test
   def test_every_scenario_is_a_sequence_and_every_journey_a_strip
     BOOKS.each do |book|
       book.names(:scenario).each { assert_match(/\AsequenceDiagram\n/, own(book.draw(:scenario, it)), it) }
-      book.names(:journey).each { assert_match(/\Aflowchart TB\n  subgraph /, book.draw(:scenario, it), it) }
+      book.names(:journey).each { assert_match(/\Aflowchart TB\n  subgraph /, own(book.draw(:scenario, it)), it) }
     end
   end
 
-  # The settings stand once, at the top of a scenario and of no other drawing, and whatever a spec says, they are the
+  # The settings stand once, at the top of a scenario and of a journey, each its own, and of no other drawing, and whatever a spec says, they are the
   # same: a name or a sentence neither changes them nor adds one of its own. They are no directive (%%{init: …}%%): on a
   # page whose first drawing has one, Mermaid looks for the kind of the drawing before it knows any and draws nothing.
-  def test_every_scenario_starts_with_the_same_settings
+  def test_every_scenario_and_every_journey_starts_with_the_same_settings
     [*BOOKS, tiny(*INJECT.values_at("main.rb", "zone.rb")), tiny(SYNTAX)].each do |book|
       scenarios = book.names(:scenario).map { book.draw(:scenario, it) }
       refute_empty scenarios
       scenarios.each { assert_operator it, :start_with?, "#{SETTINGS}\nsequenceDiagram\n" }
-      assert_empty (every_drawing(book) - scenarios).grep(/^\s*(?:---|config:)/)
+      journeys = book.names(:journey).map { book.draw(:scenario, it) }
+      journeys.each { assert_operator it, :start_with?, "#{TITLED}\nflowchart TB\n" }
+      assert_empty (every_drawing(book) - scenarios - journeys).grep(/^\s*(?:---|config:)/)
       assert_empty every_drawing(book).map { own(it) }.grep(/^\s*(?:---|config:)|%%/)
       assert_equal scenarios.size, book.draw.scan("```mermaid\n#{SETTINGS}\n").size, "in the whole document too"
     end
@@ -152,6 +161,30 @@ class DrawTest < Minitest::Test
         steps = book.draw(:scenario, name)
                     .scan(/^  (?:p_\w+->>p_#{book.lines(:product).first.name}|Note over p_\w+): (.*)$/).flatten
         assert_equal book.send(:scene_of, book.intro(name)).steps.map(&:text), steps.map { shown(it) }, name
+      end
+    end
+  end
+
+  # The settings of a journey make room for two rows of a title and no more, so a title has at most two: a long one has
+  # longer rows, and its box is wider. Every word of the name and the goal is there.
+  def test_a_title_in_a_journey_has_at_most_two_rows_and_all_its_words
+    long = tiny(<<~SPEC)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      scenario :look, :buyer, "to see #{"whatever there is; " * 20}and more" do
+        step :buyer, "walks in"
+      end
+      scenario :"a#{"_b" * 40} #{"c" * 50}", :buyer, "to #{"d" * 60}" do
+        step :buyer, "walks in"
+      end
+      journey :visit, :buyer, "to come", through: [:look, :"a#{"_b" * 40} #{"c" * 50}"]
+    SPEC
+    [*BOOKS, long].each do |book|
+      book.lines(:journey).each do |journey|
+        titles = book.draw(:scenario, journey.name).scan(/^  subgraph \w+\["(.*)"\]$/).flatten
+        titles.each { assert_operator it.split("<br/>").size, :<=, 2, it }
+        parts = journey.opts[:through].map { book.intro(it) }
+        assert_equal parts.map.with_index(1) { |part, i| "#{i}. #{part.name}: #{part.text}" }, titles.map { shown(it) }
       end
     end
   end
@@ -1147,7 +1180,7 @@ class DrawTest < Minitest::Test
     end
 
     # A drawing without the settings of draw's own, which stand only at its top: what is left holds no other.
-    def own(drawing) = drawing.delete_prefix("#{SETTINGS}\n")
+    def own(drawing) = drawing.delete_prefix("#{SETTINGS}\n").delete_prefix("#{TITLED}\n")
 
     # A label as Mermaid shows it, on one line.
     def shown(label)

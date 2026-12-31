@@ -80,10 +80,11 @@ This is an early version. The vocabulary has gone through four rounds and may st
   a plain word (letters, digits and `_`), or has one of these two words in it, as an id of its own. A test checks
   every line of every drawing against what `draw` writes, on both examples and on specs that try. That Mermaid then
   shows the text as text was seen in headless Chromium, on such specs.
-- **How wide a scenario is drawn:** every scenario of both examples was rendered in headless Chromium by Mermaid 11.17.2
-  and 12.4.1, on a page with a sans-serif font and on one with none. The widest is 1,065 pixels wide (1,660 before its
-  texts were cut at 30 characters and its participants set closer), no note is wider than its box, and every text is
-  there. Not looked at on github.com since.
+- **How wide a scenario is drawn:** every scenario of both examples was rendered in headless Chromium by Mermaid
+  11.17.2 and 12.4.1, on a page with a sans-serif font and on one with none. The widest is 1,065 pixels wide (1,660
+  before its texts were cut at 30 characters and its participants set closer), no note is wider than its box, and
+  every text is there. In both journeys of Campfire no title of a scenario is covered by a step. Not looked at on
+  github.com since.
 - **The names read from the tests** (`vademecum covered` without names): the answer is tested from values handed in,
   the walk on trees written in a temporary directory (links, pipes, files it cannot read, other projects inside,
   a file name that is not UTF-8, the C locale), and the markers on invented test files of Minitest, RSpec, pytest,
@@ -141,9 +142,6 @@ This is an early version. The vocabulary has gone through four rounds and may st
 - Where Mermaid fails on a drawing of the page, its picture of the error is hidden and the sketch stays. The page
   loads Mermaid at a pinned version, which may lay out a drawing otherwise than GitHub does, and which grows old until
   someone changes it by hand.
-- In the picture of a journey, Mermaid 11, which the page loads, sets the first step of a scenario over the second row of
-  the scenario's title, so the end of a long goal cannot be read there. Mermaid 12 does not. The story and the sketch
-  have the whole goal.
 - Some texts look otherwise in a picture than written, though never as more than text. On the map a long name may
   still wrap where it has no space, after a hyphen or between Chinese or Japanese characters
   (`a_name_of_some_length_here-of buyer`), a long mark after its `in` or `of`, and a long list of roles after a comma;

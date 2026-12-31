@@ -25,6 +25,14 @@ module Vademecum
       config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
       ---
     TEXT
+    # The top of every journey: room for the second row of a scenario's title, which Mermaid 11 sets under the first step
+    # without it (Mermaid 12 makes the room itself). A title has no more rows than these (titled).
+    TITLED = <<~TEXT.chomp.freeze
+      ---
+      config: {flowchart: {subGraphTitleMargin: {top: 0, bottom: 24}}}
+      ---
+    TEXT
+    TITLE_ROWS = 2
     # What Mermaid reads in a label as more than text, and how it is written: a hash, a semicolon or a quote ends the
     # label early; < and > are markup, a backtick a Markdown string; %% opens a directive, [[ a choice, a fork or
     # a join of states: each as its entity code, of a pair the first. $$ is math, fa:fa-NAME an icon and \n a line
@@ -235,14 +243,13 @@ module Vademecum
             text = rows(spelled("#{who}: #{what}"), ROW)
             ["j_#{ident(part.name)}_#{j}", action ? %(["#{text}"]) : %((["#{text}"]))]
           end
-          title = rows(spelled("#{part.name}: #{part.text}"), ROW)
-          [%(  subgraph g_#{ident(part.name)}["#{i}. #{title}"]), "    direction TB",
+          [%(  subgraph g_#{ident(part.name)}["#{i}. #{titled(part)}"]), "    direction TB",
            *shapes.map { |id, shape| "    #{id}#{shape}" },
            *shapes.map(&:first).each_cons(2).map { "    #{_1} --> #{_2}" },
            "  end"]
         end
         order = legs.map { ident(it[0].name) }.each_cons(2).map { "  g_#{_1} --> g_#{_2}" }
-        picture(["flowchart TB", *boxes, *order])
+        picture([TITLED, "flowchart TB", *boxes, *order])
       end
 
       def life(entity)
@@ -362,6 +369,13 @@ module Vademecum
           fits = rows.last.empty? || rows.last.size + word.size < most
           fits ? rows.last << (rows.last.empty? ? "" : " ") << word : rows << +word
         end.join("<br/>")
+      end
+
+      # The title of a scenario in a journey, its name and its goal: rows of ROW characters, longer where it would have
+      # more than TITLE_ROWS of them.
+      def titled(part)
+        label = spelled("#{part.name}: #{part.text}")
+        (ROW..).lazy.map { rows(label, it) }.find { it.scan("<br/>").size < TITLE_ROWS }
       end
 
       # Text that Mermaid shows as written and that starts nothing: no line break (a carriage return alone among them)
