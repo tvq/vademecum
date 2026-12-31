@@ -238,6 +238,7 @@ vademecum stats                 # statements per word and file
 vademecum draw                  # every diagram of the spec as one Markdown document; see visualizing.md
 vademecum sketch                # the same drawings as plain text, for a terminal; sketch scenario|states|map [NAME]
 vademecum page [NAME]           # the spec, or one name, as one HTML page for a browser; prints where it is
+vademecum data                  # the whole spec as one JSON document, for other programs; see data.md
 ```
 
 Run from the root of a project, the tool reads the spec in `vademecum/`; a spec elsewhere goes last, as `DIR`

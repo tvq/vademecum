@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# Where a statement stands: its file below the directory of the spec, and the lines it takes there. No command prints this yet; the specs here are invented.
+# Where a statement stands: its file below the directory of the spec, and the lines it takes there. data prints
+# them; the specs here are invented.
 # Run: ruby test/positions_test.rb
 
 require "minitest/autorun"

@@ -27,6 +27,44 @@ class DataTest < Minitest::Test
     end
   SPEC
 
+  # A spec that says every word of the vocabulary.
+  EVERY = <<~'SPEC'
+    product :fair, "a village fair"
+    external :band, "somebody who plays"
+    actor :host, "somebody who runs the fair" do
+      one    :badge, "a badge"
+      many   :tent
+      states :fresh, :tired
+      states :hat, "what they wear", :red, :blue
+      starts_as :blue
+      flag   :late, "came late"
+      role   :chief, "the first of the hosts"
+    end
+    place :field, "where the fair is" do
+      accessed_by :host
+      kinds :dry, :wet
+      flag  :full, "nobody else fits"
+    end
+    define :tent, "a tent", in: :field
+    action :pitch, "to pitch a tent", creates: :tent do
+      allow :chief
+      never if: "it storms"
+      effect "it stands"
+    end
+    event :storm, "a storm comes", changes: :host, to: :tired
+    scenario :open, :host, "to open the fair" do
+      step :chief, :pitch
+    end
+    journey :summer, :host, "to get through a summer", through: [:open]
+    rule :price, "what a tent costs" do
+      formula ->(days:) { days * 2 }
+      example days: 1, gives: 2
+    end
+    limit :tents, "tents on the field", 9, :requests
+    setting :music, "there is music"
+    question "Who pays the band?"
+  SPEC
+
   def test_the_document_has_every_key_in_order
     BOOKS.each_value do |book|
       data = read(book)
@@ -380,43 +418,7 @@ class DataTest < Minitest::Test
 
   # Every statement of both examples, and of a spec that says every word, by its file and lines.
   def test_nothing_said_is_lost
-    every = <<~'SPEC'
-      product :fair, "a village fair"
-      external :band, "somebody who plays"
-      actor :host, "somebody who runs the fair" do
-        one    :badge, "a badge"
-        many   :tent
-        states :fresh, :tired
-        states :hat, "what they wear", :red, :blue
-        starts_as :blue
-        flag   :late, "came late"
-        role   :chief, "the first of the hosts"
-      end
-      place :field, "where the fair is" do
-        accessed_by :host
-        kinds :dry, :wet
-        flag  :full, "nobody else fits"
-      end
-      define :tent, "a tent", in: :field
-      action :pitch, "to pitch a tent", creates: :tent do
-        allow :chief
-        never if: "it storms"
-        effect "it stands"
-      end
-      event :storm, "a storm comes", changes: :host, to: :tired
-      scenario :open, :host, "to open the fair" do
-        step :chief, :pitch
-      end
-      journey :summer, :host, "to get through a summer", through: [:open]
-      rule :price, "what a tent costs" do
-        formula ->(days:) { days * 2 }
-        example days: 1, gives: 2
-      end
-      limit :tents, "tents on the field", 9, :requests
-      setting :music, "there is music"
-      question "Who pays the band?"
-    SPEC
-    words = in_a_directory("main.rb" => every, "stalls.rb" => %(area :stalls, "what is sold"\neffect :pitch, "a stall opens"\n)) do |dir|
+    words = in_a_directory("main.rb" => EVERY, "stalls.rb" => %(area :stalls, "what is sold"\neffect :pitch, "a stall opens"\n)) do |dir|
       book = Vademecum.load(dir)
       assert_empty lost(book)
       book.said.map(&:word).uniq
@@ -586,6 +588,23 @@ class DataTest < Minitest::Test
     assert_equal [["till", ["Who may count it?"]]], door["found"].map { [it["name"], it["questions"].map { |q| q["text"] }] }
   end
 
+  # docs/data.md names every key the document has, and its tables no key that it does not have. The test files named
+  # here give the keys of covered that need a marker the spec does not know.
+  def test_the_guide_names_every_key
+    guide = File.read(File.join(ROOT, "docs", "data.md"), encoding: Encoding::UTF_8)
+    scenarios, cases = [%i[open zzz fresh], ["pitch.chief.maybe.refused"]].map do |all|
+      all.map { Vademecum::Tests::Marker.new(name: it, file: "test/a_test.rb", line: 1) }
+    end
+    found = Vademecum::Tests.away("./x", :below).with(scenarios:, cases:)
+    every = in_a_directory("main.rb" => EVERY) { JSON.parse(Vademecum.load(it).data(found)) }
+    emitted = [every, *BOOKS.each_value.map { read(it) }].flat_map { keys(it) }.uniq
+    assert_empty emitted.reject { guide.include?("`#{it}`") || guide.include?("{\"#{it}\":") }, "keys the guide leaves out"
+    # A row that ends with where the value comes from: its first cell is one key, or several.
+    listed = guide.lines.grep(/\A\|.*\| (?:written|computed)[^|]*\|\n/).flat_map { it.split(" | ").first.scan(/`(\w+)`/).flatten }
+    assert_operator listed.size, :>=, 100
+    assert_empty listed.uniq - emitted, "keys the document does not have"
+  end
+
   def test_names_are_a_list_of_strings
     assert_equal [[], ["a"], %w[a b]], [nil, :a, %i[a b]].map { Plain.names(it) }
   end
@@ -699,6 +718,15 @@ class DataTest < Minitest::Test
       Dir.mktmpdir("vademecum-data") do |dir|
         files.each { |name, text| File.write(File.join(dir, name), text) }
         yield dir
+      end
+    end
+
+    # Every key of a document but the names of the inputs of an example, which are the spec's own.
+    def keys(value)
+      case value
+      when Hash  then value.keys + value.flat_map { |key, held| keys(key == "inputs" ? held.values : held) }
+      when Array then value.flat_map { keys(it) }
+      else []
       end
     end
 

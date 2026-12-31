@@ -17,6 +17,7 @@ The guides and examples ship with this skill:
   a time.
 - `${CLAUDE_PLUGIN_ROOT}/docs/building.md`: how to build or change software from a spec.
 - `${CLAUDE_PLUGIN_ROOT}/docs/visualizing.md`: which diagram answers which question, and how to draw it.
+- `${CLAUDE_PLUGIN_ROOT}/docs/data.md`: the spec as one JSON document for other programs, key by key.
 - `${CLAUDE_PLUGIN_ROOT}/examples/`: a full-size example (`campfire`) and a small one (`accounting`).
 
 ## Which guide
@@ -92,6 +93,7 @@ vademecum draw                      every diagram of the spec as one Markdown do
 vademecum draw scenario|states|map [NAME]
 vademecum sketch [scenario|states|map [NAME]]   the same drawings as plain text, for a terminal
 vademecum page [NAME]               the spec, or one name, as one HTML page for a browser; prints where it is
+vademecum data                      the whole spec as one JSON document, for other programs (data.md)
 vademecum --version                 which version of vademecum this is
 ```
 

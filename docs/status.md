@@ -76,6 +76,9 @@ This is an early version. The vocabulary has gone through four rounds and may st
   a file name that is not UTF-8, the C locale), and the markers on invented test files of Minitest, RSpec, pytest,
   a TypeScript runner, Go, JUnit, ExUnit, Rust, Cucumber and tables in CSV, JSON and YAML, with what is taken
   wrongly and what is missed pinned. New, and untried in use.
+- **The spec as data** (`vademecum data`): tests hold it against the spec and the prose answers, on both examples and
+  on invented specs: every statement is there with its file and lines, every value is one that JSON has, and
+  [`data.md`](data.md) names every key. New.
 
 ## Known weaknesses
 
@@ -143,8 +146,7 @@ This is an early version. The vocabulary has gone through four rounds and may st
 
 ## Not built yet
 
-An export of the spec as data, generators for issues and end-to-end tests, the marks in the answers of `who`, `may`
-and `about` an action and in the drawings, a strict form of `covered` for CI, names given on standard input, and,
+Generators for issues and end-to-end tests, the marks in the answers of `who`, `may` and `about` an action and in the drawings, a strict form of `covered` for CI, names given on standard input, and,
 from names given (`covered NAME…`), the same answer as from the tests, with cases. For the page: an option that opens
 it in a browser, a list of the scenarios as an answer of `scenario`, a mark that says which state of the spec a page
 shows (and whether it is still current), and pictures drawn by the tool itself rather than by Mermaid.

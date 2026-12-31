@@ -314,7 +314,8 @@ starts.
 In a project the tool reads the spec in `vademecum/` (and `covered`, the names on the project's tests); a spec
 elsewhere goes last, as `DIR`. It answers with `check`,
 `status`, `about`, `who`, `may`, `scenario`, `gaps`, `covered`, `cases` and `stats`, and draws with `draw` and
-`sketch`; `page` writes the spec, or one name, as a page for a browser, the one file the tool writes;
+`sketch`; `page` writes the spec, or one name, as a page for a browser, the one file the tool writes; `data` prints
+the whole spec as one JSON document, for other programs ([`docs/data.md`](docs/data.md));
 `vademecum --version` prints its version. What each one answers:
 [`docs/words.md`](docs/words.md#what-the-tool-answers), or `vademecum` with no arguments. Exit codes: 0 answered
 (also "not stated"), 1 the spec does not load, 2 the spec does not know the name, 64 wrong usage, 69 vademecum
@@ -331,6 +332,7 @@ never confirmed by its owner.
 - [`docs/starting.md`](docs/starting.md): a new system, spec first, written with the person.
 - [`docs/building.md`](docs/building.md): building from a spec, and writing a new feature into it first.
 - [`docs/visualizing.md`](docs/visualizing.md): which diagram answers which question.
+- [`docs/data.md`](docs/data.md): the spec as one JSON document for other programs, key by key.
 - [`docs/status.md`](docs/status.md): what has been tried, the known weaknesses, what is not built.
 - [`AGENTS.md`](AGENTS.md): for agents sent to this repository.
 

@@ -1,7 +1,8 @@
 # For agents
 
 This repository is `vademecum`: a small Ruby vocabulary for describing what a software system is at business level,
-and a tool that loads such a spec, checks it, answers questions about it and draws it.
+and a tool that loads such a spec, checks it, answers questions about it, draws it and prints it as data
+for other programs.
 
 ## If you were sent here to describe or build another project
 
@@ -55,6 +56,9 @@ yes to the exact text, and with nothing from their project in it.
   temporary one) and exits with 73 when no directory takes it; the page, when opened, loads one script from a CDN. The
   version and the hash of that script stand in `Book::MERMAID` (`lib/vademecum/page.rb`) and change only together,
   after the checklist in [`docs/visualizing.md`](docs/visualizing.md#a-new-version-of-mermaid).
+- **The spec as data.** `data` and the answers in prose are made from the same facts, never from a second computation.
+  Every value is mapped by hand in `lib/vademecum/data.rb`. A key is not removed and does not change its meaning unless
+  `Records::FORMAT` is raised, and [`docs/data.md`](docs/data.md) names every key; a test checks that it does.
 - **The version.** A change meant to reach installed plugins raises `Vademecum::VERSION` (`lib/vademecum.rb`) and
   the `version` in `.claude-plugin/plugin.json` together; a test keeps them equal. Claude Code moves an installed
   plugin on only when that version changes, however many commits there are. The tag `vX.Y.Z` is put on `main` after
@@ -78,7 +82,10 @@ yes to the exact text, and with nothing from their project in it.
   a small parser of its own: every drawing as `draw` prints it next to its sketch, every text the answer it was made
   from, nothing of a spec able to add a tag to the page's HTML, a story open only where a note of its drawing leaves
   effects out, and the one script under its policy; it fetches nothing. `test/cli_test.rb` hands the program a cache and
-  a temporary directory of its own, so no test writes a page into the user's.
+  a temporary directory of its own, so no test writes a page into the user's. `test/positions_test.rb` holds the file,
+  the first and the last line of every form of statement. `test/data_test.rb` holds what each record of `data` says,
+  against the examples, the answers in prose and small specs of its own: no statement is lost, no value reaches the
+  document as Ruby's own text for it, and `docs/data.md` names every key.
 - **The drawn documents of the examples** (`examples/*/DIAGRAMS.md`) are generated. After changing a spec or the
   drawings, write them again: `bin/vademecum draw examples/campfire > examples/campfire/DIAGRAMS.md`, and the same for
   the other examples.
