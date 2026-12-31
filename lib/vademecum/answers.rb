@@ -443,7 +443,7 @@ module Vademecum
       def about_local(name)
         out = locals(name).flat_map do |local|
           line = local.line
-          text = line.opts[name].is_a?(String) ? line.opts[name] : (line.text if line.name == name)
+          text = line.sentences[name] || (line.text if line.name == name)
           [":#{name} — #{NOUN.fetch(local.sort)} in :#{local.owner} (#{line.at})",
            "  #{text || "not stated what it means: it has no sentence"}", "    #{line}"]
         end

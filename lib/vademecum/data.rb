@@ -117,12 +117,8 @@ module Vademecum
       def all(*words) = @book.lines(*words)
 
       # The record of a statement: what is its own, then what every statement may say, and where it stands.
-      # In kinds and states because: and about: would be values.
-      def record(line, **own)
-        said = %i[kinds states].include?(line.word) ? {} : line.opts
-        { **own, because: Plain.value(said[:because]), about: Plain.names(said[:about]), area: Plain.name(line.area),
-          at: position(line) }
-      end
+      def record(line, **own) = { **own, **reasons(line), area: Plain.name(line.area), at: position(line) }
+      def reasons(line) = { because: Plain.value(line.opts[:because]), about: Plain.names(line.opts[:about]) }
       def named(line, **own) = record(line, name: Plain.name(line.name), text: Plain.text(line.text), **own)
 
       def inner(line, *words) = words.flat_map { @book.inner(line, it) }
@@ -183,8 +179,10 @@ module Vademecum
         @book.listed(states).map { value(states, it, initial: it == @book.initial(states), **own) }
       end
 
-      # A value that a kinds or states line lists, with the sentence it has there or nil.
-      def value(line, name, **own) = { name: Plain.name(name), text: Plain.text(line.opts[name]), **own }
+      # A value that a kinds or states line lists, with the sentence it has there or nil, and why the line says so.
+      def value(line, name, **own)
+        { name: Plain.name(name), text: Plain.text(line.sentences[name]), **reasons(line), **own }
+      end
 
       def moved(move)
         line, doing = move.line, @book.doing_of(move.line)

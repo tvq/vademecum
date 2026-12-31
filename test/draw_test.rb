@@ -791,6 +791,23 @@ class DrawTest < Minitest::Test
     BOOKS.each { refute_includes it.draw, "\u00a0", "no space of another kind where no name holds one" }
   end
 
+  # Why a line of states is there is no state of the life.
+  def test_the_reason_of_the_states_is_no_state
+    life = lambda do |said|
+      tiny(<<~SPEC).draw(:states, :order)
+        product :shop, "a shop"
+        actor :buyer, "somebody who buys"
+        define :order, "what was bought" do
+          states #{said}
+        end
+        action :pay, "to pay", changes: :order, from: :open, to: :paid, by: :buyer
+      SPEC
+    end
+    said = 'because: "the owner asked", about: :buyer'
+    assert_equal life.(":open, :paid"), life.(":open, :paid, #{said}")
+    assert_equal life.('open: "new", paid: "done"'), life.("#{said}, open: \"new\", paid: \"done\"")
+  end
+
   def test_a_name_the_spec_does_not_know
     assert_raises(Vademecum::Unknown) { CAMPFIRE.draw(:scenario, :no_such) }
     assert_raises(Vademecum::Unknown) { CAMPFIRE.draw(:map, :message) }   # a map is of the product, an area or a place

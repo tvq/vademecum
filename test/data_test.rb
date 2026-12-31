@@ -407,7 +407,8 @@ class DataTest < Minitest::Test
     entities = read(BOOKS[:campfire])["entities"].to_h { [it["name"], it] }
     at = { "file" => "rooms.rb", "line" => 5, "last_line" => 7 }
     assert_equal %w[open closed direct], entities["room"]["kinds"].map { it["name"] }
-    assert_equal({ "name" => "closed", "text" => "only the people chosen by whoever manages the room belong to it", "at" => at },
+    assert_equal({ "name" => "closed", "text" => "only the people chosen by whoever manages the room belong to it",
+                   "because" => nil, "about" => [], "at" => at },
                  entities["room"]["kinds"][1])
     membership = entities["membership"]
     feature = membership["features"].first
@@ -799,6 +800,27 @@ class DataTest < Minitest::Test
     ["if :sale is :open; if :sale is :small; if :sale is :card; if :sale is :late",
      "if the setting :credit is on; if they created it themselves (:sell); unless :sale is theirs (of:)"]
       .each { assert_includes prose, it }
+  end
+
+  # The reason of a line of kinds or states stands with each value it lists, and with a feature itself.
+  def test_a_kind_a_state_and_a_value_carry_the_reason_of_their_line
+    sale = lambda do |said|
+      shop(<<~SPEC)["entities"].last
+        define :sale, "what somebody bought", in: :till do
+          kinds :small, :big#{said}
+          states open: "not paid", closed: "paid"#{said}
+          states :wrap, "how it is packed", :plain, festive: "in paper"#{said}
+        end
+      SPEC
+    end
+    plain, told = sale.(""), sale.(', because: "the owner asks", about: [:till, :clerk]')
+    all = ->(entity) { [*entity["kinds"], *entity["states"], *entity["features"], *entity["features"][0]["values"]] }
+    assert_equal %w[small big open closed wrap plain festive], all.(told).map { it["name"] }
+    assert_equal [[nil, []]], all.(plain).map { it.values_at("because", "about") }.uniq
+    assert_equal [["the owner asks", %w[till clerk]]], all.(told).map { it.values_at("because", "about") }.uniq
+    assert_equal ["closed"], told["lost"]
+    assert_equal({ "name" => "open", "text" => "not paid", "because" => nil, "about" => [], "initial" => true,
+                   "at" => { "file" => "main.rb", "line" => 11, "last_line" => 11 } }, plain["states"].first)
   end
 
   # The loader refuses if: on a step outside the system, whatever stands there, so if in its record is always empty.

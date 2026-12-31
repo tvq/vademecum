@@ -92,7 +92,7 @@ module Vademecum
 
       def unnamed
         lines(:kinds, :states).flat_map do |line|
-          values = line.args.drop(line.args[1].is_a?(String) ? 2 : 0) - line.opts.keys
+          values = line.args.drop(line.args[1].is_a?(String) ? 2 : 0) - line.sentences.keys
           values.map { gap(:unnamed, it, line, "#{line.word} in :#{line.within.name}: :#{it} has no sentence") }
         end
       end

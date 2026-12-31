@@ -619,6 +619,46 @@ class AnswersTest < Minitest::Test
     refute_includes about, "hand_out_vouchers"
   end
 
+  # because: and about: on a line of kinds or states are of the line, as on every other word: no value has their name,
+  # and the line is quoted with them where the thing and where one of its values is asked about.
+  def test_a_line_of_kinds_or_states_says_why_and_what_about
+    said = ', because: "the post asks", about: :buyer'
+    [["kinds :small, :big", %i[small big]], ['kinds small: "in a bag", big: "in a box"', %i[small big]],
+     ["states :packed, :sent", %i[packed sent]], ['states :packed, sent: "on its way"', %i[packed sent]],
+     ['states :label, "what is on it", :white, :red', %i[label white red]],
+     ['states :label, "what is on it", white: "plain", red: "urgent"', %i[label white red]]]
+      .each do |written, names|
+        parcel = book("", "define :parcel, \"what is sent\" do\n  #{written}#{said}\nend\n")
+        quoted = "    #{written}#{said}   (main.rb:10)"
+        assert_equal names, parcel.locals.select { it.owner == :parcel }.map(&:name), written
+        assert_includes parcel.about(:parcel).lines(chomp: true), quoted
+        names.each { assert_includes parcel.about(it).lines(chomp: true), quoted }
+        %i[because about].each { |word| assert_raises(Vademecum::Unknown, written) { parcel.about(word) } }
+      end
+  end
+
+  # Written first they are the line's all the same: what the thing starts as is the first value.
+  def test_a_reason_written_first_is_no_initial_state
+    parcel = book("", "define :parcel, \"a parcel\" do\n" \
+                      "  states because: \"the post asks\", packed: \"shut\", sent: \"away\"\nend\n")
+    assert_includes parcel.about(:parcel), "Starts as: :packed\n"
+    error = assert_raises(Vademecum::Error) do
+      book("", "define :parcel, \"a parcel\" do\n  kinds :small, :big, because: \"so\"\nend\n" \
+               "action :weigh, \"to weigh\", reads: :parcel, by: :clerk, if: :because\n")
+    end
+    assert_includes error.message, "main.rb:12: :because is not a state, a kind, a flag or a role in :parcel"
+  end
+
+  # A name is a name: a state called :because is one, and the reason of its line is not its sentence.
+  def test_a_state_may_be_called_because
+    parcel = book("", "define :parcel, \"a parcel\" do\n  states :because, :sent, because: \"the post asks\"\nend\n")
+    assert_equal %i[because sent], parcel.values(:parcel, %i[state])
+    assert_equal [":because — state in :parcel (main.rb:10)", "  not stated what it means: it has no sentence",
+                  '    states :because, :sent, because: "the post asks"   (main.rb:10)'],
+                 parcel.about(:because).lines(chomp: true).first(3)
+    assert_includes parcel.gaps_report, "  :because — states in :parcel: :because has no sentence   (main.rb:10)"
+  end
+
   private
     # A spec that asks one question twice on one line; only :sale is along the way of its draft.
     def twice_about(name)

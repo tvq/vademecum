@@ -309,7 +309,7 @@ module Vademecum
       end
 
       def check(line)
-        about = FREE.include?(line.word) ? [] : Vademecum.list(line.opts[:about]).reject { known?(it) }
+        about = line.word == :example ? [] : Vademecum.list(line.opts[:about]).reject { known?(it) }
         about.map do
           next "#{line.at}: about: #{it.inspect} is not a name; a symbol goes here" unless it.is_a?(Symbol)
 
@@ -435,7 +435,7 @@ module Vademecum
       def feature(line)
         named = line.word == :states && line.args[1].is_a?(String)
         values = line.args.drop(named ? 2 : 0)
-        return [] if values.size >= 2 && values.all?(Symbol) && line.opts.values.all? { it.is_a?(String) && !it.empty? }
+        return [] if values.size >= 2 && values.all?(Symbol) && line.sentences.values.all? { it.is_a?(String) && !it.empty? }
 
         ["#{line.at}: #{line.word} lists at least two values as names; a sentence stands after the name of a value " \
          "(name: \"sentence\"), and a feature starts with its name and sentence"]
