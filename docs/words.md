@@ -164,7 +164,8 @@ Units of a limit: `seconds`, `minutes`, `hours`, `days`, `characters`, `kilobyte
    has access to it. Everything that is done with it is said by `action`.
 2. Every name is introduced once, together with a sentence: the sentence right after a name is always its
    definition. Only the words from the “introduces” column introduce names; no other word makes a name just by
-   using it. Only a state and a kind may stand without a sentence; the tool lists them to be filled in.
+   using it. Only a state and a kind may stand without a sentence; the tool lists them to be filled in. A name holds
+   no character that is not shown, such as a zero-width space or a tab: it would read as another name does.
 3. Every other symbol is a reference and must point at an introduced name of the right kind. Otherwise the tool
    reports an error and suggests the nearest name.
 4. A name is one for the whole product. The exception: kinds, states, features, flags and pieces of information
@@ -175,8 +176,10 @@ Units of a limit: `seconds`, `minutes`, `hours`, `days`, `characters`, `kilobyte
 6. Who may perform an action is said by `by:` in its header or by `allow` lines in its block: one possibility
    stands in the header, several in the block, never both. A condition (`if:`, `unless:`) stands with its
    possibility: in the header next to `by:`, or on each `allow` line. Whoever they do not name is not allowed;
-   `never` wins over every possibility. A missing `status:` is a claim too: a scenario without it is done, the system
-   does it. For everything else a missing statement means “not stated”, not “no”: that is where a `question` goes.
+   `never` wins over every possibility. In one action a second `allow` line for the same name with the same conditions
+   is refused, and so is a second `never` line with the same conditions. A missing `status:` is a claim too: a scenario
+   without it is done, the system does it. For everything else a missing statement means “not stated”, not “no”: that
+   is where a `question` goes.
 7. A `place` is an entity that one belongs to. Whoever has the thing from `through:` belongs; without `through:`
    every one of the named actors and roles belongs. Whoever does not belong can do nothing with the place or with
    what lives in it (`in:`), whatever their role. This does not apply to creating the place. `also_outside: true`

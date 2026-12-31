@@ -803,6 +803,15 @@ class NegativeControlsTest < Minitest::Test
                  mistakes("#{SHOP}define :\"\\u200b\\u202e\", \"x\"\n"), "what cannot be seen is said as Ruby writes it"
   end
 
+  # The rules of the vocabulary say what a name holds, and that a line said twice is refused.
+  def test_the_vocabulary_says_what_a_name_holds_and_that_a_line_stands_once
+    words = File.read(File.join(__dir__, "..", "docs", "words.md"), encoding: Encoding::UTF_8).split.join(" ")
+    assert_includes words, "A name holds no character that is not shown, such as a zero-width space or a tab: it would " \
+                           "read as another name does."
+    assert_includes words, "In one action a second `allow` line for the same name with the same " \
+                           "conditions is refused, and so is a second `never` line with the same conditions."
+  end
+
   # A name with a character that is not shown reads in every answer as another name does, and nobody can type it: each
   # such character is named, wherever a name may stand. A line break is a space, and a space of another kind is seen.
   def test_a_name_with_a_character_that_is_not_shown_is_refused
