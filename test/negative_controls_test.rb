@@ -378,6 +378,8 @@ class NegativeControlsTest < Minitest::Test
      ["is: goes round in a circle: :administrator is: :keeper (main.rb:17), :keeper is: :administrator (main.rb:18)"]],
     ["a sentence that is not UTF-8", :accounting, "accounting.rb", "define :access, \"", "define :access, \"\\xFF",
      ["define: holds \"\\xFFthe right to enter a company", "which is no text in UTF-8"]],
+    ["setting default: an object of Ruby", :campfire, "setup.rb", "default: true", "default: Object.new",
+     ["default: holds #<Object>, an object of Ruby; a statement is made of names, sentences, numbers and lists of them"]],
     ["formula outside a rule", :accounting, "accounting.rb", "question \"May", "formula ->(a:) { a }\nquestion \"May",
      ["formula does not stand at the top level"]],
     ["example that disagrees with the formula", :accounting, "accounting.rb", "gives: 23r", "gives: 24r",
@@ -648,6 +650,30 @@ class NegativeControlsTest < Minitest::Test
     end
   end
 
+  # A free value is a number, a sentence, a name, true, false, nothing at all, or lists and { … } of those: what data has a
+  # form for. Any other object may do anything when an answer compares or shows it.
+  def test_a_free_value_is_no_other_object_of_ruby
+    free = { "source" => ['rule :x, "x", source: %s', 1], "default" => ['setting :x, "x", default: %s', 1],
+             "a" => ["rule :x, \"x\" do\n  formula ->(a:) { 1 }\n  example a: %s, gives: 1\nend", 3],
+             "gives" => ["rule :x, \"x\" do\n  formula ->(a:) { 1 }\n  example a: 1, gives: %s\nend", 3] }
+    odd  = { "Class.new { def ==(_) = raise }.new" => "#<#<Class>>", "BasicObject.new" => "#<BasicObject>", "1..2" => "1..2",
+             "Class.new(String) { def ==(_) = raise }.new(\"x\")" => '"x"', "Class.new(Numeric).new" => "#<#<Class>>",
+             "Class.new(Array) { def each = raise }.new" => "[]", "5i" => "(0+5i)", "-> { 1 }" => "->(…) { … }", "Object" => "Object",
+             "[1, { a: Object.new }]" => "#<Object>", "{ Object.new => 1 }" => "#<Object>" }
+    free.each do |option, (statement, line)|
+      odd.each do |written, shown|
+        said = "s.rb:#{SHOP.lines.size + line}: #{option}: holds #{shown}, an object of Ruby; a statement is made of names, " \
+               "sentences, numbers and lists of them"
+        assert_equal [said], mistakes("#{SHOP}#{format(statement, written)}\n"), "#{option} #{written}"
+      end
+    end
+    ["nil", "true", "7", "0.5", "1/3r", ":days", '"seven"', "[1, [:a, { b: 2r }]]", "[1].tap { it << it }", "Float::INFINITY"].each do |fine|
+      book = loads("#{SHOP}setting :x, \"x\", default: #{fine}\n")
+      assert_includes book.about(:x), "default: "
+      assert book.about(:sale)
+    end
+  end
+
   # An input of an example and what it gives are free, so such a value may stand there; the one mistake is a result
   # that differs, or that the formula cannot give.
   def test_an_example_that_holds_itself_is_compared_like_any_other
@@ -655,7 +681,6 @@ class NegativeControlsTest < Minitest::Test
     at   = "s.rb:#{SHOP.lines.size + 3}: the formula of :same"
     { ["a", "[1].tap { it << it }", "1"] => "gives [1, [...]], but the example says 1",
       ["1", "1", "[1].tap { it << it }"] => "gives 1, but the example says [1, [...]]",
-      ["1", "1", "Class.new { def inspect = raise }.new"] => "gives 1, but the example says #<#<Class>>",
       ["exit", "1", "1"] => "could not calculate this example (SystemExit: exit)",
       ["raise(NotImplementedError)", "1", "1"] => "could not calculate this example (NotImplementedError: NotImplementedError)",
       ["b = ->(c) { b.(c) + 1 }; b.(1)", "1", "1"] => "could not calculate this example (SystemStackError: stack level too deep)"

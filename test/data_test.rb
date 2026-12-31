@@ -857,11 +857,10 @@ class DataTest < Minitest::Test
   # reads it.
   def test_no_value_of_a_spec_ends_the_document
     ['[].tap { it << it }', '{}.tap { it[:a] = it }', '4000.times.inject(1) { |all, _| [all] }',
-     '4000.times.inject(1) { |all, _| { a: all } }', '"abc".dup.force_encoding("Emacs-Mule")', 'Class.new { def inspect = raise("no") }.new',
-     'Class.new { def inspect = 5 }.new'].each do |written|
+     '4000.times.inject(1) { |all, _| { a: all } }', '"abc".dup.force_encoding("Emacs-Mule")', "Float::NAN"].each do |written|
       more = "setting :rate, \"what a day costs\", default: #{written}\n"
-      more += "rule :price, \"what it costs\", source: #{written} do\n  formula ->(a:) { 1 }\n  example a: #{written}, " \
-              "gives: 1\nend\n" unless written.include?("Class.new")
+      more += "rule :price, \"what it costs\", source: #{written} do\n  formula ->(a:) { 1 }\n  example a: [#{written}], " \
+              "gives: 1\nend\n"
       made, rate, clerk = in_a_directory("main.rb" => SHOP + more) do |dir|
         book = Vademecum.load(dir)
         [book.data, book.about(:rate), book.about(:clerk)]
@@ -878,7 +877,7 @@ class DataTest < Minitest::Test
   # In a free value an object is always a tag: one key, which says what the value is.
   def test_an_object_in_a_free_value_is_a_tag_with_one_key
     data = shop(<<~'SPEC')
-      setting :a, "a", default: { name: "days", till: [1r, { 2 => :x }], 1 => Object.new }
+      setting :a, "a", default: { name: "days", till: [1r, { 2 => :x }], 1 => Float::INFINITY }
       rule :price, "what it costs" do
         formula ->(of:, at:) { 1 }
         example of: { name: "days" }, at: 0.5r, gives: 1
@@ -897,7 +896,7 @@ class DataTest < Minitest::Test
     assert_equal [["hash"], ["name"], ["rational"], ["ruby"]], seen.uniq.sort
   end
 
-  # Two runs print one document: nothing in it is an address in memory.
+  # What a formula gives may be any object, and an error shows it: nothing in it is an address in memory.
   def test_an_object_without_a_text_of_its_own_is_its_class
     plain = Class.new { def initialize = @a = 1 }
     held  = Struct.new(:a)
@@ -911,12 +910,12 @@ class DataTest < Minitest::Test
   # Whichever way an object refuses, also one that is no StandardError, or that would end the program without a word.
   def test_an_object_that_refuses_to_show_itself_is_its_class
     ['raise("no")', "raise(NotImplementedError)", "raise(LoadError)", "exit", "abort", "inspect"].each do |refusal|
-      made = begin
-        shop("setting :rate, \"what a day costs\", default: Class.new { def inspect = #{refusal} }.new\n")
-      rescue SystemExit, ScriptError => error
-        flunk "#{refusal}: #{error.class}"
+      odd = "Class.new { def inspect = #{refusal} }.new"
+      { "setting :rate, \"what a day costs\", default: #{odd}\n" => "holds #<#<Class>>, an object of Ruby",
+        "rule :x, \"x\" do\n  formula ->(a:) { #{odd} }\n  example a: 1, gives: 1\nend\n" => "gives #<#<Class>>, but" }
+        .each do |more, said|
+        assert_includes assert_raises(Vademecum::Error, refusal) { shop(more) }.message, said
       end
-      assert_equal({ "ruby" => "#<#<Class>>" }, made["settings"].first["default"], refusal)
     end
   end
 

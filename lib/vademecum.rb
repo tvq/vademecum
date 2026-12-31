@@ -37,7 +37,8 @@ module Vademecum
   MARKS   = { draft: "not agreed with the owner yet; the system does not do it",
               in_progress: "agreed, the owner said to build it; the system does not do it yet" }.freeze
   FREE    = %i[kinds states example].freeze   # their other keywords are values or inputs, not options
-  LOOSE   = { setting: %i[default], rule: %i[source] }.freeze   # options whose value may be anything Ruby has
+  LOOSE   = { setting: %i[default], rule: %i[source] }.freeze   # options whose value may be of any of these kinds:
+  PLAIN   = [NilClass, TrueClass, FalseClass, Symbol, String, Integer, Float, Rational, Array, Hash].freeze
   FIXED   = %i[creator own].freeze            # condition words that are not names of the spec
   GEMS    = %i[gem gem_original_require].freeze   # what RubyGems adds to Ruby's own, where it is loaded
   # The libraries of Ruby's own that the tool uses, Prism apart; digest/sha2 is loaded by digest, when it is needed.
@@ -156,12 +157,19 @@ module Vademecum
     def atoms(value)
       left, entered, found = [value], {}.compare_by_identity, []
       until left.empty?
-        case (given = left.shift)
-        when Array, Hash then (entered[given] = true) && left.unshift(*given.to_a) unless entered.key?(given)
-        else found << given
+        given = left.shift
+        if !((Array === given || Hash === given) && plain?(given)) then found << given
+        elsif !entered.key?(given) then (entered[given] = true) && left.unshift(*given.to_a)
         end
       end
       found
+    end
+
+    # Is it of the kinds that a statement is made of and data has a form for (Plain.value), and nothing more: no object
+    # of a class made from one of them, nor one with methods of its own, which could do anything when it is compared?
+    def plain?(value)
+      PLAIN.include?(Kernel.instance_method(:class).bind_call(value)) &&
+        Kernel.instance_method(:singleton_methods).bind_call(value).empty?
     end
 
     def either(them) = [*them[..-3], them.last(2).join(" or ")].join(", ")   # "a, b or c"
@@ -199,6 +207,9 @@ module Vademecum
 
     # A value as it reads in a spec. around are the lists it stands in: one that stands in itself, or too deep, is cut.
     def literal(value, around = [])
+      return Plain.shown(value) { Plain.faceless?(value) ? Plain.kind(value) : value.inspect } unless
+        plain?(value) || Proc === value
+
       case value
       when Rational then "#{value.denominator == 1 ? value.numerator : value.to_f}r"
       when Proc     then "->(…) { … }"
@@ -206,8 +217,7 @@ module Vademecum
         return "[...]" if around.size == Plain::DEPTH || around.any? { it.equal?(value) }
 
         "[#{value.map { literal(it, [*around, value]) }.join(", ")}]"
-      when String, Symbol then value.inspect
-      else Plain.shown(value) { Plain.faceless?(value) ? Plain.kind(value) : value.inspect }
+      else value.inspect
       end
     end
 
@@ -439,39 +449,39 @@ module Vademecum
       end
 
       # An argument is any expression of Ruby. What a statement says is made of names, sentences, numbers, and lists and
-      # { … } of them; anything else, and a list without an end, stops here, before a check reads or shows it. The
-      # values that are free (LOOSE, the inputs of an example) may be anything.
+      # { … } of them, and data has a form for each; anything else stops here, before a check reads or shows it. So does
+      # a list without an end, but not in the values that are free (LOOSE, the inputs of an example).
       def plain!(word, args, opts, here)
-        [[word, [args, opts.keys]], *opts].each do |said, value|
-          foreign = atoms(value).find { (String === it || Symbol === it) && !utf8?(it) } or next
-          raise Error, "#{here}: #{said}: holds #{literal(foreign)}, which is no text in UTF-8; names and sentences " \
-                       "are written in UTF-8"
+        free = word == :example ? opts.keys - REASONS : LOOSE.fetch(word, [])
+        [[word, args], [word, opts.keys], *opts].each do |said, value|
+          wrong = atoms(value).filter_map { foreign(it, code: word == :formula) }.first ||
+                  (endless(value) unless free.include?(said))
+          raise Error, "#{here}: #{said}: holds #{wrong}" if wrong
         end
-        checked = word == :example ? opts.slice(*REASONS) : opts.except(*LOOSE.fetch(word, []))
-        [[word, args], *checked].each do |said, value|
-          wrong = odd(value, code: word == :formula) or next
-          raise Error, "#{here}: #{said}: holds #{wrong}"
-        end
+      end
+
+      # Why something in a value is no name, sentence or number of a spec, in words, or nil when it is one.
+      def foreign(value, code: false)
+        return if code && Proc === value
+        return "#{literal(value)}, an object of Ruby; a statement is made of names, sentences, numbers and lists of " \
+               "them" unless plain?(value)
+        return if !(String === value || Symbol === value) || utf8?(value)
+
+        "#{literal(value)}, which is no text in UTF-8; names and sentences are written in UTF-8"
       end
 
       # A text in another encoding counts too where it holds nothing but ASCII: it is the same text.
       def utf8?(text) = text.encoding == Encoding::UTF_8 ? text.to_s.valid_encoding? : text.to_s.ascii_only?
 
-      # What in a value is none of these, in words, or nil. around are the lists and hashes it stands in.
-      def odd(value, around = [], code: false)
-        case value
-        when nil, true, false, Symbol, String, Numeric then nil
-        when Array, Hash
-          return "a #{value.is_a?(Hash) ? "{ … }" : "list"} that holds itself, so it has no end" if
-            around.any? { it.equal?(value) }
-          return "lists too deep in one another (more than #{Plain::DEPTH})" if around.size == Plain::DEPTH
+      # Why a value has no end, in words, or nil. around are the lists and hashes it stands in.
+      def endless(value, around = [])
+        return unless Array === value || Hash === value
+        return "a #{Hash === value ? "{ … }" : "list"} that holds itself, so it has no end" if
+          around.any? { it.equal?(value) }
+        return "lists too deep in one another (more than #{Plain::DEPTH})" if around.size == Plain::DEPTH
 
-          value.to_a.each { |held| odd(held, [*around, value], code:)&.then { return it } }
-          nil
-        when ->(given) { code && Proc === given } then nil
-        else "#{literal(value)}, an object of Ruby; a statement is made of names, sentences, numbers and " \
-             "lists of them"
-        end
+        value.to_a.each { |held| endless(held, [*around, value])&.then { return it } }
+        nil
       end
 
       # The answers a question may carry, neither of them a statement: recommended:, the answer the agent would choose,
