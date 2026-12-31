@@ -6,7 +6,8 @@ module Vademecum
   # drawing shows is worked out once (scene_of, legs_of, life_of, chart_of, grid) and only then written as Mermaid;
   # sketch.rb writes the same as plain text. A name or a sentence of the spec goes into Mermaid only through ident (an
   # id), inert or mermaid (a label), so that it stands in a picture as text and starts nothing there; into the Markdown
-  # around the pictures only through flat (a heading or a line) or cell (a table), so that it stays where it is put.
+  # around the pictures only through flat (a heading or a line) or cell (a table, a code span), so that it stays where
+  # it is put.
   class Book
     DRAWINGS = %i[scenario states map].freeze
     SHOWN    = 5   # effects listed under one step of a drawn scenario
@@ -74,7 +75,7 @@ module Vademecum
       end
 
       # One step: the request, the calls to outside services, and what follows. A long list of effects is cut after
-      # SHOWN lines, those of the scenario's own area first; `scenario NAME` prints all of them.
+      # SHOWN lines, those of the scenario's own area first; the rest is kept for the text under the drawing (left_out).
       def exchange(step, scenario)
         who, action = step.args
         unless action.is_a?(Symbol)
@@ -265,7 +266,7 @@ module Vademecum
         goal    = ->(line) { "As #{flat(line.args[1])}: #{flat(line.text)}" }
         stories = lines(:scenario).group_by(&:area).flat_map do |area, found|
           ["### #{flat(area || "across areas")}", "",
-           *found.flat_map { ["#### #{flat(it.name)}", "", goal.(it), "", *fence.(sequence(it))] }]
+           *found.flat_map { ["#### #{flat(it.name)}", "", goal.(it), "", *fence.(sequence(it)), *left_out(it)] }]
         end
         trips = lines(:journey).flat_map { ["### #{flat(it.name)}", "", goal.(it), "", *fence.(strip(it))] }
         ["# #{flat(product.name)}: diagrams", "",
@@ -277,6 +278,15 @@ module Vademecum
          *(["## States", "", *living.flat_map { ["### #{flat(it.name)}", "", *fence.(life(it))] }] if living.any?),
          "## Scenarios", "", *stories,
          *(["## Journeys", "", *trips] if trips.any?)].join("\n")
+      end
+
+      # Under the drawing of a scenario: for each step whose note is cut, the effects it leaves out, as the story words
+      # them.
+      def left_out(scenario)
+        scene_of(scenario).steps.each.with_index(1).reject { |step, _| step.rest.empty? }.flat_map do |step, i|
+          ["The drawing leaves out #{step.more} effect#{"s" unless step.more == 1} of step #{i} " \
+           "(`#{cell(step.action)}`):", "", *step.rest.map { "- #{flat(it)}" }, ""]
+        end
       end
 
       # Text on one line of Markdown: each line break, with the space around it, as one space.

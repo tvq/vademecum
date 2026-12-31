@@ -428,6 +428,83 @@ class DrawTest < Minitest::Test
                   "## Journeys", "### visit # HACK", "As buyer # HACK: to come # HACK"], prose
   end
 
+  # Under a scenario, the effects its notes leave out: a step that leaves out none, a step outside the system and
+  # a call have no list, and the scenario's own area has its effects in the note first, wherever they are written.
+  def test_the_document_lists_what_a_drawing_leaves_out
+    book = tiny(<<~'SPEC', <<~'AREA')
+      product :shop, "a shop"
+      actor :buyer, "who buys"
+      external :bank, "moves money"
+      define :order, "what was bought" do
+        states :open, :paid
+      end
+      action :pay, "to pay", changes: :order, from: :open, to: :paid, by: :buyer do
+        effect "one"
+        effect "two"
+        effect "the bank is told", via: :bank
+        effect "three"
+        effect "four"
+        effect "five\n# HACK | a", if: "the till\n- is open", because: "the law\r\n# asks"
+        effect "- six\n\n  - HACK\u2028## HACK", about: :order
+      end
+      action :look, "to look", reads: :order, by: :buyer do
+        %w[a b c d e f].each { effect it }
+      end
+    SPEC
+      area :till, "where orders are paid"
+      effect :pay, "of the till"
+      scenario :checkout, :buyer, "to buy" do
+        step :buyer, "walks in"
+        step :buyer, :pay
+        step :buyer, :look
+      end
+      scenario :leave, :buyer, "to leave" do
+        step :buyer, "walks out"
+      end
+    AREA
+    after = book.draw[/^## Scenarios$.*/m].gsub(/^```mermaid\n.*?^```$/m, "(drawing)")
+    assert_equal <<~TEXT, "#{after}\n"
+      ## Scenarios
+
+      ### till
+
+      #### checkout
+
+      As buyer: to buy
+
+      (drawing)
+
+      The drawing leaves out 2 effects of step 2 (`pay`):
+
+      - five # HACK | a (if the till - is open); because the law # asks
+      - - six - HACK ## HACK; about :order
+
+      The drawing leaves out 1 effect of step 3 (`look`):
+
+      - f
+
+      #### leave
+
+      As buyer: to leave
+
+      (drawing)
+
+    TEXT
+    refute_includes book.draw(:scenario, :checkout), "leaves out"
+  end
+
+  def test_the_documents_of_the_examples_list_what_their_drawings_leave_out
+    list  = /^The drawing leaves out (\d+) effects of step (\d+) \(`(\w+)`\):\n\n((?:- .*\n)+)\n/
+    found = CAMPFIRE.draw.split(/^#### /).drop(1).flat_map do |part|
+      part.scan(list).map do |count, step, action, items|
+        [part[/\w+/].to_sym, step.to_i, action, count.to_i, items.lines.size]
+      end
+    end
+    assert_equal [[:ask_bot, 1], [:bot_joins_the_team, 2], [:bot_joins_the_team, 3], [:bot_reports, 1],
+                  [:get_notified, 1], [:post_message, 1]].map { [*it, "post", 10, 10] }, found.sort
+    refute_includes BOOKS.last.draw, "The drawing leaves out"
+  end
+
   def test_a_sentence_cannot_break_a_diagram
     drawn = tiny(<<~SPEC).draw(:scenario, :checkout)
       product :shop, "a shop"

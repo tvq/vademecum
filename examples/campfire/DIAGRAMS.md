@@ -157,6 +157,19 @@ sequenceDiagram
   Note over p_bot: replies to the webhook with text or a file
 ```
 
+The drawing leaves out 10 effects of step 1 (`post`):
+
+- the refusal gives the largest allowed size (if the attached file is larger than the set limit)
+- an image gets a thumbnail, and a video gets a preview frame and a version for playing
+- a file that cannot be read as an image or a video is posted without a preview; because a file that could not be decoded is still a message
+- the content “/play name” shows as a sound to play, if such a sound exists
+- only the link remains (if the page does not answer in time or gives no data)
+- marks the room as unread for members who are not present, except the author and those who have it invisible
+- no push goes to the author or to anyone who is present in the room
+- only an active user gets a push
+- the notification shows the author and the start of the message
+- the notification also shows the room's name (unless it is a direct conversation)
+
 #### bot_reports
 
 As bot: to tell people in a room about something from another system
@@ -173,6 +186,19 @@ sequenceDiagram
   p_campfire->>p_push_service: a member with involvement “mentions” gets a<br/>push when the message mentions them
   Note right of p_campfire: • the system sends the content, the author and<br/>the room to the webhook of the bot the<br/>message mentions<br/>• in a direct conversation with a bot, the<br/>system calls its webhook on every message<br/>• a message from the bot itself does not call<br/>the webhook<br/>• from there on, a bot's message works like a<br/>human's message<br/>• appears at once for everyone who has the<br/>room open<br/>… and 10 more: about post
 ```
+
+The drawing leaves out 10 effects of step 1 (`post`):
+
+- the refusal gives the largest allowed size (if the attached file is larger than the set limit)
+- an image gets a thumbnail, and a video gets a preview frame and a version for playing
+- a file that cannot be read as an image or a video is posted without a preview; because a file that could not be decoded is still a message
+- the content “/play name” shows as a sound to play, if such a sound exists
+- only the link remains (if the page does not answer in time or gives no data)
+- marks the room as unread for members who are not present, except the author and those who have it invisible
+- no push goes to the author or to anyone who is present in the room
+- only an active user gets a push
+- the notification shows the author and the start of the message
+- the notification also shows the room's name (unless it is a direct conversation)
 
 ### conversation
 
@@ -206,6 +232,19 @@ sequenceDiagram
   p_campfire->>p_push_service: a member with involvement “mentions” gets a<br/>push when the message mentions them
   Note right of p_campfire: • appears at once for everyone who has the<br/>room open<br/>• the refusal gives the largest allowed size<br/>(if the attached file is larger than the set<br/>limit)<br/>• an image gets a thumbnail, and a video gets<br/>a preview frame and a version for playing<br/>• a file that cannot be read as an image or a<br/>video is posted without a preview<br/>• the content “/play name” shows as a sound to<br/>play, if such a sound exists<br/>… and 10 more: about post
 ```
+
+The drawing leaves out 10 effects of step 1 (`post`):
+
+- only the link remains (if the page does not answer in time or gives no data)
+- the system sends the content, the author and the room to the webhook of the bot the message mentions
+- in a direct conversation with a bot, the system calls its webhook on every message
+- a message from the bot itself does not call the webhook
+- from there on, a bot's message works like a human's message
+- marks the room as unread for members who are not present, except the author and those who have it invisible
+- no push goes to the author or to anyone who is present in the room
+- only an active user gets a push
+- the notification shows the author and the start of the message
+- the notification also shows the room's name (unless it is a direct conversation)
 
 #### boost_message
 
@@ -330,6 +369,19 @@ sequenceDiagram
   Note right of p_campfire: • clears the unread mark<br/>• shows the latest messages<br/>• shows the conversation around that message<br/>(if they come in from a link to a specific<br/>message)
 ```
 
+The drawing leaves out 10 effects of step 1 (`post`):
+
+- appears at once for everyone who has the room open
+- the refusal gives the largest allowed size (if the attached file is larger than the set limit)
+- an image gets a thumbnail, and a video gets a preview frame and a version for playing
+- a file that cannot be read as an image or a video is posted without a preview; because a file that could not be decoded is still a message
+- the content “/play name” shows as a sound to play, if such a sound exists
+- only the link remains (if the page does not answer in time or gives no data)
+- the system sends the content, the author and the room to the webhook of the bot the message mentions
+- in a direct conversation with a bot, the system calls its webhook on every message
+- a message from the bot itself does not call the webhook
+- from there on, a bot's message works like a human's message
+
 ### rooms
 
 #### create_open_room
@@ -448,6 +500,32 @@ sequenceDiagram
   p_campfire->>p_push_service: a member with involvement “mentions” gets a<br/>push when the message mentions them
   Note right of p_campfire: • appears at once for everyone who has the<br/>room open<br/>• the refusal gives the largest allowed size<br/>(if the attached file is larger than the set<br/>limit)<br/>• an image gets a thumbnail, and a video gets<br/>a preview frame and a version for playing<br/>• a file that cannot be read as an image or a<br/>video is posted without a preview<br/>• the content “/play name” shows as a sound to<br/>play, if such a sound exists<br/>… and 10 more: about post
 ```
+
+The drawing leaves out 10 effects of step 2 (`post`):
+
+- only the link remains (if the page does not answer in time or gives no data)
+- the system sends the content, the author and the room to the webhook of the bot the message mentions
+- in a direct conversation with a bot, the system calls its webhook on every message
+- a message from the bot itself does not call the webhook
+- from there on, a bot's message works like a human's message
+- marks the room as unread for members who are not present, except the author and those who have it invisible
+- no push goes to the author or to anyone who is present in the room
+- only an active user gets a push
+- the notification shows the author and the start of the message
+- the notification also shows the room's name (unless it is a direct conversation)
+
+The drawing leaves out 10 effects of step 3 (`post`):
+
+- only the link remains (if the page does not answer in time or gives no data)
+- the system sends the content, the author and the room to the webhook of the bot the message mentions
+- in a direct conversation with a bot, the system calls its webhook on every message
+- a message from the bot itself does not call the webhook
+- from there on, a bot's message works like a human's message
+- marks the room as unread for members who are not present, except the author and those who have it invisible
+- no push goes to the author or to anyone who is present in the room
+- only an active user gets a push
+- the notification shows the author and the start of the message
+- the notification also shows the room's name (unless it is a direct conversation)
 
 #### remove_someone_harmful
 
