@@ -52,6 +52,7 @@ module Vademecum
   TURNS   = "\u202a-\u202e\u2066-\u2069"
   # The control characters: a line feed and a carriage return, which end a line of an answer on the page, are none.
   CONTROL = /[[:cntrl:]&&[^\n\r]]/
+  UNSEEN  = /\p{Default_Ignorable_Code_Point}/   # what shows as nothing: a zero-width space or joiner, a soft hyphen
   FIXED   = %i[creator own].freeze            # condition words that are not names of the spec
   GEMS    = %i[gem gem_original_require].freeze   # what RubyGems adds to Ruby's own, where it is loaded
   # The libraries of Ruby's own that the tool uses, Prism apart; digest/sha2 is loaded by digest, when it is needed.
@@ -627,8 +628,11 @@ module Vademecum
         return "#{literal(value)}, which is no text in UTF-8; names and sentences are written in UTF-8" unless
           utf8?(value)
 
-        "#{literal(value)}, a name with nothing in it" if Symbol === value && !sentence?(value.name)
+        ":#{value.name.dump}, a name with nothing in it" if Symbol === value && !seen?(value.name)
       end
+
+      # Does a text hold a character that is seen where it is shown (legible)?
+      def seen?(text) = legible(text).gsub(UNSEEN, "").match?(/[^[:space:]]/)
 
       # A text in another encoding counts too where it holds nothing but ASCII: it is the same text.
       def utf8?(text) = text.encoding == Encoding::UTF_8 ? text.to_s.valid_encoding? : text.to_s.ascii_only?

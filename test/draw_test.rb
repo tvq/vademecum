@@ -1369,25 +1369,25 @@ class DrawTest < Minitest::Test
     ["\u200e", "\u200f", "\u061c"].each { assert_includes shown.(it), "to come#{it}in", it.dump }
   end
 
-  # A name or a sentence of nothing but such characters leaves nothing to show, and at an empty label Mermaid fails on
-  # the whole picture: a word joiner stands there.
+  # A sentence of nothing but such characters leaves nothing to show, and at an empty label Mermaid fails on the whole
+  # picture: a word joiner stands there. A name of nothing else does not load.
   def test_a_text_of_nothing_that_is_seen_leaves_no_label_empty
     ["\u202e", "\u0001"].each do |unseen|
       said  = "#{unseen}\u2066"
       drawn = every_drawing(tiny(<<~SPEC))
-        product :shop, "a shop"
-        actor :"#{unseen}", "somebody who buys"
-        define :order, "what was bought", of: :"#{unseen}" do
-          states :"#{said}", :paid
+        product :shop, "#{said}"
+        actor :buyer, "#{unseen}"
+        define :order, "#{said}", of: :buyer do
+          states open: "#{unseen}", paid: "#{said}"
         end
-        action :"#{said}#{unseen}", "#{unseen}", changes: :order, from: :"#{said}", to: :paid, by: :"#{unseen}" do
+        action :pay, "#{unseen}", changes: :order, from: :open, to: :paid, by: :buyer do
           effect "#{unseen}"
         end
-        scenario :look, :"#{unseen}", "to look" do
-          step :"#{unseen}", :"#{said}#{unseen}"
-          step :"#{unseen}", "#{unseen}"
+        scenario :look, :buyer, "#{said}" do
+          step :buyer, :pay
+          step :buyer, "#{unseen}"
         end
-        journey :visit, :"#{unseen}", "to come", through: [:look]
+        journey :visit, :buyer, "#{unseen}", through: [:look]
       SPEC
       drawn.each do |text|
         assert_inert text

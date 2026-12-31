@@ -772,12 +772,16 @@ class NegativeControlsTest < Minitest::Test
       "define :x, \"x\", in: %s" => [11, "in"], "action :x, \"x\", on: :sale, by: [:clerk, %s]" => [11, "by"],
       "setting :x, \"x\", default: [1, %s]" => [11, "default"], "question \"x?\", about: %s" => [11, "about"],
       "define :x, \"x\" do\n  kinds a: \"a\", %s => \"b\"\nend" => [12, "kinds"] }.each do |statement, (line, said)|
-      [':""', ':" "', ':"\u00a0\n"'].each do |blank|
+      [':""', ':" "', ':"\u00a0\n"', ':"\u202e"', ':"\u2066 \u2069"', ':"\e\u0000"', ':"\u200b"', ':"\u200d\u2060\ufeff\u00ad"',
+       ':"\u200f\u061c"', ':"\u3164"'].each do |blank|
         found = mistakes("#{SHOP}#{format(statement, blank)}\n")
         assert_equal 1, found.size, found.inspect
-        assert_match(/\As\.rb:#{line}: #{said}: holds :"[^"]*", a name with nothing in it\z/, found.first, statement)
+        assert_match(/\As\.rb:#{line}: #{said}: holds :"[ -~&&[^"]]*", a name with nothing in it\z/, found.first, statement)
       end
     end
+    assert_equal ["s.rb:11: define: holds :\"\\u200B\\u202E\", a name with nothing in it"],
+                 mistakes("#{SHOP}define :\"\\u200b\\u202e\", \"x\"\n"), "what cannot be seen is said as Ruby writes it"
+    ['a\u202e', '\u200bż', '\u0645\u200c\u0645', '.'].each { assert loads("#{SHOP}define :\"#{it}\", \"x\"\n"), it }
   end
 
   # A name twice in one list says nothing the first time did not. A journey is another matter: it may go through one
