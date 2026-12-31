@@ -1204,6 +1204,63 @@ class NegativeControlsTest < Minitest::Test
                            "of a feature or this flag. |"
   end
 
+  # Conditions about one other thing hold of that thing together: it has one state of its life, one kind and one value
+  # of a feature, as the thing of the action has.
+  def test_conditions_on_another_thing_that_can_never_hold_at_once_are_refused
+    box = <<~'SPEC'
+      define :box, "a box", of: :clerk do
+        kinds :small, :big
+        states :shut, :open_box, :gone
+        states :look, "its look", :plain, :gilt
+        flag :late, "late"
+      end
+      define :jar, "a jar" do
+        states :full, :empty
+      end
+    SPEC
+    state, kind = ":box is in one of its states at a time", ":box is of one of its kinds at a time"
+    never = { "if: [{ box: :shut }, { box: :gone }]" =>
+                "if: {box: :shut} and {box: :gone} can never hold at once: #{state}",
+              "if: [{ box: :small }, \"x\", { box: :late }, { box: :big }]" =>
+                "if: {box: :small} and {box: :big} can never hold at once: #{kind}",
+              "if: [{ box: :plain }, { box: :gilt }]" =>
+                "if: {box: :plain} and {box: :gilt} can never hold at once: :box has one value of :look at a time",
+              "if: [{ box: [:shut, :open_box] }, { box: :gone }]" =>
+                "if: {box: [:shut, :open_box]} and {box: :gone} can never hold at once: #{state}",
+              "if: [{ box: [:shut, :gone] }, { box: [:shut, :open_box] }, { box: [:gone, :open_box] }]" =>
+                "if: {box: [:shut, :gone]}, {box: [:shut, :open_box]} and {box: [:gone, :open_box]} can never hold " \
+                "at once: #{state}",
+              "if: [{ box: :shut, jar: :full }, { box: :gone }]" =>
+                "if: {box: :shut} and {box: :gone} can never hold at once: #{state}",
+              "unless: [{ box: :shut }, { box: :gone }]" =>
+                "unless: {box: :shut} and {box: :gone} can never hold at once: #{state}",
+              "if: { box: :shut }, unless: { box: :shut }" =>
+                "if: and unless: both say {box: :shut}, so this can never hold",
+              "if: { box: :shut, jar: :full }, unless: { box: :shut }" =>
+                "unless: {box: :shut} holds whenever if: does, so this can never hold",
+              "if: { box: :shut }, unless: { box: [:shut, :gone] }" =>
+                "unless: {box: [:shut, :gone]} holds whenever if: does, so this can never hold",
+              "if: [:open, { box: :shut }, { jar: :full }], unless: [{ box: :shut, jar: :full }, :open]" =>
+                "unless: {box: :shut, jar: :full} and :open hold whenever if: does, so this can never hold" }
+    fine  = ["if: [{ box: :shut }, { jar: :full }]", "if: { box: [:shut, :gone] }",
+             "if: [{ box: :shut }, { box: :small }, { box: :gilt }, { box: :late }]",
+             "if: [{ box: [:shut, :gone] }, { box: [:gone, :open_box] }]", "if: [{ box: [:shut, :small] }, { box: :gone }]",
+             "if: [{ box: [:shut, :late] }, { box: :gone }]",
+             "if: { box: [:shut, :gone] }, unless: { box: :shut }", "if: { box: :shut }, unless: { box: :shut, jar: :full }",
+             "if: { box: :shut }, unless: [{ box: :shut }, :open]"]
+    { "action :x, \"x\", on: :sale, by: :clerk, %s" => 20, "action :x, \"x\", on: :sale do\n  allow :clerk, %s\nend" => 21,
+      "action :x, \"x\", on: :sale, by: :clerk do\n  never %s\nend" => 21,
+      "action :x, \"x\", on: :sale, by: :clerk do\n  effect \"y\", %s\nend" => 21 }.each do |statement, at|
+      never.each { |held, said| assert_equal ["s.rb:#{at}: #{said}"], mistakes("#{SHOP}#{box}#{format(statement, held)}\n"), held }
+      fine.each { |held| assert loads("#{SHOP}#{box}#{format(statement, held)}\n"), held }
+    end
+    # The line that lists the values, or a value itself, is refused: that alone is said.
+    wrong = "action :x, \"x\", on: :sale, by: :clerk, if: [{ box: :shut }, { box: :goone }]\n"
+    assert_match(/\As\.rb:20: :goone is not /, mistakes(SHOP + box + wrong).then { |all| all.one? ? all.first : all.inspect })
+    broken = box.sub("states :shut", "states 5, :shut")
+    assert_equal 1, mistakes("#{SHOP}#{broken}action :x, \"x\", on: :sale, by: :clerk, if: [{ box: :shut }, { box: :gone }]\n").size
+  end
+
   # A word that takes any number of values by position would drop one that is extra or in the wrong place.
   def test_no_value_given_by_position_is_dropped
     step = "scenario :x, :clerk, \"x\" do\n  step %s\nend\n"

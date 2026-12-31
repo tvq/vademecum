@@ -623,7 +623,7 @@ module Vademecum
           next [formless(line, option, given)] if Vademecum.nothing?(given)
 
           Vademecum.list(given).flat_map { condition(line, option, it, entity) } +
-            never_at_once(line, option, entity)
+            never_at_once(line, option, entity) + never_of_another(line, option)
         end + undone(line)
       end
 
@@ -641,12 +641,36 @@ module Vademecum
       # values of one feature.
       def never_at_once(line, option, entity)
         families(entity, Vademecum.list(line.opts[option])).select { |_, them| them.size > 1 }.map do |list, them|
-          one = { kind: "is of one of its kinds", state: "is in one of its states",
-                  value: "has one value of :#{list.name}" }.fetch(them.first.sort)
-          "#{line.at}: #{option}: #{together(them.map { ":#{it.name}" })} can never hold at once: :#{entity} #{one} " \
-            "at a time"
+          exclusive(line, option, them.map { ":#{it.name}" }, entity, list)
         end
       end
+
+      # The same of conditions on another thing, each of which names one value or a choice of them: all of one line of
+      # that thing, and none that every one of the conditions leaves.
+      def never_of_another(line, option)
+        parts(line.opts[option]).group_by(&:first).flat_map do |other, all|
+          choices = all.map { [families(other, _2), _2] }.select do |found, given|
+            found.one? && found.values.first.size == given.size
+          end
+          choices.group_by { |found, _| found.keys.first }.filter_map do |list, them|
+            given = them.map(&:last)
+            next if given.reduce(:&).any?
+
+            said = given.map { Vademecum.literal({ other => it.one? ? it.first : it }) }
+            exclusive(line, option, said, other, list)
+          end
+        end
+      end
+
+      def exclusive(line, option, said, entity, list)
+        one = if list.word == :kinds then "is of one of its kinds"
+              else life?(list) ? "is in one of its states" : "has one value of :#{list.name}"
+              end
+        "#{line.at}: #{option}: #{together(said)} can never hold at once: :#{entity} #{one} at a time"
+      end
+
+      # The conditions on other things under if: or unless:, one by one: the thing and the values it may have.
+      def parts(given) = Vademecum.list(given).grep(Hash).flat_map(&:to_a).map { [_1, Vademecum.list(_2)] }
 
       # A list in to: of an effect is a choice, and there is none between a state and a value of a feature, nor between
       # two features: a thing has one of each.
@@ -663,13 +687,26 @@ module Vademecum
          "values of one feature"]
       end
 
-      # unless: holds when all its conditions do; where if: asks for all of them, it takes away every case.
+      # unless: holds when all its conditions do; where if: asks for all of them, it takes away every case. One on
+      # another thing holds too where if: leaves that thing fewer values.
       def undone(line)
         ifs, unlesses = line.opts.values_at(:if, :unless).map { Vademecum.list(it) }
-        return [] if unlesses.empty? || (unlesses - ifs).any?
+        return [] if unlesses.empty? || unlesses.any? { !follows?(it, ifs) }
 
-        ["#{line.at}: if: and unless: both say #{together(unlesses.map { Vademecum.literal(it) })}, so this can " \
-         "never hold"]
+        said = together(unlesses.map { Vademecum.literal(it) })
+        why  = if (unlesses - ifs).empty? then "if: and unless: both say #{said}"
+               else "unless: #{said} #{unlesses.one? ? "holds" : "hold"} whenever if: does"
+               end
+        ["#{line.at}: #{why}, so this can never hold"]
+      end
+
+      # Does a condition hold whenever all these do?
+      def follows?(condition, ifs)
+        return true if ifs.include?(condition)
+
+        Hash === condition && condition.any? && parts(condition).all? do |other, values|
+          parts(ifs).any? { |one, given| one == other && given.any? && (given - values).empty? }
+        end
       end
 
       # What is none of the forms of a condition: nobody could check the names in it, nor say it in an answer.
