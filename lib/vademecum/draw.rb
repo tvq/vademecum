@@ -35,8 +35,9 @@ module Vademecum
     # it calls, and its steps.
     Scene = Data.define(:people, :system, :outside, :steps)
     # One step: who takes it; the action, nil for a step outside the system; what the arrow says, or the step's own
-    # words; the outside service the action goes through; the calls to outside services, [service, what it is told];
-    # the first SHOWN of the other effects; the rest of them, in the same order and in the words of the story.
+    # words; the outside service the action goes through; the calls to outside services, [service, the effect];
+    # the first SHOWN of the other effects; the rest of them, in the same order. Every effect is in the words of the
+    # story.
     Exchange = Data.define(:who, :action, :text, :via, :calls, :said, :rest) do
       def more = rest.size
     end
@@ -98,8 +99,9 @@ module Vademecum
         Scene.new(people:, system: lines(:product).first.name, outside:, steps:)
       end
 
-      # One step: the request, the calls to outside services, and what follows. A long list of effects is cut after
-      # SHOWN lines, those of the scenario's own area first; the rest is kept for the text under the drawing (left_out).
+      # One step: the request, the calls to outside services, and what follows, each effect in the words of the story
+      # (outcome): when, why and about what. A long list of effects is cut after SHOWN lines, those of the scenario's
+      # own area first; the rest is kept for the text under the drawing (left_out).
       def exchange(step, scenario)
         who, action = step.args
         unless action.is_a?(Symbol)
@@ -108,12 +110,12 @@ module Vademecum
 
         doing = intro(action)
         kind  = step.opts[:if] && " (#{Vademecum.list(step.opts[:if]).join(", ")})"
-        told  = ->(effect) { "#{effect.text}#{when_text(effect, doing)}" }
+        told  = ->(effect) { outcome(effect, doing) }
         calls, said = follows(step).partition { it.opts[:via] }
         said  = said.sort_by.with_index { |effect, i| [effect.area == scenario.area && !effect.within ? 0 : 1, i] }
         Exchange.new(who:, action:, text: "#{action}#{kind}: #{doing.text}#{" — #{step.text}" if step.text}",
                      via: doing.opts[:via], calls: calls.map { [it.opts[:via], told.(it)] },
-                     said: said.first(SHOWN).map(&told), rest: said.drop(SHOWN).map { outcome(it, doing) })
+                     said: said.first(SHOWN).map(&told), rest: said.drop(SHOWN).map(&told))
       end
 
       # A journey: its scenarios in order, each with its steps as [who, what, action or nil outside the system].

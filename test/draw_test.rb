@@ -45,8 +45,11 @@ class DrawTest < Minitest::Test
            changes: :"order;\u2028classDef x fill:red", from: :"open\n  [*] --> s_x", to: :"</pre>",
            by: :"buyer\n  click p_buyer href \"https://e.x/b\"", via: :"bank%%{init: {\"theme\": \"dark\"}}%%" do
       effect "a receipt <a href=https://e.x/e>e</a>;\n  click p_x href", via: :"bank%%{init: {\"theme\": \"dark\"}}%%"
-      effect "the order is paid %%{init: {}}%%"
-      effect "a parcel is sent", via: :"post\r  link p_shop: Home @ https://e.x/cr"
+      effect "the order is paid %%{init: {}}%%", about: :"order;\u2028classDef x fill:red",
+             because: "the <i>law</i>;\n  click p_x href \"https://e.x/why\"\r\n  %%{init: {\"theme\": \"dark\"}}%%"
+      effect "a parcel is sent", via: :"post\r  link p_shop: Home @ https://e.x/cr",
+             because: "it is <u>heavy</u>\r  link p_shop: Why @ https://e.x/r",
+             about: :"stall\"]\r\n  style n_x fill:red"
       effect "a mail is sent"
       effect "the stock goes down"
       effect "a point is earned"
@@ -84,7 +87,13 @@ class DrawTest < Minitest::Test
     define :order, "what was bought" do
       states open: "open", paid: "paid", "go direction lr": "a direction", "x [[choice]]": "a choice"
     end
-    action :pay, "to pay `fast` $$\\Huge Y$$ fa:fa-bolt", changes: :order, from: :open, to: :paid, by: :buyer
+    external :bank, "a bank"
+    action :pay, "to pay `fast` $$\\Huge Y$$ fa:fa-bolt", changes: :order, from: :open, to: :paid, by: :buyer do
+      effect "a note", because: "a `why` $$\\Huge Z$$ fa:fa-bell [[x]], direction LR",
+             about: :"$$\\color{red}{\\Huge X}$$"
+      effect "a call", because: "a `call` $$\\Huge C$$ fas:fa-phone, direction\u0085TD", via: :bank,
+             about: :"a direction LR b"
+    end
     action :"turn direction RL", "to turn", changes: :order, from: :paid, to: :"go direction lr", by: :buyer
     action :choose, "to choose", changes: :order, from: :"go direction lr", to: :"x [[choice]]", by: :buyer
     scenario :browse, :buyer, "to look, direction RL" do
@@ -120,21 +129,42 @@ class DrawTest < Minitest::Test
     assert_match(/and \d+ more: about post/, note)
   end
 
-  # The calls, the effects in the note and those left out of it are the `then:` lines of the story, step by step.
-  def test_what_a_drawn_step_holds_and_leaves_out_is_what_its_story_says_follows
+  # The effects on the call arrows, in the note and left out of it are the `then:` lines of the story, step by step:
+  # each word for word, with its condition, why and what it is about, all of them and none twice.
+  def test_a_drawn_step_says_what_follows_in_the_words_of_its_story
     BOOKS.each do |book|
       book.names(:scenario).each do |name|
         story = book.scenario(name)[/^Steps:\n(.*?)^Events along the way/m, 1].split(/^(?=\d+\. )/)
         steps = book.send(:scene_of, book.intro(name)).steps
-        assert_equal story.size, steps.size, name
-        story.zip(steps).each.with_index(1) do |(told, step), i|
+        drawn = drawn_effects(book, name)
+        assert_equal [story.size] * 2, [steps.size, drawn.size], name
+        story.zip(steps, drawn).each.with_index(1) do |(told, step, (calls, said)), i|
           follows = told.scan(/^     then: (.*)$/).flatten
-          assert_equal follows.size, step.calls.size + step.said.size + step.rest.size, "#{name}, step #{i}"
-          assert_empty step.rest - follows, "#{name}, step #{i}: each in the words of the story"
+          assert_empty [*calls, *said] - follows, "#{name}, step #{i}: each in the words of the story"
+          assert_equal follows.sort, [*calls, *said, *step.rest].sort, "#{name}, step #{i}"
           assert_equal step.rest.size, step.more, "#{name}, step #{i}"
         end
       end
     end
+  end
+
+  def test_a_note_and_a_call_say_when_why_and_about_what
+    drawn = tiny(<<~SPEC).draw(:scenario, :checkout)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      external :bank, "moves money"
+      define :order, "what was bought"
+      action :pay, "to pay", changes: :order, by: :buyer do
+        effect "a receipt is sent", if: "the buyer asks", because: "the law asks for it", about: :order
+        effect "the bank is told", via: :bank, because: "it moves the money", about: :order
+      end
+      scenario :checkout, :buyer, "to buy" do
+        step :buyer, :pay
+      end
+    SPEC
+    assert_equal ["  p_shop->>p_bank: the bank is told#59; because it moves the<br/>money#59; about :order",
+                  "  Note right of p_shop: • a receipt is sent (if the buyer asks)#59;<br/>because the law asks for " \
+                  "it#59; about :order"], drawn.lines(chomp: true).last(2)
   end
 
   # A step taken for one kind leaves out what is said for another, and the outside service that alone goes through.
@@ -647,8 +677,11 @@ class DrawTest < Minitest::Test
     assert_equal 7, drawn.size, "the map, of the area and of the place, two scenarios, the journey, the life"
     drawn.each { assert_inert it }
     all = spaced(drawn.join("\n"))
+    all = "#{all}\n#{all.gsub("<br/>", " ")}"
     ["#lt;a href=https://e.x/s#gt;", "#lt;b#gt;now#lt;/b#gt;", "#37;%{init:", "#lt;/pre#gt;", "pay link p_x: Home",
      "as post   link p_shop: Home", "… and 1 more: about pay   link p_x: Home",
+     "because the #lt;i#gt;law#lt;/i#gt;#59; click p_x href #quot;https://e.x/why#quot; #37;%{init:",
+     "because it is #lt;u#gt;heavy#lt;/u#gt; link p_shop: Why @ https://e.x/r#59; about :stall#quot;]",
      %(["zone#lt;i#gt;   click a_z href), "<br/>in stall#quot;]   style n_x fill:red<br/>of buyer   click p_buyer href"]
       .each { assert_includes all, it, "a name or a sentence stands as text" }
     assert_match(/^  note right of s__\h+: nothing leads here$/, all)
@@ -661,7 +694,10 @@ class DrawTest < Minitest::Test
     assert_equal 5, drawn.size, "the map, two scenarios, the journey, the life"
     drawn.each { assert_inert it }
     all = spaced(drawn.join("\n"))
-    ["#96;bold#96;", "#96;fast#96; $#8288;$\\Huge", "fa:#8288;fa-bolt", "$#8288;$\\color{red}{\\Huge X}$#8288;$",
+    all = "#{all}\n#{all.gsub("<br/>", " ")}"
+    ["because a #96;why#96; $#8288;$\\Huge Z$#8288;$ fa:#8288;fa-bell #91;[x]], directio#110; LR",
+     "because a #96;call#96; $#8288;$\\Huge C$#8288;$ fas:#8288;fa-phone, directio#110; TD#59; about",
+     "#96;bold#96;", "#96;fast#96; $#8288;$\\Huge", "fa:#8288;fa-bolt", "$#8288;$\\color{red}{\\Huge X}$#8288;$",
      "fa:#8288;fa-car", "a directio#110; LR b", "go directio#110; lr", "turn directio#110; RL", "x #91;[choice]]",
      "directio#110; TB, and", "DIRECTIO#78; BT", "to look, directio#110; RL",
      '["box<br/>in #96;bold#96;<br/>in $#8288;$\color{red}{\Huge X}$#8288;$<br/>in fa:#8288;fa-car' \
@@ -684,7 +720,9 @@ class DrawTest < Minitest::Test
         one :'lid\nof buyer', "who made it", is: :'buyer\nplace'
         states :'open\\\\nnow', :shut
       end
-      action :'close\nit', 'to close\nit', changes: :jar, from: :'open\\\\nnow', to: :shut, by: :'buyer\nplace'
+      action :'close\nit', 'to close\nit', changes: :jar, from: :'open\\\\nnow', to: :shut, by: :'buyer\nplace' do
+        effect 'it\nshuts', because: 'the lid\nof it', about: :'cup\nof buyer\nplace'
+      end
       scenario :'look\nup', :'buyer\nplace', 'to look\nup' do
         step :'buyer\nplace', :'close\nit'
         step :'buyer\nplace', 'walks\naway'
@@ -696,10 +734,11 @@ class DrawTest < Minitest::Test
     AREA
     drawn.each { assert_inert it }
     all = spaced(drawn.join("\n"))
+    all = "#{all}\n#{all.gsub("<br/>", " ")}"
     ['["cup#92;#8288;nof buyer#92;#8288;nplace"]', '(["buyer#92;#8288;nplace<br/>as vip#92;#8288;nin cup"])',
      '["jar<br/>in cup#92;#8288;nof buyer#92;#8288;nplace<br/>in mug' + "\ufb02#8288;\u00b0\u00b010",
      '-- "one lid#92;#8288;nof buyer" -->', '["shelf#92;#8288;nof buyer"]', 'state "open\\#92;#8288;nnow"',
-     "walks#92;#8288;naway", "to close#92;#8288;nit"]
+     "it#92;#8288;nshuts#59; because the lid#92;#8288;nof it#59;", "walks#92;#8288;naway", "to close#92;#8288;nit"]
       .each { assert_includes all, it, "a name or a sentence stands as text" }
   end
 
@@ -745,6 +784,26 @@ class DrawTest < Minitest::Test
       decoded = text.gsub(/#(\d+);/) { $1.to_i.chr(Encoding::UTF_8) }
       refute_match(/\$\$|fa[bklrs]?:fa-/, decoded, "no math and no icon once Mermaid has decoded its codes")
       refute_match(/\\n|\ufb02\u00b0/, decoded, "no row of a label but draw's own, once decoded too")
+    end
+
+    # What a drawn scenario says follows each step, [the texts of the calls, the rows of the note], as a reader sees
+    # them: Mermaid's codes decoded, the breaks of a label undone. The arrow to the service an action itself goes
+    # through says its name alone and is no effect.
+    def drawn_effects(book, name)
+      system = book.lines(:product).first.name
+      drawn  = book.draw(:scenario, name).lines(chomp: true).drop(1).grep_v(/\A  (?:actor|participant) /)
+      drawn.slice_before(/\A  (?:p_\w+->>p_#{system}: |Note over )/).map do |_, *rows|
+        calls = rows.filter_map { it[/\A  p_#{system}->>p_\w+: (.*)/, 1] unless it.match?(/->>p_(\w+): \1\z/) }
+        note  = rows.filter_map { it[/\A  Note right of p_#{system}: (.*)/, 1] }
+                    .flat_map { it.split(/(?:<br\/>)?(?=• |… and )/) }
+        [calls, note.grep(/\A• /).map { it.delete_prefix("• ") }].map { |texts| texts.map { shown(it) } }
+      end
+    end
+
+    # A label as Mermaid shows it, on one line.
+    def shown(label)
+      label.gsub("<br/>", " ").gsub("#8288;", "").gsub("#quot;", '"').gsub("#lt;", "<").gsub("#gt;", ">")
+           .gsub(/#(\d+);/) { $1.to_i.chr(Encoding::UTF_8) }
     end
 
     # A drawing with plain spaces, for the no-break ones of the names on a map.

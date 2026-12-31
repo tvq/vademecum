@@ -472,7 +472,8 @@ module Vademecum
 
       def then_line(effect, doing) = "     then: #{outcome(effect, doing)}"
 
-      # One effect in words: what follows, under which conditions, why and what it is about.
+      # One effect in words: what follows, under which conditions, why and what it is about. The one wording of an
+      # effect for the story, the drawing, the sketch and the list under a drawing.
       def outcome(effect, doing) = "#{effect.text}#{when_text(effect, doing)}#{reasons(effect)}"
 
       def when_text(effect, doing)

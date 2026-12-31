@@ -230,7 +230,7 @@ sequenceDiagram
   p_campfire->>p_web_page: a pasted link gets a preview from the data<br/>the page gives about itself
   p_campfire->>p_push_service: a member with involvement “everything” gets<br/>a push
   p_campfire->>p_push_service: a member with involvement “mentions” gets a<br/>push when the message mentions them
-  Note right of p_campfire: • appears at once for everyone who has the<br/>room open<br/>• the refusal gives the largest allowed size<br/>(if the attached file is larger than the set<br/>limit)<br/>• an image gets a thumbnail, and a video gets<br/>a preview frame and a version for playing<br/>• a file that cannot be read as an image or a<br/>video is posted without a preview<br/>• the content “/play name” shows as a sound to<br/>play, if such a sound exists<br/>… and 10 more: about post
+  Note right of p_campfire: • appears at once for everyone who has the<br/>room open<br/>• the refusal gives the largest allowed size<br/>(if the attached file is larger than the set<br/>limit)<br/>• an image gets a thumbnail, and a video gets<br/>a preview frame and a version for playing<br/>• a file that cannot be read as an image or a<br/>video is posted without a preview#59;<br/>because a file that could not be decoded is<br/>still a message<br/>• the content “/play name” shows as a sound to<br/>play, if such a sound exists<br/>… and 10 more: about post
 ```
 
 The drawing leaves out 10 effects of step 1 (`post`):
@@ -471,7 +471,7 @@ sequenceDiagram
   Note right of p_campfire: • you can see how many rooms have already been<br/>loaded<br/>• a failed import gives the reason (if :import<br/>is :failed)
   p_member->>p_campfire: share_join_link: to share the join link
   p_guest->>p_campfire: join: to join the chat from a join link
-  p_campfire->>p_mail_server: it starts with verifying the address through<br/>a link from an email#59; the rest of the<br/>details are given after opening the link (if<br/>the setting :verify_email_on_join is on, if<br/>the setting :outgoing_mail is on)
+  p_campfire->>p_mail_server: it starts with verifying the address through<br/>a link from an email#59; the rest of the<br/>details are given after opening the link (if<br/>the setting :verify_email_on_join is on, if<br/>the setting :outgoing_mail is on)#59;<br/>because without mail nobody would finish<br/>creating an account
   Note right of p_campfire: • an account is created, and the new person is<br/>signed in at once<br/>• instead of a new account, leads to signing<br/>in (if this email already has an account)
 ```
 
@@ -493,12 +493,12 @@ sequenceDiagram
   p_campfire->>p_web_page: a pasted link gets a preview from the data<br/>the page gives about itself
   p_campfire->>p_push_service: a member with involvement “everything” gets<br/>a push
   p_campfire->>p_push_service: a member with involvement “mentions” gets a<br/>push when the message mentions them
-  Note right of p_campfire: • appears at once for everyone who has the<br/>room open<br/>• the refusal gives the largest allowed size<br/>(if the attached file is larger than the set<br/>limit)<br/>• an image gets a thumbnail, and a video gets<br/>a preview frame and a version for playing<br/>• a file that cannot be read as an image or a<br/>video is posted without a preview<br/>• the content “/play name” shows as a sound to<br/>play, if such a sound exists<br/>… and 10 more: about post
+  Note right of p_campfire: • appears at once for everyone who has the<br/>room open<br/>• the refusal gives the largest allowed size<br/>(if the attached file is larger than the set<br/>limit)<br/>• an image gets a thumbnail, and a video gets<br/>a preview frame and a version for playing<br/>• a file that cannot be read as an image or a<br/>video is posted without a preview#59;<br/>because a file that could not be decoded is<br/>still a message<br/>• the content “/play name” shows as a sound to<br/>play, if such a sound exists<br/>… and 10 more: about post
   p_member->>p_campfire: post: to send a message — people ask the bot<br/>in the conversation
   p_campfire->>p_web_page: a pasted link gets a preview from the data<br/>the page gives about itself
   p_campfire->>p_push_service: a member with involvement “everything” gets<br/>a push
   p_campfire->>p_push_service: a member with involvement “mentions” gets a<br/>push when the message mentions them
-  Note right of p_campfire: • appears at once for everyone who has the<br/>room open<br/>• the refusal gives the largest allowed size<br/>(if the attached file is larger than the set<br/>limit)<br/>• an image gets a thumbnail, and a video gets<br/>a preview frame and a version for playing<br/>• a file that cannot be read as an image or a<br/>video is posted without a preview<br/>• the content “/play name” shows as a sound to<br/>play, if such a sound exists<br/>… and 10 more: about post
+  Note right of p_campfire: • appears at once for everyone who has the<br/>room open<br/>• the refusal gives the largest allowed size<br/>(if the attached file is larger than the set<br/>limit)<br/>• an image gets a thumbnail, and a video gets<br/>a preview frame and a version for playing<br/>• a file that cannot be read as an image or a<br/>video is posted without a preview#59;<br/>because a file that could not be decoded is<br/>still a message<br/>• the content “/play name” shows as a sound to<br/>play, if such a sound exists<br/>… and 10 more: about post
 ```
 
 The drawing leaves out 10 effects of step 2 (`post`):
@@ -536,7 +536,7 @@ sequenceDiagram
   actor p_administrator as administrator
   participant p_campfire as campfire
   p_administrator->>p_campfire: ban: to ban a user — from that person's<br/>profile
-  Note right of p_campfire: • their sessions and open connections end<br/>• the public IP addresses they connected from<br/>are blocked<br/>• all their messages are deleted#59; they<br/>disappear for everyone live<br/>• push subscriptions stay, but nothing arrives<br/>on them
+  Note right of p_campfire: • their sessions and open connections end<br/>• the public IP addresses they connected from<br/>are blocked<br/>• all their messages are deleted#59; they<br/>disappear for everyone live<br/>• push subscriptions stay, but nothing arrives<br/>on them#59; because removing the ban should<br/>bring notifications back, and someone who<br/>cannot sign in should not get the content of<br/>conversations
   p_administrator->>p_campfire: reset_join_code: to generate a new join code<br/>— so that the old join link does not let<br/>them in again
   Note right of p_campfire: • the new code invalidates the existing join<br/>link
 ```
@@ -586,7 +586,7 @@ sequenceDiagram
   p_member->>p_campfire: share_join_link: to share the join link —<br/>copies the join link or shows its QR code
   Note over p_member: passes the link on outside the system,<br/>through any channel
   p_guest->>p_campfire: join: to join the chat from a join link —<br/>opens the link and enters a name, email,<br/>password and optionally an avatar
-  p_campfire->>p_mail_server: it starts with verifying the address through<br/>a link from an email#59; the rest of the<br/>details are given after opening the link (if<br/>the setting :verify_email_on_join is on, if<br/>the setting :outgoing_mail is on)
+  p_campfire->>p_mail_server: it starts with verifying the address through<br/>a link from an email#59; the rest of the<br/>details are given after opening the link (if<br/>the setting :verify_email_on_join is on, if<br/>the setting :outgoing_mail is on)#59;<br/>because without mail nobody would finish<br/>creating an account
   Note right of p_campfire: • an account is created, and the new person is<br/>signed in at once<br/>• instead of a new account, leads to signing<br/>in (if this email already has an account)
 ```
 
