@@ -96,7 +96,9 @@ yes to the exact text, and with nothing from their project in it.
   a temporary directory of its own, so no test writes a page into the user's. `test/positions_test.rb` holds the file,
   the first and the last line of every form of statement. `test/data_test.rb` holds what each record of `data` says,
   against the examples, the answers in prose and small specs of its own: no statement is lost, no value reaches the
-  document as Ruby's own text for it, and `docs/data.md` names the keys of every record.
+  document as Ruby's own text for it but under the tag `ruby` (a range, an infinite number), and `docs/data.md` names
+  the keys of every record. `test/answers_test.rb` holds the answers in prose on small specs, and `docs/words.md`
+  where a row of it was written for what they say.
 - **The drawn documents of the examples** (`examples/*/DIAGRAMS.md`) are generated. After changing a spec or the
   drawings, write them again: `bin/vademecum draw examples/campfire > examples/campfire/DIAGRAMS.md`, and the same for
   the other examples.
