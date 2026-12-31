@@ -617,19 +617,40 @@ module Vademecum
         end + undone(line)
       end
 
-      # Names under an option of which a thing has only one at a time: two of its kinds, two states of its life, two
-      # values of one feature. A line that is refused, or a name said twice, does not tell what goes with what.
-      def never_at_once(line, option, entity)
-        found = Vademecum.list(line.opts[option]).grep(Symbol).filter_map do |name|
+      # The kinds, states and values among names, by the line of the entity that lists them: it has one of a line at a
+      # time. A line that is refused, or a name said twice, does not tell what goes with what.
+      def families(entity, names)
+        found = names.grep(Symbol).filter_map do |name|
           said = locals(name).select { it.owner == entity }
           said.first if said.one? && %i[kind state value].include?(said.first.sort) && feature(said.first.line).empty?
         end
-        found.group_by(&:line).select { |_, them| them.size > 1 }.map do |list, them|
+        found.group_by(&:line)
+      end
+
+      # Names under an option of which a thing has only one at a time: two of its kinds, two states of its life, two
+      # values of one feature.
+      def never_at_once(line, option, entity)
+        families(entity, Vademecum.list(line.opts[option])).select { |_, them| them.size > 1 }.map do |list, them|
           one = { kind: "is of one of its kinds", state: "is in one of its states",
                   value: "has one value of :#{list.name}" }.fetch(them.first.sort)
           "#{line.at}: #{option}: #{together(them.map { ":#{it.name}" })} can never hold at once: :#{entity} #{one} " \
             "at a time"
         end
+      end
+
+      # A list in to: of an effect is a choice, and there is none between a state and a value of a feature, nor between
+      # two features: a thing has one of each.
+      def mixed(line, entity)
+        found = families(entity, Vademecum.list(line.opts[:to]))
+        return [] if found.size < 2
+
+        said = found.map do |list, them|
+          one, what = them.one?, life?(list) ? "of the life" : "of :#{list.name}"
+          "#{together(them.map { ":#{it.name}" })} #{one ? "is a" : "are"} " \
+            "#{life?(list) ? "state" : "value"}#{"s" unless one} #{what}"
+        end
+        ["#{line.at}: to: #{said.join(", and ")}; a list there is a choice, so it names states of the life, or " \
+         "values of one feature"]
       end
 
       # unless: holds when all its conditions do; where if: asks for all of them, it takes away every case.
@@ -710,7 +731,8 @@ module Vademecum
         found << "#{line.at}: to:, sets: and clears: go with an effect that has changes:" if marks.any? && !changed
         if found.empty? && changed
           sets, clears = line.opts.values_at(:sets, :clears).map { Vademecum.list(it) }
-          found += value(line, line.opts[:to], changed, %i[state value]) + value(line, sets + clears, changed, %i[flag])
+          found += value(line, line.opts[:to], changed, %i[state value]) + mixed(line, changed) +
+                   value(line, sets + clears, changed, %i[flag])
           found += (sets & clears).map do
             "#{line.at}: sets: and clears: both name #{Vademecum.literal(it)}; one effect either sets a flag or " \
               "clears it"

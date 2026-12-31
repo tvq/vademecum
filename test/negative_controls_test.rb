@@ -1073,7 +1073,16 @@ class NegativeControlsTest < Minitest::Test
     assert_equal ["s.rb:18: sets: and clears: both name :full; one effect either sets a flag or clears it"],
                  said.("sets: [:full, :late], clears: :full")
     assert_equal ["s.rb:18: :gon is not a state or a value of a feature in :box. Did you mean :gone?"], said.("to: [:open, :gon]")
-    ["sets: :full, clears: :late", "to: :open", "to: [:open, :gone]", "to: :gilt, sets: [:full, :late]"].each do |fine|
+    # A choice is between things of one sort: states of the life, or values of one feature.
+    one = "; a list there is a choice, so it names states of the life, or values of one feature"
+    { "to: [:open, :gilt]" => ":open is a state of the life, and :gilt is a value of :look",
+      "to: [:gilt, :gone, :plain, :open]" => ":gilt and :plain are values of :look, and :gone and :open are states of the life",
+      "to: [:gilt, :near]" => ":gilt is a value of :look, and :near is a value of :reach" }.each do |more, what|
+      assert_equal ["s.rb:19: to: #{what}#{one}"],
+                   mistakes(SHOP + format(box.sub("  flag :full", "  states :reach, \"how far\", :near, :far\n\\0"), more))
+    end
+    ["sets: :full, clears: :late", "to: :open", "to: [:open, :gone]", "to: [:gilt, :plain]",
+     "to: :gilt, sets: [:full, :late]"].each do |fine|
       assert loads(SHOP + format(box, fine)), fine
     end
     assert loads(SHOP + %(action :x, "x", changes: :sale, to: [:open, :closed], by: :clerk\n)), "a header words it as a choice"
