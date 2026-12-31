@@ -261,6 +261,8 @@ class NegativeControlsTest < Minitest::Test
      ["never stands twice with the same conditions (conversation.rb:8); only one of them would count"]],
     ["a name of nothing that is shown", :accounting, "accounting.rb", "define :customer,", 'define :"\u200b\u202e",',
      ["define: holds :\"\\u200B\\u202E\", a name with nothing in it"]],
+    ["a name with a character that is not shown", :accounting, "accounting.rb", "define :customer,",
+     'define :"custom\u202eer",', ["define: holds :\"custom\\u202Eer\", a name with a character that is not shown (U+202E)"]],
     ["allow twice with the same condition", :campfire, "conversation.rb", "allow :member, if: :creator",
      "allow :administrator, if: :creator\n  allow :administrator, if: :creator",
      ["allow: :administrator stands twice with the same conditions (conversation.rb:54)"], 55],
@@ -790,7 +792,31 @@ class NegativeControlsTest < Minitest::Test
     end
     assert_equal ["s.rb:11: define: holds :\"\\u200B\\u202E\", a name with nothing in it"],
                  mistakes("#{SHOP}define :\"\\u200b\\u202e\", \"x\"\n"), "what cannot be seen is said as Ruby writes it"
-    ['a\u202e', '\u200bż', '\u0645\u200c\u0645', '.'].each { assert loads("#{SHOP}define :\"#{it}\", \"x\"\n"), it }
+  end
+
+  # A name with a character that is not shown reads in every answer as another name does, and nobody can type it: each
+  # such character is named, wherever a name may stand. A line break is a space, and a space of another kind is seen.
+  def test_a_name_with_a_character_that_is_not_shown_is_refused
+    said = ->(it) { ", a name with a character that is not shown (#{it}); write the name without it" }
+    { "\\u202e" => "U+202E", "\\u2066" => "U+2066", "\\u200b" => "U+200B", "\\u200d" => "U+200D", "\\ufeff" => "U+FEFF",
+      "\\u00ad" => "U+00AD", "\\u200f" => "U+200F", "\\e" => "U+001B", "\\t" => "U+0009", "\\u0000" => "U+0000",
+      "\\u202e\\e\\u202e" => "U+202E, U+001B" }.each do |written, codes|
+      name = ":\"ż#{written}l\""
+      { "define %s, \"x\"" => [11, "define"], "actor :x, \"x\" do\n  role %s, \"x\"\nend" => [12, "role"],
+        "define :x, \"x\" do\n  states :a, %s\nend" => [12, "states"],
+        "define :x, \"x\" do\n  kinds a: \"a\", %s => \"b\"\nend" => [12, "kinds"], "define :x, \"x\", in: %s" => [11, "in"],
+        "define :x, \"x\" do\n  one %s\nend" => [12, "one"], "action :x, \"x\", on: :sale, by: [:clerk, %s]" => [11, "by"],
+        "action :x, \"x\", on: :sale, by: :clerk, if: { sale: %s }" => [11, "if"], "question \"x?\", about: %s" => [11, "about"],
+        "scenario :x, :clerk, \"x\" do\n  step :clerk, %s\nend" => [12, "step"] }.each do |statement, (line, word)|
+        found = mistakes("#{SHOP}#{format(statement, name)}\n")
+        shown = written.sub("\\ufeff", "\\uFEFF").gsub(/\\u\h+/) { "\\u#{it[2..].upcase}" }
+        assert_equal ["s.rb:#{line}: #{word}: holds :\"ż#{shown}l\"#{said.(codes)}"], found, statement
+      end
+    end
+    ['a\nb', 'a\r\nb', 'a\u0085b', 'a\u2028b', 'a\u00a0b', 'a\u3000b', '\u0645\u0645', '.'].each do |name|
+      assert loads("#{SHOP}define :\"#{name}\", \"x\"\n"), name
+    end
+    assert loads("#{SHOP}define :x, \"a\\u202e\\e\\u200b\"\nquestion \"\\u200da?\", assumed: \"b\\t\"\n"), "a sentence may hold them"
   end
 
   # A name twice in one list says nothing the first time did not. A journey is another matter: it may go through one

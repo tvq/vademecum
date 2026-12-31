@@ -55,6 +55,7 @@ module Vademecum
   # The control characters: a line feed and a carriage return, which end a line of an answer on the page, are none.
   CONTROL = /[[:cntrl:]&&[^\n\r]]/
   UNSEEN  = /\p{Default_Ignorable_Code_Point}/   # what shows as nothing: a zero-width space or joiner, a soft hyphen
+  HIDDEN  = /[#{TURNS}]|#{CONTROL}|#{UNSEEN}/   # each character that is not shown: a name holds none
   FIXED   = %i[creator own].freeze            # condition words that are not names of the spec
   GEMS    = %i[gem gem_original_require].freeze   # what RubyGems adds to Ruby's own, where it is loaded
   # The libraries of Ruby's own that the tool uses, Prism apart; digest/sha2 is loaded by digest, when it is needed.
@@ -630,7 +631,19 @@ module Vademecum
         return "#{literal(value)}, which is no text in UTF-8; names and sentences are written in UTF-8" unless
           utf8?(value)
 
-        ":#{value.name.dump}, a name with nothing in it" if Symbol === value && !seen?(value.name)
+        unnamed(value) if Symbol === value
+      end
+
+      # Why a name is none, in words, or nil: nothing in it is seen, or something in it is not, so that it reads as
+      # another name does. A line break in it is a space (one_line).
+      def unnamed(name)
+        return ":#{name.name.dump}, a name with nothing in it" unless seen?(name.name)
+
+        hidden = one_line(name).name.scan(HIDDEN).uniq
+        return if hidden.empty?
+
+        ":#{name.name.inspect.gsub(HIDDEN) { it.dump[1...-1] }}, a name with a character that is not shown " \
+          "(#{hidden.map { format("U+%04X", it.ord) }.join(", ")}); write the name without it"
       end
 
       # Does a text hold a character that is seen where it is shown (legible)?

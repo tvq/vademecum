@@ -574,30 +574,29 @@ class CliTest < Minitest::Test
   def test_no_text_of_a_spec_moves_the_cursor_or_turns_a_line_round
     acts = /[\u202a-\u202e\u2066-\u2069]|[[:cntrl:]&&[^\n]]/
     odd  = "\u202ey\\u2066\\e[2J\\a\\r\\u0085z"
-    name = "se\u202el\\el"
     spec = File.join(@dir, "odd", "")
     Dir.mkdir(spec)
     File.write(File.join(spec, "main.rb"), <<~RUBY)
       product :shop, "a #{odd}"
-      actor :"cl\u202eerk", "who #{odd}"
+      actor :clerk, "who #{odd}"
       external :bank, "a #{odd}"
       define :sale, "what #{odd}" do
-        states :open, "clo\u202esed": "over #{odd}"
-        flag :"la\\ete", "late #{odd}"
+        states :open, closed: "over #{odd}"
+        flag :late, "late #{odd}"
       end
-      action :"#{name}", "to sell #{odd}", creates: :sale, by: :"cl\u202eerk", if: "it #{odd}" do
+      action :sell, "to sell #{odd}", creates: :sale, by: :clerk, if: "it #{odd}" do
         never if: "never #{odd}", because: "so #{odd}"
         effect "then #{odd}", via: :bank
       end
-      scenario :day, :"cl\u202eerk", "a day #{odd}" do
-        step :"cl\u202eerk", :"#{name}", "this #{odd}"
-        step :"cl\u202eerk", "goes home #{odd}"
+      scenario :day, :clerk, "a day #{odd}" do
+        step :clerk, :sell, "this #{odd}"
+        step :clerk, "goes home #{odd}"
       end
       rule :vat, "tax #{odd}", source: "the act #{odd}"
-      setting :credit, "credit #{odd}", default: "#{odd}", by: :"cl\u202eerk"
+      setting :credit, "credit #{odd}", default: "#{odd}", by: :clerk
       question "what #{odd}?", about: :sale, assumed: "yes #{odd}"
     RUBY
-    names = ["shop", "sale", "bank", "open", "day", "vat", "credit", "cl\u202eerk", "se\u202el\el", "la\ete", "no\u202e\e"]
+    names = ["shop", "sale", "bank", "open", "day", "vat", "credit", "clerk", "sell", "late", "no\u202e\e"]
     asked = %w[check status gaps stats draw sketch covered cases].map { [it] } +
             names.flat_map { |one| %w[about who may scenario cases covered].map { [it, one] } } +
             names.product(%w[draw sketch], %w[scenario states map]).map { |one, *kind| [*kind, one] }
@@ -606,10 +605,11 @@ class CliTest < Minitest::Test
       refute_match acts, out, args.inspect
       refute_match acts, err, args.inspect
     end
-    _, out, = ask("about", "se\u202el\el", spec, here: @dir)
-    assert_equal ":sel l — action (main.rb:8)\n  to sell y [2J \n z\n", out.lines.first(3).join
+    _, out, = ask("about", "sell", spec, here: @dir)
+    assert_equal ":sell — action (main.rb:8)\n  to sell y [2J \n z\n", out.lines.first(3).join
     assert_equal ":no\\u202E\\e is not a name in the spec.", ask("about", "no\u202e\e", spec, here: @dir)[2].lines(chomp: true).first
-    assert_includes JSON.parse(ask("data", spec, here: @dir)[1])["actions"].map { it["name"] }, "se\u202el\el"
+    assert_includes JSON.parse(ask("data", spec, here: @dir)[1])["actions"].map { it["text"] },
+                    "to sell \u202ey\u2066\e[2J\a\r\u0085z"
 
     File.write(File.join(spec, "main.rb"), "product :shop, \"a shop\"\naction :x, \"x\", on: :\"a\u202eb\\ec\", by: :shop\n" \
                                            "rule :y, \"y\" do\n  formula -> { raise \"a\\r\\e[2J\" }\n  example gives: 1\nend\n")

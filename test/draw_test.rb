@@ -973,7 +973,6 @@ class DrawTest < Minitest::Test
   def test_a_name_in_the_table_can_end_neither_its_code_span_nor_its_cell
     names = { "pay" => "`pay`", "p`a`y</b>" => "``p`a`y</b>``", "`pay" => "`` `pay ``", "a``|`b" => '```a``\|`b```',
               "a|b" => '`a\|b`', "|" => '`\|`', "a\\" => '`a\`', "a\\b" => '`a\b`', "a\\|b" => 'a\\\\\|b',
-              "a\\\u202e|b" => 'a\\\\\|b',
               "a\n`|b" => '``a `\|b``' }
     names.each do |name, cell|
       rows = tiny(<<~SPEC).draw.lines(chomp: true).grep(/\A\|/)
@@ -1272,10 +1271,10 @@ class DrawTest < Minitest::Test
     map = tiny(<<~'SPEC').draw(:map)
       product :shop, "a shop"
       actor :buyer, "somebody who buys" do
-        role :"regular\tof the shop", "who comes often"
+        role :"regular\u2009of the shop", "who comes often"
       end
       define :"a_name_of_some_length_here of buyer", "a thing"
-      define :"wide\u2003direction LR\u200bof\nbuyer", "a thing with other spaces"
+      define :"wide\u2003direction LR\u3000of\nbuyer", "a thing with other spaces"
       define :jar, "a jar", in: :"a_name_of_some_length_here of buyer", of: :buyer
     SPEC
     assert_inert map
@@ -1286,14 +1285,16 @@ class DrawTest < Minitest::Test
   end
 
   # A character that shows as nothing or as a space, anywhere in a word that draw looks for or in place of its space:
-  # whatever draw writes for the character, the word does not become more than text by it. Every name of the map, the
+  # whatever draw writes for the character, the word does not become more than text by it. A name holds none that is not
+  # shown, and has a space there. Every name of the map, the
   # life, the scenario and the journey keeps its line, under its own words.
   def test_no_unseen_character_makes_a_word_more_than_text
     UNSEEN.each do |unseen|
       texts = LOOKED_FOR.flat_map do |word|
         [*(0..word.size).map { word.dup.insert(it, unseen) }, word.sub(" ", unseen)]
       end.uniq
-      named = ->(kind) { texts.each_with_index.map { |text, i| :"#{text} #{kind}#{i}".inspect } }
+      held  = Vademecum::HIDDEN.match?(unseen) ? " " : unseen
+      named = ->(kind) { texts.each_with_index.map { |text, i| :"#{text.gsub(unseen, held)} #{kind}#{i}".inspect } }
       thing, state, link, doing = %w[t s l a].map(&named)
       book = tiny(<<~SPEC)
         product :shop, "a shop"
@@ -1333,26 +1334,26 @@ class DrawTest < Minitest::Test
 
   # A spec with a mark @ in every name and sentence, for a character that would show otherwise than it was written.
   MARKED = <<~'SPEC'
-    product :"the-@shop", "a shop"
-    actor :"first-@buyer", "somebody who buys" do
-      role :"night-@clerk", "who sells at night"
+    product :"the-shop", "a shop"
+    actor :"first-buyer", "somebody who buys" do
+      role :"night-clerk", "who sells at night"
     end
-    external :"the-@bank", "moves money"
-    define :"big-@order", "what was bought", of: :"first-@buyer" do
-      states :"wide-@open", :"paid-@up", :"lost-@now"
-      one :"own-@link", "whose it is", is: :"first-@buyer"
+    external :"the-bank", "moves money"
+    define :"big-order", "what was bought", of: :"first-buyer" do
+      states :"wide-open", :"paid-up", :"lost-now"
+      one :"own-link", "whose it is", is: :"first-buyer"
     end
-    define :"small-@crate", "a crate"
-    action :"pay-@now", "to pay@it", changes: :"big-@order", from: :"wide-@open", to: :"paid-@up",
-           by: :"first-@buyer" do
-      effect "a call@is made", via: :"the-@bank"
+    define :"small-crate", "a crate"
+    action :"pay-now", "to pay@it", changes: :"big-order", from: :"wide-open", to: :"paid-up",
+           by: :"first-buyer" do
+      effect "a call@is made", via: :"the-bank"
       %w[a b c d e f].each { effect "#{it}@follows", because: "of@it" }
     end
-    scenario :"buy-@it", :"first-@buyer", "to buy@it" do
-      step :"first-@buyer", :"pay-@now", "in cash@now"
-      step :"first-@buyer", "walks@away"
+    scenario :"buy-it", :"first-buyer", "to buy@it" do
+      step :"first-buyer", :"pay-now", "in cash@now"
+      step :"first-buyer", "walks@away"
     end
-    journey :"visit-@us", :"first-@buyer", "to come@in", through: [:"buy-@it"]
+    journey :"visit-us", :"first-buyer", "to come@in", through: [:"buy-it"]
   SPEC
 
   # A character that embeds, overrides or isolates a direction would set what follows it in another order than it was

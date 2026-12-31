@@ -257,16 +257,16 @@ class PageTest < Minitest::Test
   def test_the_page_shows_a_text_in_the_order_it_was_written
     page = lambda do |character|
       PageTest.spec("main.rb" => <<~'RUBY'.gsub("@") { character }).page(written: WRITTEN)
-        product :"the-@shop", "a@shop"
-        actor :"first-@buyer", "somebody@who buys"
-        define :"big-@order", "what was@bought" do
-          states :"wide-@open", :"paid-@up"
+        product :"the-shop", "a@shop"
+        actor :"first-buyer", "somebody@who buys"
+        define :"big-order", "what was@bought" do
+          states :"wide-open", :"paid-up"
         end
-        action :"pay-@now", "to@pay", changes: :"big-@order", from: :"wide-@open", to: :"paid-@up", by: :"first-@buyer"
-        scenario :"buy-@it", :"first-@buyer", "to buy@it" do
-          step :"first-@buyer", :"pay-@now", "in cash@now"
+        action :"pay-now", "to@pay", changes: :"big-order", from: :"wide-open", to: :"paid-up", by: :"first-buyer"
+        scenario :"buy-it", :"first-buyer", "to buy@it" do
+          step :"first-buyer", :"pay-now", "in cash@now"
         end
-        journey :"visit-@us", :"first-@buyer", "to come@in", through: [:"buy-@it"]
+        journey :"visit-us", :"first-buyer", "to come@in", through: [:"buy-it"]
       RUBY
         .gsub(/(?<=[-#"])[\w-]*-\h+-[\w-]*/, "ID").gsub(/(?<=_)_\h+/, "ID")
     end
