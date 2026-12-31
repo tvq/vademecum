@@ -134,12 +134,12 @@ module Vademecum
       place unless place.nil? || doing.word == :event || (crud_of(doing) == :creates && thing == place)
     end
 
-    # The place one must belong to for this possibility: the gate, unless the line also lets those outside it.
-    def bound_to(permit, doing) = (gate(doing) unless permit.also_outside)
+    # The place that has a word to say on this line: the gate. None for a never line, which names nobody.
+    def gate_of(permit, doing) = (gate(doing) if permit.who.any?)
 
-    # Does a possibility hold whoever of those it names acts, and whatever the thing is: no condition of its own, and no
-    # place to belong to?
-    def always?(permit, doing) = permit.bare? && bound_to(permit, doing).nil?
+    # Has a possibility "no conditions", as the prose prints it: none of its own, and no gate, which it would either have
+    # to pass or, with also_outside:, be an exception to?
+    def always?(permit, doing) = permit.bare? && gate_of(permit, doing).nil?
 
     # Is it the states line that says the life of an entity, not one of a feature?
     def life?(line) = line.word == :states && !line.args[1].is_a?(String)

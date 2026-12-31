@@ -251,8 +251,8 @@ module Vademecum
       def barred(permit, thing) = record(permit.line, **conditions(permit.line, thing))
 
       # heirs are the roles that get it without being named: the roles of a named actor, and those that are also
-      # a named role (is:). bare: it has no condition of its own, a "yes" of the table of who may do what. always: and no
-      # place that one must belong to for it either.
+      # a named role (is:). bare: it has no condition of its own, a "yes" of the table of who may do what. always: the
+      # prose says "no conditions" for it.
       def possibility(permit, action)
         heirs = permit.who.flat_map { @book.heirs(it) }.uniq - permit.who
         record(permit.line, who: Plain.names(permit.who), heirs: Plain.names(heirs),
