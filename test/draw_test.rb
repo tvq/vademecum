@@ -200,6 +200,31 @@ class DrawTest < Minitest::Test
     end
   end
 
+  # The service an action itself goes through is called first, then those its effects go through, in their order.
+  def test_the_services_of_a_step_stand_in_the_order_in_which_it_calls_them
+    book = tiny(<<~SPEC)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      external :post, "carries parcels"
+      external :mail, "sends letters"
+      external :bank, "moves money"
+      define :order, "what was bought"
+      action :pay, "to pay", changes: :order, by: :buyer, via: :bank do
+        effect "a letter is sent", via: :mail
+        effect "a parcel is sent", via: :post
+      end
+      scenario :checkout, :buyer, "to buy" do
+        step :buyer, :pay
+      end
+    SPEC
+    drawn = book.draw(:scenario, :checkout)
+    assert_equal %w[shop bank mail post], drawn.scan(/^  participant p_(\w+) as /).flatten
+    assert_equal %w[bank mail post], drawn.scan(/^  p_shop->>p_(\w+):/).flatten
+    rows = book.sketch(:scenario, :checkout).lines(chomp: true)
+    assert_match(/^ +buyer +shop → bank, mail, post$/, rows[1])
+    assert_equal ["→ bank", "→ mail: a letter is sent", "→ post: a parcel is sent"], rows.grep(/\A +→/).map(&:strip)
+  end
+
   def test_every_outside_service_of_a_drawing_has_an_arrow
     BOOKS.each do |book|
       system = book.lines(:product).first.name.to_s
