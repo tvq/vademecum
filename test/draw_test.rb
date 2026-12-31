@@ -285,9 +285,28 @@ class DrawTest < Minitest::Test
 
   # Whose a thing is and what it lives in are on the map of its area too, though no arrow leads there.
   def test_the_things_named_by_a_mark_are_drawn
-    drawn = ->(name) { CAMPFIRE.draw(:map, name).scan(/^ +n_(\w+)[\[(]/).flatten.sort }
-    assert_equal %w[session sign_in_link user], drawn.(:identity)
-    assert_equal %w[boost membership message room user], drawn.(:room)
+    assert_equal %w[session sign_in_link user], nodes(CAMPFIRE.draw(:map, :identity))
+    assert_equal %w[boost membership message room user], nodes(CAMPFIRE.draw(:map, :room))
+  end
+
+  # The guide says so: a thing counts under the place its first in: leads to, a place inside a place is not on the map
+  # of the outer one, and a place that only a mark names is not drawn.
+  def test_a_thing_counts_under_its_first_place
+    book = tiny(<<~SPEC)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      place :store, "a store" do
+        accessed_by :buyer
+      end
+      place :shelf, "a shelf", in: :store do
+        accessed_by :buyer
+      end
+      define :jar, "a jar", in: [:shelf, :store]
+      define :till, "a till", in: :store
+    SPEC
+    assert_equal %w[jar shelf], nodes(book.draw(:map, :shelf))
+    assert_includes book.draw(:map, :shelf), %(n_jar["jar<br/>in shelf<br/>in store"])
+    assert_equal %w[store till], nodes(book.draw(:map, :store))
   end
 
   # An area says what it defines, also when all of it lives in a place of another area.
@@ -488,6 +507,9 @@ class DrawTest < Minitest::Test
       refute_match(/\$\$|fa[bklrs]?:fa-/, decoded, "no math and no icon once Mermaid has decoded its codes")
       refute_match(/\\n|\ufb02\u00b0/, decoded, "no row of a label but draw's own, once decoded too")
     end
+
+    # The names of what a map draws, sorted.
+    def nodes(map) = map.scan(/^ +n_(\w+)[\[(]/).flatten.sort
 
     # The boxes of a map, { area => names of the things in it }, in the order drawn.
     def boxes(map)

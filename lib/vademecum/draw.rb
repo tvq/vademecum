@@ -131,8 +131,9 @@ module Vademecum
       def stateless(entity) = "not stated: :#{entity.name} has no states"
 
       # What lives where, whose it is and what it has: the whole product, one area or one place. An area is a box
-      # around what it defines, wherever that lives. What a thing shown lives in and whose it is are shown too, named
-      # by its marks and not by a tie.
+      # around what it defines, wherever that lives. The things that these live in and whose they are are shown too,
+      # with no tie to them; of places, only the one that the first in: of a thing leads to (place_of), so a mark may
+      # name a place that is not shown.
       def chart_of(scope)
         all   = lines(*ENTITY)
         homes = scope&.word == :area ? lines(:place).select { it.area == scope.name }.map(&:name) : [scope&.name]
