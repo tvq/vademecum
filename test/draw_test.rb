@@ -854,6 +854,26 @@ class DrawTest < Minitest::Test
                  drawn.scan(/^  s_\w+ --> s_\w+: (.*)$/).flatten
   end
 
+  # The text of a move ends for Mermaid at a colon that another colon or the end of its line follows, and the whole
+  # picture fails. In the box of a state, whose text stands in quotes, a colon is text.
+  def test_a_colon_in_a_name_does_not_break_the_picture_of_a_life
+    drawn = tiny(<<~'SPEC').draw(:states, :"order::one:")
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      define :"order::one:", "what was bought" do
+        states :"open::now", :"paid:", :a, :b, :c, :d
+      end
+      action :"order::pay", "to pay", changes: :"order::one:", from: :"open::now", to: :"paid:", by: :buyer
+      action :"pay:", "to pay", changes: :"order::one:", from: :"paid:", to: :a, by: :buyer
+      action :":::", "to pay", changes: :"order::one:", from: :a, to: :b, by: :buyer
+      action :"pay: ", "to pay", changes: :"order::one:", from: :b, to: :c, by: :buyer
+      event :"bank:said:", "it is paid", changes: :"order::one:", from: :c, to: :d
+    SPEC
+    assert_inert drawn
+    assert_equal ["order#58;:pay", "pay#58;", "#58;#58;#58;", "pay#58; ", "bank:said: (event)"],
+                 drawn.scan(/^  s_\w+ --> s_\w+: (.*)$/).flatten
+  end
+
   # Mermaid wraps a long label at its spaces: a name that wrapped before "of buyer" would show a row like a mark.
   def test_no_name_on_the_map_wraps_into_a_row_that_reads_as_a_mark
     map = tiny(<<~'SPEC').draw(:map)
@@ -914,6 +934,7 @@ class DrawTest < Minitest::Test
       refute_match(/\$\$|fa[bklrs]?:fa-/, decoded, "no math and no icon once Mermaid has decoded its codes")
       refute_match(/\\n|\ufb02\u00b0/, decoded, "no row of a label but draw's own, once decoded too")
       labels = text.scan(/^  (?:state "([^"]*)" as |\w+ --> \w+: (.*)$)/).flatten.compact
+      refute_match(/^  \w+ --> \w+: .*:(?::|\s*$)/, text, "no colon that ends the text of a move")
       labels.each { refute_match(/[*\\]|(?<!\w)_|_(?!\w)/, it, "no Markdown in the picture of a life") }
     end
 

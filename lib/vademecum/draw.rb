@@ -30,10 +30,11 @@ module Vademecum
     # as a statement of the direction, in any case and wherever it stands: one letter of the word is written as its
     # code. The spaces are those of JavaScript's \s.
     DIRECTED = /(?<=directio)n(?=[\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+(?:TB|BT|RL|LR|TD))/i
-    # What Mermaid reads as Markdown in a label of a state diagram, and there alone: a star, an underscore that does not
-    # stand inside a word, and a backslash, which goes when a mark follows it. In a scenario these are text, and a code
+    # What is more than text in a label of a state diagram, and there alone. The marks of Markdown: a star, an underscore
+    # that does not stand inside a word, and a backslash, which goes when a mark follows it. And a colon before another
+    # colon or at the end, where the text of a move ends and the picture fails. In a scenario these are text, and a code
     # there would only make the box of a note wider.
-    EMPHASIS = /[*\\]|(?<![[:alnum:]])_|_(?![[:alnum:]])/
+    LIFE_MARKS = /[*\\]|(?<![[:alnum:]])_|_(?![[:alnum:]])|:(?=:|[[:space:]]*\z)/
 
     # A scenario: the actors who take a step (the hero last, next to the system), the system, the outside services
     # it calls, and its steps.
@@ -333,8 +334,8 @@ module Vademecum
       # written as Mermaid's entity code.
       def inert(text) = text.to_s.gsub(/\R/, " ").gsub(MERMAID_MARKS, MERMAID_CODES).gsub(DIRECTED) { "##{it.ord};" }
 
-      # A name in the picture of a life, inert, and nothing in it Markdown, as Mermaid's entity codes too.
-      def unmarked(text) = inert(text).gsub(EMPHASIS) { "##{it.ord};" }
+      # A name in the picture of a life, inert, and what is more than text there alone as Mermaid's entity codes too.
+      def unmarked(text) = inert(text).gsub(LIFE_MARKS) { "##{it.ord};" }
 
       # A name in a node of the map, inert, each space a no-break one: Mermaid wraps a long label at its spaces, and
       # the end of a name would stand on a row of its own, as a mark does.

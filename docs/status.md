@@ -64,14 +64,15 @@ This is an early version. The vocabulary has gone through four rounds and may st
   its own. `draw` writes a line break (a carriage return alone too) as a space; `<`, `>`, `#`, `;`, `"`, a backtick
   and the first of `%%` or `[[` as Mermaid's entity codes; one letter of `direction` before a way (`direction LR`) as
   its code; in the life of a thing, whose labels Mermaid reads as Markdown, `*`, `\` and an `_` that does not stand
-  inside a word as their codes; a word joiner (U+2060, which shows as nothing) after the first `$` of `$$`, after the
-  colon of `fa:fa-NAME`, after the backslash (itself a code) of a literal `\n`, which Mermaid takes for a line break,
-  and after the `ﬂ` of `ﬂ°…¶ß`, Mermaid's internal spelling of a code, since Mermaid looks for these after it has
-  decoded its codes in a label that holds a line break; the spaces inside a name in a node of the map, also inside a
-  mark, as no-break ones, so that a long name does not wrap into a row that reads as a mark; and a name that is not a
-  plain word (letters, digits and `_`) as an id of its own. A test checks every line of every drawing against what
-  `draw` writes, on both examples and on specs that try. That Mermaid then shows the text as text was seen in headless
-  Chromium, on such specs.
+  inside a word, and a `:` that stands before another or at the end, where the text of a move would end, as their
+  codes; a word joiner (U+2060, which shows as nothing) after the first `$` of `$$`, after the colon of `fa:fa-NAME`,
+  after the backslash (itself a code) of a literal `\n`, which Mermaid takes for a line break, and after the `ﬂ` of
+  `ﬂ°…¶ß`, Mermaid's internal spelling of a code, since Mermaid looks for these after it has decoded its codes in a
+  label that holds a line break; the spaces inside a name in a node of the map, also inside a mark, as no-break ones,
+  so that a long name does not wrap into a row that reads as a mark; and a name that is not a plain word (letters,
+  digits and `_`) as an id of its own. A test checks every line of every drawing against what `draw` writes, on both
+  examples and on specs that try. That Mermaid then shows the text as text was seen in headless Chromium, on such
+  specs.
 - **The names read from the tests** (`vademecum covered` without names): the answer is tested from values handed in,
   the walk on trees written in a temporary directory (links, pipes, files it cannot read, other projects inside,
   a file name that is not UTF-8, the C locale), and the markers on invented test files of Minitest, RSpec, pytest,
@@ -131,8 +132,7 @@ This is an early version. The vocabulary has gone through four rounds and may st
   someone changes it by hand.
 - Some texts look otherwise in a picture than written, though never as more than text: Mermaid drops `wrap:` or
   `nowrap:` at the start of a label of a scenario, and the last `;` of a line that reads like a style (`style …:#…;`),
-  and a reference to an entity written by the author (`&lt;`) does not come back whole. An action whose name holds
-  `::` or ends with `:` breaks the picture of the life it moves; there the sketch stands. On the map a long name may
+  and a reference to an entity written by the author (`&lt;`) does not come back whole. On the map a long name may
   still wrap where it has no space, after a hyphen or between Chinese or Japanese characters
   (`a_name_of_some_length_here-of buyer`), a long mark after its `in` or `of`, and a long list of roles after a comma;
   what follows then stands on a row of its own, like a mark. The sketch has no such rows. Mermaid draws no picture of

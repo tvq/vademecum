@@ -84,7 +84,8 @@ class PageTest < Minitest::Test
     end
     journey :visit, :buyer, "to come and buy", through: [:browse, :checkout]
   RUBY
-  # A spec of names in the marks of Markdown, which Mermaid reads in the picture of a life.
+  # A spec of names in the marks of Markdown, which Mermaid reads in the picture of a life, and with colons, which end
+  # the text of a move there.
   MARKED  = <<~'RUBY'
     product :shop, "a shop"
     actor :buyer, "somebody who buys"
@@ -92,6 +93,7 @@ class PageTest < Minitest::Test
       states :"**open**", :"_paid_<b>"
     end
     action :"*pay*</div>", "to pay", changes: :order, from: :"**open**", to: :"_paid_<b>", by: :buyer
+    action :"pay::back:", "to pay back", changes: :order, from: :"_paid_<b>", to: :"**open**", by: :buyer
     scenario :checkout, :buyer, "to buy" do
       step :buyer, :"*pay*</div>"
     end
@@ -249,8 +251,9 @@ class PageTest < Minitest::Test
     injected = elements(WHOLE.fetch(:inject)).select { it.attrs["class"] == "mermaid" }.map(&:text).join("\n")
                                              .tr("\u00a0", " ")   # a name on the map has no-break spaces
     marked = elements(WHOLE.fetch(:marked)).select { it.attrs["class"] == "mermaid" }.map(&:text).join("\n")
-    ['state "#42;#42;open#42;#42;" as ', 'state "#95;paid#95;#lt;b#gt;" as ', ": #42;pay#42;#lt;/div#gt;"]
-      .each { assert_includes marked, it, "the marks of Markdown stand as text" }
+    ['state "#42;#42;open#42;#42;" as ', 'state "#95;paid#95;#lt;b#gt;" as ', ": #42;pay#42;#lt;/div#gt;",
+     ": pay#58;:back#58;\n"]
+      .each { assert_includes marked, it, "the marks of Markdown and the colons stand as text" }
     assert_includes injected, "#lt;a<br/>href=https://e.x/look#gt;look#lt;/a#gt;", "a tag stands as text"
     assert_includes injected, "#37;%{init:", "a directive stands as text"
     assert_includes injected, %(["#96;bold#96; a directio#110; LR b"]), "a Markdown string and a direction as text"
