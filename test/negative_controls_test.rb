@@ -815,6 +815,8 @@ class NegativeControlsTest < Minitest::Test
     end
     assert_equal ["s.rb:12: formula: gives: cannot be an input: on an example gives: is the result, so the formula " \
                   "would never get it"], mistakes("#{SHOP}rule :x, \"x\" do\n  formula ->(a:, gives: 2) { a }\n  example a: 1, gives: 1\nend\n")
+    words = File.read(File.join(__dir__, "..", "docs", "words.md"), encoding: Encoding::UTF_8)
+    assert_includes words, "On an `example` such a misspelling is refused too, and every other key besides `gives:` is an input."
     # Any other name is an input, also one that a rule of kinds or states takes for no slip.
     assert loads(%(#{SHOP}rule :x, "x" do\n  formula ->(**all) { all.size }\n  example abort: 1, bout: 2, gives: 2\nend\n))
     assert_equal ["s.rb:13: example does not take abuot:. Did you mean about:? It takes: gives:, because:, about:, and " \
