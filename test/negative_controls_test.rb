@@ -499,12 +499,29 @@ class NegativeControlsTest < Minitest::Test
      ["action does not take who:.", "It takes: creates:"]]
   ].freeze
 
+  # The main.rb of the vocabulary is the one directly in the directory of the spec, not one of a directory in it.
+  def test_the_product_stands_in_the_main_of_the_spec_itself
+    said = "product stands in the file main.rb, directly in the directory of the spec: that file describes the product roughly"
+    Dir.mktmpdir("vademecum-main") do |dir|
+      FileUtils.mkdir_p(File.join(dir, "b"))
+      File.write(File.join(dir, "a.rb"), %(area :paper, "paper"\ndefine :sheet, "a sheet"\n))
+      File.write(File.join(dir, "b", "main.rb"), %(product :notes, "a team's notes"\n))
+      assert_equal "b/main.rb:1: #{said}", assert_raises(Vademecum::Error) { Vademecum.load(dir) }.message
+
+      File.write(File.join(dir, "b", "main.rb"), %(area :ink, "ink"\ndefine :pen, "a pen"\n))
+      File.write(File.join(dir, "main.rb"), %(product :notes, "a team's notes"\n))
+      assert_equal %w[main.rb a.rb b/main.rb], Vademecum.load(dir).said.map(&:below).uniq, "main.rb first, then by path"
+    end
+  end
+
   def test_the_product_opens_main
     Dir.mktmpdir("vademecum-main") do |dir|
       File.write(File.join(dir, "main.rb"), %(actor :writer, "somebody who writes"\n))
       File.write(File.join(dir, "notes.rb"), %(product :notes, "a team's notes"\n))
       error = assert_raises(Vademecum::Error) { Vademecum.load(dir) }
-      assert_equal "notes.rb:1: product stands in the file main.rb: that file describes the product roughly",
+      said = "product stands in the file main.rb, directly in the directory of the spec: that file describes the " \
+             "product roughly"
+      assert_equal "notes.rb:1: #{said}",
                    error.message
 
       File.write(File.join(dir, "main.rb"), %(actor :writer, "somebody who writes"\nproduct :notes, "a team's notes"\n))

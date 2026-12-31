@@ -306,8 +306,8 @@ module Vademecum
 
       # The product opens the spec: the first statement of its file, and of main.rb when there are several files.
       def rooted(product)
-        return ["#{product.at}: product stands in the file #{MAIN}: that file describes the product roughly"] if
-          files.size > 1 && File.basename(product.file) != MAIN
+        return ["#{product.at}: product stands in the file #{MAIN}, directly in the directory of the spec: that file " \
+                "describes the product roughly"] if files.size > 1 && product.below != MAIN
         return [] if said.find { it.file == product.file } == product
 
         ["#{product.at}: product is the first statement of the file"]
