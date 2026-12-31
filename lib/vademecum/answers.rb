@@ -224,12 +224,11 @@ module Vademecum
     # the scenarios and their marks, and against the permission cases and the questions that hold them. It says what it
     # knows, that a test file names something, and never that anything is tested or passes.
     def covered_by(found)
-      perms = lines(:action).map { permission(it) }
+      facts = coverage(found)
       read  = found.read.positive?
       rows  = [*files_read(found),
                *([["", "A name on a file that was not read is not counted below."]] if not_read(found).any?),
-               *scenarios_named(found.scenarios.group_by(&:name), read),
-               *cases_named(perms, found.cases.group_by(&:name), read), *nameless(perms),
+               *scenarios_named(facts, read), *cases_named(facts, read), *nameless(facts),
                ["", "The tool reads names: it does not run a test, and cannot tell whether a test under a name " \
                     "passes or tests what the name says."]]
       rows.flat_map { |lead, text, indent| fit(lead, text, indent || lead.size + 4) }.join("\n")
@@ -605,19 +604,18 @@ module Vademecum
       # Commands as rows of their own, never one split across two.
       def command_rows(*all) = commands(all).map { ["", it] }
 
-      # The scenarios by their marks, against the markers scenario :NAME that the test files carry (at: by name); with
-      # no file read, the names a test would carry. Rows: [lead, text].
-      def scenarios_named(at, read)
-        all    = lines(:scenario)
-        usable = all.select { it.name.to_s.match?(Case::SPELLED) }
-        done, progress, drafts = [nil, :in_progress, :draft].map { |mark| all.select { it.opts[:status] == mark } }
-        named  = ->(its) { its.select { at.key?(it.name) } }
-        where  = ->(line) { "named at #{places(at[line.name])}" }
-        left, going = [done, progress].map { |its| syms((its & usable).map(&:name) - at.keys) }
+      # The scenarios by their marks, against the markers scenario :NAME that the test files carry; with no file read,
+      # the names a test would carry. Rows: [lead, text].
+      def scenarios_named(facts, read)
+        all = facts.scenarios
+        done, progress, drafts = [nil, :in_progress, :draft].map { |mark| all.select { it.line.opts[:status] == mark } }
+        named  = ->(its) { its.select(&:named?) }
+        where  = ->(it) { "named at #{places(it.markers)}" }
+        left, going = [done, progress].map { |its| syms(its.select { it.usable && !it.named? }.map { it.line.name }) }
         does   = "Scenarios the system does (no status:): #{done.size}"
         rows = if read
                  [["", "#{does}; the test files read name #{named.(done).size}."],
-                  *named.(done).map { ["  ", ":#{it.name} — #{where.(it)}"] },
+                  *named.(done).map { ["  ", ":#{it.line.name} — #{where.(it)}"] },
                   *([["  ", "said to be done, and no test file that was read names it: #{left}"]] unless
                     left.empty?)]
                else
@@ -628,99 +626,87 @@ module Vademecum
           told = read ? "; the test files read name #{named.(progress).size}." : (": #{going}." unless going.empty?)
           rows += [["", "Scenarios in progress (status: :in_progress): #{progress.size}#{told}"]]
           rows += named.(progress).map do
-            ["  ", ":#{it.name} — #{where.(it)}. Is it finished? Then take status: off at #{it.at}. Questions along " \
-                   "its way: #{along(it).questions.size}."]
+            ["  ", ":#{it.line.name} — #{where.(it)}. Is it finished? Then take status: off at #{it.line.at}. " \
+                   "Questions along its way: #{along(it.line).questions.size}."]
           end
           rows += [["  ", "no test file that was read names it yet: #{going}"]] if read && !going.empty?
         end
         if named.(drafts).any?
           rows += [["", "Drafts (status: :draft): #{drafts.size}; the test files read name #{named.(drafts).size}."],
                    *named.(drafts).map do
-                     ["  ", ":#{it.name} — a test file names a draft: the owner has not agreed to it; #{where.(it)}"]
+                     ["  ", ":#{it.line.name} — a test file names a draft: the owner has not agreed to it; #{where.(it)}"]
                    end]
         end
-        strange = at.except(*usable.map(&:name)).map do |name, found|
-          what = known?(name) ? ": :#{name} is #{where_said(name)}, not a scenario." :
-                                ".#{Vademecum.hint(name, all.map(&:name))}"
-          ["  ", "scenario :#{name} at #{places(found)}#{what}"]
+        strange = facts.strangers.map do
+          what = it.known ? ": :#{it.name} is #{where_said(it.name)}, not a scenario." :
+                            ".#{" Did you mean :#{it.near}?" if it.near}"
+          ["  ", "scenario :#{it.name} at #{places(it.markers)}#{what}"]
         end
         rows += [["", "On test files, and no scenario of the spec:"], *strange] if strange.any?
-        aside = (all - usable).map { "#{Vademecum.literal(it.name)} (#{it.at})" }
+        aside = all.reject(&:usable).map { "#{Vademecum.literal(it.line.name)} (#{it.line.at})" }
         rows + (aside.empty? ? [] : [["", "Scenarios whose names cannot stand in scenario :NAME, so the tool cannot " \
                                           "look for them (only letters, digits and _ can): #{aside.join(", ")}"]])
       end
 
-      # The permission cases by how far their actions stand, against the names that the test files carry (at: by
-      # name); a case of an action with a question near it is held, never "not named". Rows: [lead, text, indent].
-      def cases_named(perms, at, read)
+      # The permission cases by how far their actions stand, against the names that the test files carry; a case of an
+      # action with a question near it is held, never "not named". Rows: [lead, text, indent].
+      def cases_named(facts, read)
         sum   = ->(its) { "#{count(its.sum { it.cases.size }, "case")} of #{count(its.size, "action")}" }
-        named = ->(its) { its.sum { |perm| perm.cases.count { at.key?(it.name) } } }
-        held  = perms.select { asked_near(it.doing).any? }
+        named = ->(its) { its.sum { it.named.size } }
         rows  = NAMED_BY.flat_map do |mark, label|
-          its = perms.select { standing(it.doing.name) == mark }
-          hit = its.select { |perm| perm.cases.any? { at.key?(it.name) } }
+          its = facts.actions.select { it.standing == mark }
+          hit = its.select { it.named.any? }
           next [] if its.empty? || (mark == :draft && hit.empty?)
           next [["  ", "#{label}: #{sum.(its)}; the test files read name #{named.(its)}, though the owner has not " \
-                       "agreed to the drafts."], *action_rows(hit, held, at)] if mark == :draft
+                       "agreed to the drafts."], *action_rows(hit)] if mark == :draft
 
-          stop, free = its & held, (its - held - hit).select { it.cases.any? }
+          stop, open = its.partition(&:held?)
+          free  = (open - hit).select { it.cases.any? }
           asked = ". An open question holds #{sum.(stop)}: no test is expected until the owner answers" if stop.any?
           none  = "No test file that was read names a case of #{count(free.size, "action")} " \
-                  "(#{count(free.sum { it.cases.size }, "case")}): #{syms(free.map { it.doing.name })}. To list them:"
+                  "(#{count(free.sum { it.cases.size }, "case")}): #{syms(free.map(&:name))}. To list them:"
           [["  ", "#{label}: #{sum.(its)}#{"; the test files read name #{named.(its)}" if read}#{asked}."],
-           *action_rows(hit, held, at),
-           *([["    ", none, 8], *command_rows("vademecum cases #{free.one? ? free[0].doing.name : "ACTION"}")] if
+           *action_rows(hit),
+           *([["    ", none, 8], *command_rows("vademecum cases #{free.one? ? free[0].name : "ACTION"}")] if
              read && free.any?)]
         end
-        tail = read ? "; the test files read name #{named.(perms)}." :
+        tail = read ? "; the test files read name #{named.(facts.actions)}." :
                       "; vademecum cases lists them, one test under each name."
-        [["", "Permission cases: #{sum.(perms)}#{tail}"], *rows, *strangers(perms, at)]
+        [["", "Permission cases: #{sum.(facts.actions)}#{tail}"], *rows, *strangers(facts.twisted)]
       end
 
       # One row for each action of which a test file names a case: how many of its cases, and the others; for an
       # action a question holds, or one of drafts only, where they are named instead (no test is expected for them).
-      def action_rows(hit, held, at)
-        width = hit.map { it.doing.name.size + 1 }.max.to_i
-        hit.map do |perm|
-          named = perm.cases.map(&:name).select { at.key?(it) }
-          rest  = perm.cases.map(&:name) - named
-          lead  = "    #{":#{perm.doing.name}".ljust(width)}  #{named.size}/#{perm.cases.size}"
-          where = "named at #{places(named.flat_map { at[it] })}"
-          next ["#{lead}  ", "held by a question; #{where}", 8] if held.include?(perm)
-          next ["#{lead}  ", where, 8] if standing(perm.doing.name) == :draft
+      def action_rows(hit)
+        width = hit.map { it.name.size + 1 }.max.to_i
+        hit.map do |action|
+          rest  = (action.cases - action.named).map(&:name)
+          lead  = "    #{":#{action.name}".ljust(width)}  #{action.named.size}/#{action.cases.size}"
+          where = "named at #{places(action.named.flat_map { action.markers[it.name] })}"
+          next ["#{lead}  ", "held by a question; #{where}", 8] if action.held?
+          next ["#{lead}  ", where, 8] if action.standing == :draft
           next [lead, "", 8] if rest.empty?
 
           ["#{lead}  ", "not named in them: #{rest.join(", ")}", 8]
         end
       end
 
-      # The name of a case on a test file that the spec does not have, when its first part is an action and its second
-      # an actor or a role of the spec (anything else is not a case's name, and nothing is said): with the case of the
-      # other verdict when the spec has it, or else the command that lists the cases of the action. Rows.
-      def strangers(perms, at)
-        known = perms.flat_map { |perm| perm.cases.map(&:name) }
-        doers, whos = names(:action).map(&:to_s), names(:actor, :role).map(&:to_s)
-        odd = at.except(*known).filter_map do |name, found|
-          action, who, *, verdict = parts = name.split(Case::JOIN)
-          next unless doers.include?(action) && whos.include?(who)
+      # The names of cases on test files that the spec does not have: each with the case of the other verdict when the
+      # spec has it, or else the command that lists the cases of the action. Rows.
+      def strangers(twisted)
+        return [] if twisted.empty?
 
-          twin = [*parts[...-1], (Case::VERDICTS.values - [verdict]).first].join(Case::JOIN)
-          [name, places(found), (twin if known.include?(twin)), action]
-        end
-        lost = odd.reject { it[2] }.map(&:last).uniq
-        return [] if odd.empty?
-
+        lost = twisted.reject(&:twin).map(&:action).uniq
         [["  ", "on test files, and no case of the spec:"],
-         *odd.map { |name, where, twin, _| ["    ", "#{name} at #{where}#{": the spec says #{twin}" if twin}."] },
+         *twisted.map { ["    ", "#{it.name} at #{places(it.markers)}#{": the spec says #{it.twin}" if it.twin}."] },
          *([["    ", "To list the cases of #{syms(lost)}:"]] if lost.any?),
          *command_rows(*lost.map { "vademecum cases #{it}" })]
       end
 
       # How many cases have no name the tool could look for. Rows: [lead, text].
-      def nameless(perms)
-        readings, aside = perms.sum { it.readings.size }, perms.sum { (it.unspelled + it.clashed).size }
-        parts = [*("#{readings} left to a reading" if readings.positive?),
-                 *("#{count(aside, "case")} under names that cannot be used" if aside.positive?)]
+      def nameless(facts)
+        parts = [*("#{facts.readings} left to a reading" if facts.readings.positive?),
+                 *("#{count(facts.unusable, "case")} under names that cannot be used" if facts.unusable.positive?)]
         parts.empty? ? [] : [["", "Cases without a name the tool can look for: #{together(parts)}. To list them:"],
                              *command_rows("vademecum cases")]
       end

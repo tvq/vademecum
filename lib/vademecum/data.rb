@@ -51,10 +51,11 @@ module Vademecum
 
   class Book
     # The whole spec as one JSON document, for other programs to read. json is required here, where it is used, so that
-    # no other answer waits for it. A value of the spec may be a list as deep as it likes.
-    def data
+    # no other answer waits for it. A value of the spec may be a list as deep as it likes. found is
+    # what a walk over the project's tests found (Tests.walk).
+    def data(found = Tests.none)
       require "json"
-      JSON.pretty_generate(Records.new(self).to_h, max_nesting: 0)
+      JSON.pretty_generate(Records.new(self, found).to_h, max_nesting: 0)
     end
   end
 
@@ -64,7 +65,7 @@ module Vademecum
   class Records
     FORMAT = 1   # of the document: it changes when a key goes away or comes to mean something else
 
-    def initialize(book) = @book = book
+    def initialize(book, found = Tests.none) = (@book, @found = book, found)
 
     def to_h
       { format: FORMAT, vademecum: VERSION, product: named(all(:product).first),
@@ -74,7 +75,7 @@ module Vademecum
         scenarios: all(:scenario).map { scenario(it) }, journeys: all(:journey).map { journey(it) },
         rules: all(:rule).map { rule(it) }, limits: all(:limit).map { limit(it) },
         settings: all(:setting).map { setting(it) }, questions: all(:question).map { question(it) },
-        status:, gaps: @book.gap_kinds.map { gaps(it) }, covered: {} }
+        status:, gaps: @book.gap_kinds.map { gaps(it) }, covered: }
     end
 
     # Where a statement stands: its file below the directory of the spec, and its lines there.
@@ -167,9 +168,11 @@ module Vademecum
 
       def scenario(line)
         steps = @book.inner(line, :step).each.with_index(1).map { |step, number| step(step, number) }
-        named(line, hero: Plain.name(line.args[1]), status: Plain.name(line.opts.fetch(:status, :done)), steps:,
+        named(line, hero: Plain.name(line.args[1]), status: mark(line), steps:,
                     **way(line))
       end
+
+      def mark(scenario) = Plain.name(scenario.opts.fetch(:status, :done))
 
       # Where a scenario or a journey goes, and what stands along it.
       def way(line)
@@ -272,11 +275,14 @@ module Vademecum
           in_progress: progress.map { marked(it) }, drafts: drafts.map { marked(it) } }
       end
 
-      def asked(it) = { **question(it.line), in_progress: Plain.names(it.progress), drafts: Plain.names(it.drafts) }
+      def asked(waiting)
+        { **question(waiting.line), in_progress: Plain.names(waiting.progress), drafts: Plain.names(waiting.drafts) }
+      end
 
-      def marked(it)
-        { name: Plain.name(it.line.name), hero: Plain.name(it.line.args[1]), text: Plain.text(it.line.text),
-          questions: it.questions.map { |line| question(line) }, at: position(it.line) }
+      def marked(story)
+        line = story.line
+        { name: Plain.name(line.name), hero: Plain.name(line.args[1]), text: Plain.text(line.text),
+          questions: story.questions.map { question(it) }, at: position(line) }
       end
 
       # One kind of gap, also when nothing of it was found.
@@ -286,6 +292,48 @@ module Vademecum
             questions: @book.asked(gap).map { question(it) }, at: position(gap.line) }
         end
         { kind: Plain.name(kind.kind), label: kind.label, found: }
+      end
+
+      # What the test files name. Places here (named_at, passed) are below the current directory, not below the spec's.
+      def covered
+        facts = @book.coverage(@found)
+        away  = @found.away&.then { { given: it.given, why: Plain.name(it.why), instead: it.instead } }
+        { looked: @found.looked, read: @found.read, alone: @found.alone, away:,
+          passed: [:document, *Book::UNREAD.keys].to_h { [it, @found.passed.fetch(it, [])] },
+          scenarios: facts.scenarios.map { sought(it) }, actions: facts.actions.map { tried(it) },
+          strangers: { scenarios: facts.strangers.map { stranger(it) }, cases: facts.twisted.map { twisted(it) } },
+          nameless: { readings: facts.readings, unusable: facts.unusable } }
+      end
+
+      def named_at(markers) = markers.map { { file: it.file, line: it.line } }
+
+      # usable: its name can stand in the marker scenario :NAME.
+      def sought(scenario)
+        line = scenario.line
+        { name: Plain.name(line.name), status: mark(line), usable: scenario.usable, named_at: named_at(scenario.markers),
+          at: position(line) }
+      end
+
+      # readings and unusable count the cases of the action that have no name a test could carry.
+      def tried(action)
+        cases = action.cases.map do |one|
+          { name: Plain.name(one.name), who: Plain.name(one.who), allowed: one.allowed,
+            named_at: named_at(action.markers.fetch(one.name, [])) }
+        end
+        { name: Plain.name(action.name), standing: Plain.name(action.standing),
+          held_by: action.questions.map { { text: Plain.text(it.text), at: position(it) } }, cases:,
+          readings: action.readings, unusable: action.unusable, at: position(action.perm.doing) }
+      end
+
+      # known is what else in the spec has the name; near, a scenario that may be meant.
+      def stranger(found)
+        known = found.known&.then { { sort: Plain.name(it.sort), entity: Plain.name(it.entity), at: position(it.line) } }
+        { name: Plain.name(found.name), known:, near: Plain.name(found.near), named_at: named_at(found.markers) }
+      end
+
+      # instead is the case with the other verdict, when the spec has that one.
+      def twisted(found)
+        { name: found.name, action: found.action, instead: found.twin, named_at: named_at(found.markers) }
       end
   end
 end

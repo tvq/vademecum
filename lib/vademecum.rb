@@ -145,14 +145,14 @@ module Vademecum
     # A likely meant name: a near spelling, or else a longer name it starts (:admin, :administrator). The spelling
     # checker is required here, where it is used: without RubyGems Ruby does not load it at the start. A Ruby that
     # cannot load it gives no hint, and nothing else changes.
-    def hint(word, among)
+    def hint(word, among) = near(word, among)&.then { " Did you mean :#{it}?" } || ""
+    def near(word, among)
       require "did_you_mean"
       words, word = among.map(&:to_s).uniq, word.to_s
-      match = DidYouMean::SpellChecker.new(dictionary: words).correct(word).first ||
-              (words.find { it.start_with?(word) } if word.size >= 3)
-      match ? " Did you mean :#{match}?" : ""
+      DidYouMean::SpellChecker.new(dictionary: words).correct(word).first ||
+        (words.find { it.start_with?(word) } if word.size >= 3)
     rescue LoadError
-      ""
+      nil
     end
 
     def unknown(value, among, what)
