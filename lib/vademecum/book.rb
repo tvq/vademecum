@@ -473,7 +473,9 @@ module Vademecum
       # Who may belong, and through which thing: one that lives in this place and is somebody's.
       def accessed(line)
         found = nobody(line) + ref(line, line.args, :who)
-        via = line.opts[:through] or return found
+        return found unless line.opts.key?(:through)
+
+        via = line.opts[:through]
         found += single(line, :through, :thing)
         return found if found.any? || homeless?(via) || twice?(via)
         return [] if intro(via).opts[:in] == line.within.name && intro(via).opts[:of]

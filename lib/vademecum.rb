@@ -73,6 +73,8 @@ module Vademecum
   # The 28 words. Each records one statement; whether it makes sense is checked once every file is in.
   # Every word hands its block on: say refuses a block after a word that opens none, instead of dropping it.
   module Vocabulary
+    LEFT = Object.new.freeze   # no sentence was given; nil would be one that is no sentence
+
     def product(name, text, **, &)             = Vademecum.say(:product, [name, text], **, &)
     def area(name, text, **, &)                = Vademecum.say(:area, [name, text], **, &)
     def actor(name, text, **, &)               = Vademecum.say(:actor, [name, text], **, &)
@@ -81,8 +83,8 @@ module Vademecum
     def place(name, text, **, &)               = Vademecum.say(:place, [name, text], **, &)
     def accessed_by(*who, **, &)               = Vademecum.say(:accessed_by, who, **, &)
     def define(name, text, **, &)              = Vademecum.say(:define, [name, text], **, &)
-    def one(name, text = nil, **, &)           = Vademecum.say(:one, [name, text].compact, **, &)
-    def many(name, text = nil, **, &)          = Vademecum.say(:many, [name, text].compact, **, &)
+    def one(name, text = LEFT, **, &)          = Vademecum.say(:one, LEFT.equal?(text) ? [name] : [name, text], **, &)
+    def many(name, text = LEFT, **, &)         = Vademecum.say(:many, LEFT.equal?(text) ? [name] : [name, text], **, &)
     def kinds(*names, **defined, &)            = Vademecum.say(:kinds, names + (defined.keys - REASONS), **defined, &)
     def states(*names, **defined, &)           = Vademecum.say(:states, names + (defined.keys - REASONS), **defined, &)
     def starts_as(value, **, &)                = Vademecum.say(:starts_as, [value], **, &)
