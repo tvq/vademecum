@@ -11,9 +11,9 @@ flowchart LR
   n_owner(["owner"])
   n_accountant(["accountant"])
   n_company["company<br/>place"]
-  n_access["access<br/>in company<br/>of owner<br/>of accountant"]
-  n_customer["customer<br/>in company"]
-  n_invoice["invoice<br/>in company"]
+  n_access["access<br/>in company<br/>of owner<br/>of accountant"]
+  n_customer["customer<br/>in company"]
+  n_invoice["invoice<br/>in company"]
   n_owner -- "one" --> n_company
   n_company -- "one" --> n_owner
   n_customer -- "many invoices" --> n_invoice

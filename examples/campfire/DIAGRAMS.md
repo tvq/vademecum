@@ -18,26 +18,26 @@ flowchart LR
   end
   subgraph a_conversation["conversation"]
     direction TB
-    n_message["message<br/>in room"]
+    n_message["message<br/>in room"]
     n_mention["mention"]
     n_attachment["attachment"]
     n_sound["sound"]
-    n_boost["boost<br/>in message"]
+    n_boost["boost<br/>in message"]
     n_custom_emoji["custom_emoji"]
   end
   subgraph a_identity["identity"]
     direction TB
-    n_session["session<br/>of user"]
+    n_session["session<br/>of user"]
     n_sign_in_link["sign_in_link"]
   end
   subgraph a_notifications["notifications"]
     direction TB
-    n_push_subscription["push_subscription<br/>of user"]
+    n_push_subscription["push_subscription<br/>of user"]
   end
   subgraph a_rooms["rooms"]
     direction TB
     n_room["room<br/>place"]
-    n_membership["membership<br/>in room<br/>of user"]
+    n_membership["membership<br/>in room<br/>of user"]
   end
   subgraph a_search["search"]
     direction TB

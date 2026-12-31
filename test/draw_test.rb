@@ -236,11 +236,11 @@ class DrawTest < Minitest::Test
   end
 
   def test_where_a_thing_lives_and_whose_it_is_stand_under_its_name
-    whole = CAMPFIRE.draw(:map)
+    whole = spaced(CAMPFIRE.draw(:map))
     ["message<br/>in room", "boost<br/>in message", "membership<br/>in room<br/>of user", "session<br/>of user"]
       .each { assert_includes whole, %(["#{it}"]) }
     assert_equal ['  n_account -- "one" --> n_join_code'], whole.lines(chomp: true).grep(/-->|\.->/)
-    assert_includes BOOKS.last.draw(:map), %(n_access["access<br/>in company<br/>of owner<br/>of accountant"])
+    assert_includes spaced(BOOKS.last.draw(:map)), %(n_access["access<br/>in company<br/>of owner<br/>of accountant"])
     refute_match(/"(?:in|of)"/, every_drawing(BOOKS.last).join, "no arrow for in: or of:")
   end
 
@@ -257,8 +257,8 @@ class DrawTest < Minitest::Test
       end
       define :jar, "a jar", in: [:shelf, :store, :shelf], of: [:buyer, :buyer]
     SPEC
-    assert_includes map, %(n_shelf["shelf<br/>place<br/>in store"])
-    assert_includes map, %(n_jar["jar<br/>in shelf<br/>in store<br/>of buyer"])
+    assert_includes spaced(map), %(n_shelf["shelf<br/>place<br/>in store"])
+    assert_includes spaced(map), %(n_jar["jar<br/>in shelf<br/>in store<br/>of buyer"])
     assert_equal ['  n_buyer -. "belongs" .-> n_store', '  n_buyer -. "belongs" .-> n_shelf'],
                  map.lines(chomp: true).grep(/-->|\.->/)
   end
@@ -319,7 +319,7 @@ class DrawTest < Minitest::Test
       define :till, "a till", in: :store
     SPEC
     assert_equal %w[jar shelf], nodes(book.draw(:map, :shelf))
-    assert_includes book.draw(:map, :shelf), %(n_jar["jar<br/>in shelf<br/>in store"])
+    assert_includes spaced(book.draw(:map, :shelf)), %(n_jar["jar<br/>in shelf<br/>in store"])
     assert_equal %w[store till], nodes(book.draw(:map, :store))
   end
 
@@ -439,7 +439,7 @@ class DrawTest < Minitest::Test
     drawn = every_drawing(book)
     assert_equal 7, drawn.size, "the map, of the area and of the place, two scenarios, the journey, the life"
     drawn.each { assert_inert it }
-    all = drawn.join("\n")
+    all = spaced(drawn.join("\n"))
     ["#lt;a href=https://e.x/s#gt;", "#lt;b#gt;now#lt;/b#gt;", "#37;%{init:", "#lt;/pre#gt;", "pay link p_x: Home",
      "as post   link p_shop: Home", "… and 1 more: about pay   link p_x: Home",
      %(["zone#lt;i#gt;   click a_z href), "<br/>in stall#quot;]   style n_x fill:red<br/>of buyer   click p_buyer href"]
@@ -453,7 +453,7 @@ class DrawTest < Minitest::Test
     drawn = every_drawing(tiny(SYNTAX))
     assert_equal 5, drawn.size, "the map, two scenarios, the journey, the life"
     drawn.each { assert_inert it }
-    all = drawn.join("\n")
+    all = spaced(drawn.join("\n"))
     ["#96;bold#96;", "#96;fast#96; $#8288;$\\Huge", "fa:#8288;fa-bolt", "$#8288;$\\color{red}{\\Huge X}$#8288;$",
      "fa:#8288;fa-car", "a directio#110; LR b", "go directio#110; lr", "turn directio#110; RL", "x #91;[choice]]",
      "directio#110; TB, and", "DIRECTIO#78; BT", "to look, directio#110; RL",
@@ -488,12 +488,29 @@ class DrawTest < Minitest::Test
       define :tin, "a tin"
     AREA
     drawn.each { assert_inert it }
-    all = drawn.join("\n")
+    all = spaced(drawn.join("\n"))
     ['["cup#92;#8288;nof buyer#92;#8288;nplace"]', '(["buyer#92;#8288;nplace<br/>as vip#92;#8288;nin cup"])',
      '["jar<br/>in cup#92;#8288;nof buyer#92;#8288;nplace<br/>in mug' + "\ufb02#8288;\u00b0\u00b010",
      '-- "one lid#92;#8288;nof buyer" -->', '["shelf#92;#8288;nof buyer"]', 'state "open\\#92;#8288;nnow"',
      "walks#92;#8288;naway", "to close#92;#8288;nit"]
       .each { assert_includes all, it, "a name or a sentence stands as text" }
+  end
+
+  # Mermaid wraps a long label at its spaces: a name that wrapped before "of buyer" would show a row like a mark.
+  def test_no_name_on_the_map_wraps_into_a_row_that_reads_as_a_mark
+    map = tiny(<<~'SPEC').draw(:map)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys" do
+        role :"regular\tof the shop", "who comes often"
+      end
+      define :"a_name_of_some_length_here of buyer", "a thing"
+      define :"wide\u2003direction LR\u200bof\nbuyer", "a thing with other spaces"
+      define :jar, "a jar", in: :"a_name_of_some_length_here of buyer", of: :buyer
+    SPEC
+    assert_inert map
+    ["a_name_of_some_length_here~of~buyer", "wide~directio#110;~LR~of~buyer", "buyer<br/>as regular~of~the~shop",
+     "jar<br/>in~a_name_of_some_length_here~of~buyer<br/>of~buyer"]
+      .each { assert_includes map, %("#{it.tr("~", "\u00a0")}"), "one row for each name, and one for each mark" }
   end
 
   def test_a_name_the_spec_does_not_know
@@ -521,6 +538,9 @@ class DrawTest < Minitest::Test
       refute_match(/\$\$|fa[bklrs]?:fa-/, decoded, "no math and no icon once Mermaid has decoded its codes")
       refute_match(/\\n|\ufb02\u00b0/, decoded, "no row of a label but draw's own, once decoded too")
     end
+
+    # A drawing with plain spaces, for the no-break ones of the names and marks on a map.
+    def spaced(drawn) = drawn.tr("\u00a0", " ")
 
     # The names of what a map draws, sorted.
     def nodes(map) = map.scan(/^ +n_(\w+)[\[(]/).flatten.sort

@@ -222,6 +222,7 @@ class PageTest < Minitest::Test
       end
     end
     injected = elements(WHOLE.fetch(:inject)).select { it.attrs["class"] == "mermaid" }.map(&:text).join("\n")
+                                             .tr("\u00a0", " ")   # a name on the map has no-break spaces
     assert_includes injected, "#lt;a<br/>href=https://e.x/look#gt;look#lt;/a#gt;", "a tag stands as text"
     assert_includes injected, "#37;%{init:", "a directive stands as text"
     assert_includes injected, %(["#96;bold#96; a directio#110; LR b"]), "a Markdown string and a direction as text"
