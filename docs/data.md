@@ -28,7 +28,8 @@ which version is installed.
   each file from top to bottom. Where another order holds, the key says so.
 - **Names** are strings without the colon: `:invoice` is `"invoice"`. **Sentences** are strings exactly as written,
   never shortened or put in other words.
-- **Text is UTF-8.** A byte that is not valid UTF-8 becomes U+FFFD, the replacement character.
+- **Text is UTF-8.** A spec with any other text does not load. In the name of a file, a byte that is not valid
+  UTF-8 becomes U+FFFD, the replacement character.
 - **A statement inside another** stands inside the record of that one: a role in its actor, a step in its scenario.
 - **Where the spec may give one name or several**, there is always a list: `by: :owner` is `["owner"]`.
   `in:` takes one name only, and its key is a list all the same: `in: :room` is `["room"]`.

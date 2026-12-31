@@ -226,6 +226,11 @@ module Vademecum
       # Returns the parsed file.
       def examine(file, shown)
         result = parse(file, shown)
+        text = result.source.source.dup.force_encoding(Encoding::UTF_8)
+        unless text.valid_encoding?
+          line = text.lines.index { !it.valid_encoding? } + 1
+          raise Error, "#{shown}:#{line}: this file is not text in UTF-8; write it again in UTF-8"
+        end
         if (error = result.errors.min_by { it.location.start_offset })
           raise Error, "#{shown}:#{error.location.start_line}: this is not valid Ruby (#{error.message})"
         end
@@ -437,12 +442,20 @@ module Vademecum
       # { … } of them; anything else, and a list without an end, stops here, before a check reads or shows it. The
       # values that are free (LOOSE, the inputs of an example) may be anything.
       def plain!(word, args, opts, here)
+        [[word, [args, opts.keys]], *opts].each do |said, value|
+          foreign = atoms(value).find { (String === it || Symbol === it) && !utf8?(it) } or next
+          raise Error, "#{here}: #{said}: holds #{literal(foreign)}, which is no text in UTF-8; names and sentences " \
+                       "are written in UTF-8"
+        end
         checked = word == :example ? opts.slice(*REASONS) : opts.except(*LOOSE.fetch(word, []))
         [[word, args], *checked].each do |said, value|
           wrong = odd(value, code: word == :formula) or next
           raise Error, "#{here}: #{said}: holds #{wrong}"
         end
       end
+
+      # A text in another encoding counts too where it holds nothing but ASCII: it is the same text.
+      def utf8?(text) = text.encoding == Encoding::UTF_8 ? text.to_s.valid_encoding? : text.to_s.ascii_only?
 
       # What in a value is none of these, in words, or nil. around are the lists and hashes it stands in.
       def odd(value, around = [], code: false)

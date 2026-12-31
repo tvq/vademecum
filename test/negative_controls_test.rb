@@ -376,6 +376,8 @@ class NegativeControlsTest < Minitest::Test
     ["role is: a circle", :campfire, "main.rb", "is: :member",
      "is: :keeper\n  role :keeper, \"keeps the keys\", is: :administrator",
      ["is: goes round in a circle: :administrator is: :keeper (main.rb:17), :keeper is: :administrator (main.rb:18)"]],
+    ["a sentence that is not UTF-8", :accounting, "accounting.rb", "define :access, \"", "define :access, \"\\xFF",
+     ["define: holds \"\\xFFthe right to enter a company", "which is no text in UTF-8"]],
     ["formula outside a rule", :accounting, "accounting.rb", "question \"May", "formula ->(a:) { a }\nquestion \"May",
      ["formula does not stand at the top level"]],
     ["example that disagrees with the formula", :accounting, "accounting.rb", "gives: 23r", "gives: 24r",
@@ -660,10 +662,34 @@ class NegativeControlsTest < Minitest::Test
     }.each { |written, said| assert_equal ["#{at} #{said}"], mistakes(SHOP + format(rule, *written)), written }
   end
 
-  # A text that is not UTF-8 has no near name, and is refused like any other text where a name goes.
-  def test_a_text_that_is_no_text_is_refused_where_a_name_goes
-    spec = "#{SHOP}action :close, \"to close\", changes: :sale, to: \"\\xFF\", by: :clerk\n"
-    assert_equal ["s.rb:#{SHOP.lines.size + 1}: \"\\xFF\" is not a state in :sale."], mistakes(spec)
+  # Text that is not UTF-8 is refused where it is said, a free value included: a drawing would end on it with a backtrace.
+  def test_a_text_that_is_not_utf_8_is_refused_at_its_line
+    foreign = { '"a\xFFb"' => '"a\xFFb"', '"\xC5\xBC".b' => '"\xC5\xBC"', '"ż".encode("ISO-8859-2")' => '"\xBF"',
+                '"ż".encode("ISO-8859-2").to_sym' => ':"\xBF"' }
+    places  = { **PLACES, "source" => ['rule :x, "x", source: %s', 1], "default" => ['setting :x, "x", default: { a: [%s] }', 1],
+                "a" => ["rule :x, \"x\" do\n  formula ->(a:) { 1 }\n  example a: %s, gives: 1\nend", 3],
+                "define" => ['define :x, %s', 1] }
+    places.each do |option, (statement, line)|
+      foreign.each do |written, shown|
+        assert_equal ["s.rb:#{SHOP.lines.size + line}: #{option}: holds #{shown}, which is no text in UTF-8; names and " \
+                      "sentences are written in UTF-8"], mistakes("#{SHOP}#{format(statement, written)}\n"), statement
+      end
+    end
+    ['"abc".b', '"abc".encode("ISO-8859-2")', '"żółć"'].each { assert loads(%(#{SHOP}define :x, #{it}\n)), it }
+    # Also when only the key of a value is such a text.
+    assert_match(/\As\.rb:12: kinds: holds /, mistakes(%(#{SHOP}define :x, "x" do\n  kinds :a, "ż".encode("ISO-8859-2").to_sym => "b"\nend\n)).first)
+    assert_match(/\As\.rb:13: example: holds /, mistakes(%(#{SHOP}rule :x, "x" do\n  formula ->(**) { 1 }\n) +
+                                                         %(  example "ż".encode("ISO-8859-2").to_sym => 1, gives: 1\nend\n)).first)
+  end
+
+  # A file is UTF-8 whole, whatever a comment at its top or a comment within says, and no file runs before all are read.
+  def test_a_file_that_is_not_utf_8_is_refused_at_its_line
+    said = "this file is not text in UTF-8; write it again in UTF-8"
+    { "#{SHOP}# a caf\xE9\n" => 11, "# encoding: iso-8859-2\nproduct :s, \"\xB1\"\n" => 2, "product :s, \"\xFF\"\n" => 1 }.each do |text, line|
+      assert_equal ["s.rb:#{line}: #{said}"], mistakes(text)
+    end
+    assert_equal ["s.rb:2: product: holds \"\\xC5\\xBC\", which is no text in UTF-8; names and sentences are written in UTF-8"],
+                 mistakes("# encoding: iso-8859-2\nproduct :s, \"ż\"\n")
   end
 
   # On kinds and states every key but because: and about: is a value, so a misspelt one would become a value. The rule

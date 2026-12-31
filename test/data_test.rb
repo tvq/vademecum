@@ -552,20 +552,15 @@ class DataTest < Minitest::Test
     end
   end
 
-  # Bytes that are no UTF-8, wherever a spec may say them, are replaced; json would stop at them.
-  def test_text_that_is_not_utf_8_never_stops_the_document
-    data = shop(<<~'SPEC')
-      rule :odd, "bro\xFFken", because: "\xC3 half", source: "a\xFFb"
-      setting :deep, "far down", default: (1..150).reduce("\xFF") { |held, _| [held] }
-      setting :raw, "bytes", default: "\xC5\xBC".b
-      question "why \xFF?", assumed: "\xFF"
-      action :stop, "to stop", on: :till, by: :clerk, if: "\xFF"
-      setting :pair, "a pair", default: { "k\xFF" => "v\xFF" }
-    SPEC
-    assert_equal ["bro\uFFFDken", "\uFFFD half", "a\uFFFDb"], data["rules"].first.values_at("text", "because", "source")
-    assert_equal ["\u017C", { "hash" => [["k\uFFFD", "v\uFFFD"]] }], data["settings"].drop(1).map { it["default"] }
-    assert_equal ["why \uFFFD?", "\uFFFD"], data["questions"].first.values_at("text", "assumed")
-    assert_equal [{ "text" => "\uFFFD" }], data["actions"].first["if"]
+  # Bytes that are no UTF-8 are refused in the spec, so only the name of a file may hold them: there they are replaced,
+  # as json would stop at them.
+  def test_the_name_of_a_file_that_is_not_utf_8_never_stops_the_document
+    in_a_directory("main.rb" => SHOP) do |dir|
+      File.write(File.join(dir.b, "od\xFFd.rb".b), %(rule :odd, "it is odd"\n))
+      book = Vademecum.load(dir)
+      assert_equal "od\uFFFDd.rb", JSON.parse(book.data)["rules"].first["at"]["file"]
+      assert_includes book.about(:odd), ":odd — rule (od\uFFFDd.rb:1)"
+    end
   end
 
   # Against the drawing: the arrows from its start, and the notes at what nothing leads to.
@@ -862,8 +857,7 @@ class DataTest < Minitest::Test
   # reads it.
   def test_no_value_of_a_spec_ends_the_document
     ['[].tap { it << it }', '{}.tap { it[:a] = it }', '4000.times.inject(1) { |all, _| [all] }',
-     '4000.times.inject(1) { |all, _| { a: all } }', '"abc".dup.force_encoding("UTF-7")',
-     '"abc".dup.force_encoding("Emacs-Mule")', 'Class.new { def inspect = raise("no") }.new',
+     '4000.times.inject(1) { |all, _| { a: all } }', '"abc".dup.force_encoding("Emacs-Mule")', 'Class.new { def inspect = raise("no") }.new',
      'Class.new { def inspect = 5 }.new'].each do |written|
       more = "setting :rate, \"what a day costs\", default: #{written}\n"
       more += "rule :price, \"what it costs\", source: #{written} do\n  formula ->(a:) { 1 }\n  example a: #{written}, " \
