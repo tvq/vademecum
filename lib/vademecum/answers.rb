@@ -40,7 +40,9 @@ module Vademecum
     def overview(product)
       count = ->(word, area) { lines(word).count { it.area == area } }
       row = ->(line, more = nil) { "    :#{line.name} — #{line.text}#{" (#{more})" if more}" }
-      actors = lines(:actor).map { |actor| row.(actor, (roles(actor.name).any? ? "roles: #{syms(roles(actor.name))}" : nil)) }
+      actors = lines(:actor).map do |actor|
+        row.(actor, (roles(actor.name).any? ? "roles: #{syms(roles(actor.name))}" : nil))
+      end
       areas = lines(:area).map do |area|
         row.(area, "#{area.below}: actions #{count.(:action, area.name)}, " \
                    "scenarios #{count.(:scenario, area.name)}, questions #{count.(:question, area.name)}")
@@ -159,8 +161,8 @@ module Vademecum
     end
 
     def gaps_report
-      out = ["Gaps: #{gaps.size}; a question about the same name stands next to #{gaps.count { asked(it).any? }} of them. " \
-             "These are not errors: here the spec is silent. A statement in the spec closes a gap; whether the " \
+      out = ["Gaps: #{gaps.size}; a question about the same name stands next to #{gaps.count { asked(it).any? }} of " \
+             "them. These are not errors: here the spec is silent. A statement in the spec closes a gap; whether the " \
              "question is about this very gap is for a person to judge."]
       gap_kinds.each do |kind|
         found = kind.found
@@ -332,11 +334,11 @@ module Vademecum
         shown.empty? ? [] : ["Starts as: #{[*shown, *other, *made].join("; ")}"]
       end
 
-      FIXED_SAID = { creator: "a word of the vocabulary, not a name of the spec: if: :creator means that whoever acts is " \
-                              "the one who created this thing, that is, performed the action that creates it (creates:), " \
-                              "directly or by an effect",
-                     own: "a word of the vocabulary, not a name of the spec: if: :own means that whoever acts is the one " \
-                          "whose thing it is (of:), or is that thing itself" }.freeze
+      FIXED_SAID = { creator: "a word of the vocabulary, not a name of the spec: if: :creator means that whoever " \
+                              "acts is the one who created this thing, that is, performed the action that creates " \
+                              "it (creates:), directly or by an effect",
+                     own: "a word of the vocabulary, not a name of the spec: if: :own means that whoever acts is the " \
+                          "one whose thing it is (of:), or is that thing itself" }.freeze
 
       def known!(name, among, what)
         raise Vademecum.unknown(name, among, what) unless among.include?(name)
@@ -374,7 +376,7 @@ module Vademecum
 
       def door_text(place)
         access = entry(place)
-        access.opts[:through] ? "they have :#{access.opts[:through]}" : "they are #{Vademecum.either(access.args.map { ":#{it}" })}"
+        access.opts[:through] ? "they have :#{access.opts[:through]}" : "they are #{either(access.args)}"
       end
 
       # A condition in words, as it is said of the thing of an action or event, or of an entity itself (starts_as).
@@ -602,7 +604,8 @@ module Vademecum
         if named.(drafts).any?
           rows += [["", "Drafts (status: :draft): #{drafts.size}; the test files read name #{named.(drafts).size}."],
                    *named.(drafts).map do
-                     ["  ", ":#{it.line.name} — a test file names a draft: the owner has not agreed to it; #{where.(it)}"]
+                     ["  ", ":#{it.line.name} — a test file names a draft: the owner has not agreed to it; " \
+                            "#{where.(it)}"]
                    end]
         end
         strange = facts.strangers.map do

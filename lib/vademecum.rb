@@ -49,7 +49,8 @@ module Vademecum
   UNITS   = (TIME + %i[characters kilobytes attempts requests queries]).freeze
 
   # file is its absolute path, and below the same below the directory of the spec: two files may share a base name, so
-  # that is what every answer and error shows. line and last_line: where its source text starts and ends in the file, its block included.
+  # that is what every answer and error shows. line and last_line: where its source text starts and ends in the file,
+  # its block included.
   Statement = Data.define(:word, :args, :opts, :within, :area, :file, :below, :line, :last_line) do
     def name = args.first.is_a?(Symbol) ? args.first : nil
     def text = args.find { it.is_a?(String) }
@@ -218,8 +219,9 @@ module Vademecum
       nil
     end
 
-    # The option of a kinds, states or example line that a key there misspells, or nil: because with one letter missing, extra,
-    # different or swapped with its neighbour; about only with two neighbours swapped, as abort or bout may be a value.
+    # The option of a kinds, states or example line that a key there misspells, or nil: because with one letter missing,
+    # extra, different or swapped with its neighbour; about only with two neighbours swapped, as abort or bout may be a
+    # value.
     def slip(key)
       word    = key.to_s
       cut     = ->(text) { text.size.times.map { |at| text[0...at] + text[at + 1..] } }
@@ -232,7 +234,8 @@ module Vademecum
     end
 
     def unknown(value, among, what)
-      Unknown.new("#{sentence?(value.to_s) ? ":#{one_line(value)}" : literal(value)} is not #{what}.#{hint(value, among)}\n" \
+      shown = sentence?(value.to_s) ? ":#{one_line(value)}" : literal(value)
+      Unknown.new("#{shown} is not #{what}.#{hint(value, among)}\n" \
                   "The spec does not know it. Do not guess and do not add it yourself: ask the owner of the spec.")
     end
 
@@ -489,8 +492,8 @@ module Vademecum
         named.each do |said, value|
           lists = [value, *list(value).grep(Hash).flat_map(&:values)].grep(Array)
           twice = lists.filter_map { |all| all.grep(Symbol).tally.find { _2 > 1 } }.first or next
-          raise Error, "#{here}: #{said}: #{literal(twice.first)} stands twice in one statement or list; only one of them " \
-                       "would count. Write each name once"
+          raise Error, "#{here}: #{said}: #{literal(twice.first)} stands twice in one statement or list; only one of " \
+                       "them would count. Write each name once"
         end
       end
 

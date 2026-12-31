@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 module Vademecum
-  # Not an error: a place where the spec is silent. A sentence closes it; a question about the same name is shown next to it, for a person to judge.
+  # Not an error: a place where the spec is silent. A sentence closes it; a question about the same name is shown next
+  # to it, for a person to judge.
   Gap = Data.define(:kind, :name, :line, :detail)
 
   GAPS = { uncreated: "Nobody creates the thing", no_leaving: "It is not known how one stops belonging to the place",
@@ -14,7 +15,9 @@ module Vademecum
   GapKind = Data.define(:kind, :label, :found)
 
   class Book
-    def gaps  = @gaps ||= [*uncreated, *no_leaving, *open_door, *orphans, *one_sided, *unreachable, *unnamed, *no_scenario]
+    def gaps
+      @gaps ||= [*uncreated, *no_leaving, *open_door, *orphans, *one_sided, *unreachable, *unnamed, *no_scenario]
+    end
     def gap_kinds  = GAPS.map { |kind, label| GapKind.new(kind:, label:, found: gaps.select { it.kind == kind }) }
     def asked(gap) = questions_about(gap.name)
 

@@ -25,8 +25,8 @@ module Vademecum
       config: {fontFamily: "trebuchet ms, verdana, arial, sans-serif", sequence: {actorMargin: 10, width: 100}}
       ---
     TEXT
-    # The top of every journey: room for the second row of a scenario's title, which Mermaid 11 sets under the first step
-    # without it (Mermaid 12 makes the room itself). A title has no more rows than these (titled).
+    # The top of every journey: room for the second row of a scenario's title, which Mermaid 11 sets under the first
+    # step without it (Mermaid 12 makes the room itself). A title has no more rows than these (titled).
     TITLED = <<~TEXT.chomp.freeze
       ---
       config: {flowchart: {subGraphTitleMargin: {top: 0, bottom: 24}}}
@@ -54,10 +54,10 @@ module Vademecum
     # as a statement of the direction, in any case and wherever it stands: one letter of the word is written as its
     # code. The spaces are those of JavaScript's \s.
     DIRECTED = /(?<=directio)n(?=[\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+(?:TB|BT|RL|LR|TD))/i
-    # What is more than text in a label of a state diagram, and there alone. The marks of Markdown: a star, an underscore
-    # that does not stand inside a word, and a backslash, which goes when a mark follows it. And a colon before another
-    # colon or at the end, where the text of a move ends and the picture fails. In a scenario these are text, and a code
-    # there would only make the box of a note wider.
+    # What is more than text in a label of a state diagram, and there alone. The marks of Markdown: a star, an
+    # underscore that does not stand inside a word, and a backslash, which goes when a mark follows it. And a colon
+    # before another colon or at the end, where the text of a move ends and the picture fails. In a scenario these are
+    # text, and a code there would only make the box of a note wider.
     LIFE_MARKS = /[*\\]|(?<![[:alnum:]])_|_(?![[:alnum:]])|:(?=:|[[:space:]]*\z)/
 
     # wrap: and nowrap: at the start of a text of a scenario, which Mermaid takes for a setting and drops.
@@ -284,9 +284,9 @@ module Vademecum
          end].then { picture(it) }
       end
 
-      # An entity on the map: its name and, each on a row of its own, that it is a place, its roles and its marks. A role
-      # that belongs to a place stands there by its name alone, with the round corners of whoever acts.
-      # The space after the word of a mark (in, of) is an ordinary one, so only a name with a space holds any other.
+      # An entity on the map: its name and, each on a row of its own, that it is a place, its roles and its marks. A
+      # role that belongs to a place stands there by its name alone, with the round corners of whoever acts. The space
+      # after the word of a mark (in, of) is an ordinary one, so only a name with a space holds any other.
       def node(line)
         played = line.word == :actor ? roles(line.name).map { unbroken(it) } : []
         label  = [unbroken(line.name), *("place" if line.word == :place), *("as #{played.join(", ")}" if played.any?),

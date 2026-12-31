@@ -141,8 +141,8 @@ module Vademecum
     # The place that has a word to say on this line: the gate. None for a never line, which names nobody.
     def gate_of(permit, doing) = (gate(doing) if permit.who.any?)
 
-    # Has a possibility "no conditions", as the prose prints it: none of its own, and no gate, which it would either have
-    # to pass or, with also_outside:, be an exception to?
+    # Has a possibility "no conditions", as the prose prints it: none of its own, and no gate, which it would either
+    # have to pass or, with also_outside:, be an exception to?
     def always?(permit, doing) = permit.bare? && gate_of(permit, doing).nil?
 
     # Is it the states line that says the life of an entity, not one of a feature?
@@ -158,8 +158,8 @@ module Vademecum
     def doing_of(line) = line.word == :effect ? line.within || intro(line.name) : line
 
     # What moves an entity through its life, one Move for each statement that does. A move that names no from: starts
-    # where its condition says the entity is (`if: :state` when the action is about this entity, `if: { entity: :state }`
-    # when it is about another one), otherwise in any state.
+    # where its condition says the entity is (`if: :state` when the action is about this entity,
+    # `if: { entity: :state }` when it is about another one), otherwise in any state.
     def moves_of(entity)
       states = values(entity.name, %i[state])
       touching(:changes, entity.name).filter_map do |line|
@@ -266,8 +266,8 @@ module Vademecum
         end
       end
 
-      # in: of the places and things, or is: of the roles, that leads back to where it starts: one error for a circle, at
-      # the first of its lines. What is in itself, or itself, is said at its own line.
+      # in: of the places and things, or is: of the roles, that leads back to where it starts: one error for a circle,
+      # at the first of its lines. What is in itself, or itself, is said at its own line.
       def circles
         { in: lines(:place, :define), is: lines(:role).select { role(it).empty? } }.flat_map do |option, lines|
           rings(option, lines).map do |ring|
@@ -318,7 +318,8 @@ module Vademecum
       def entity?(name)            = introduced?(name, ENTITY)
       def twice?(name)             = @intro.fetch(name, []).size > 1
 
-      # Does an action or an effect create what is no entity, say a misspelt one? Then nobody can tell what nothing creates.
+      # Does an action or an effect create what is no entity, say a misspelt one? Then nobody can tell what nothing
+      # creates.
       def makes_unknown? = lines(:action, :effect).any? { it.opts[:creates] && !entity?(it.opts[:creates]) }
 
       # The checks below that read one statement to judge another say nothing when the one they read is itself refused:
@@ -391,7 +392,8 @@ module Vademecum
           when :setting     then ref(line, line.opts[:by], :who)
           when :formula     then formula(line)
           when :example     then wrong(line)
-          when :question    then !Vademecum.sentence?(line.text) ? ["#{line.at}: question takes a question in quotes"] : []
+          when :question
+            Vademecum.sentence?(line.text) ? [] : ["#{line.at}: question takes a question in quotes"]
           else []
           end
       end
@@ -590,7 +592,8 @@ module Vademecum
 
       def condition(line, option, condition, entity)
         case condition
-        in String unless Vademecum.sentence?(condition) then ["#{line.at}: a condition is a name or a sentence that is not empty"]
+        in String unless Vademecum.sentence?(condition)
+          ["#{line.at}: a condition is a name or a sentence that is not empty"]
         in String then []
         in {} then [formless(line, option, condition)]
         in Hash
@@ -604,7 +607,8 @@ module Vademecum
         in :creator
           return [] if makers(entity).any? || makes_unknown?
 
-          ["#{line.at}: :creator means nothing for :#{entity}: no action creates it, directly or by an effect (creates:)"]
+          ["#{line.at}: :creator means nothing for :#{entity}: no action creates it, directly or by an effect " \
+           "(creates:)"]
         in :own
           return [] if ownable?(entity) || twice?(entity)
 
@@ -649,7 +653,8 @@ module Vademecum
           sets, clears = line.opts.values_at(:sets, :clears).map { Vademecum.list(it) }
           found += value(line, line.opts[:to], changed, %i[state value]) + value(line, sets + clears, changed, %i[flag])
           found += (sets & clears).map do
-            "#{line.at}: sets: and clears: both name #{Vademecum.literal(it)}; one effect either sets a flag or clears it"
+            "#{line.at}: sets: and clears: both name #{Vademecum.literal(it)}; one effect either sets a flag or " \
+              "clears it"
           end
         end
         thing = thing_of(subject)
@@ -689,7 +694,8 @@ module Vademecum
       def settled?(who)
         chain = lineage(who)
         roles = chain.filter_map { intro(it) }.select { it.word == :role }
-        chain.none? { twice?(it) } && roles.all? { role(it).empty? } && !roles.last&.opts&.key?(:is)   # the last: a circle
+        chain.none? { twice?(it) } && roles.all? { role(it).empty? } &&
+          !roles.last&.opts&.key?(:is)   # the last: a circle
       end
 
       # A step takes three forms, and anything else would be dropped without a word. What is missing, and who takes it,
@@ -744,9 +750,8 @@ module Vademecum
         return ["#{line.at}: formula takes a formula written as code: ->(a:, b:) { … }"] unless code.is_a?(Proc)
 
         first = inner(line.within, :formula).first
-        return ["#{line.at}: formula stands once in a rule (#{first.at}); a second way to calculate is another rule"] unless
-          first.equal?(line)
-
+        return ["#{line.at}: formula stands once in a rule (#{first.at}); a second way to calculate is another " \
+                "rule"] unless first.equal?(line)
         return ["#{line.at}: formula takes its inputs by name, as an example gives them: ->(a:, b:) { … }"] if
           code.parameters.any? { |kind, _| %i[req opt rest].include?(kind) }
 

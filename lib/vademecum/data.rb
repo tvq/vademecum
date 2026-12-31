@@ -55,7 +55,8 @@ module Vademecum
         when String then [{ text: text(condition) }]
         when Hash
           condition.map do |other, is|
-            { entity: name(other), values: Vademecum.list(is).map { { name: name(it), sort: yield(it, other)[:sort] } } }
+            { entity: name(other),
+              values: Vademecum.list(is).map { { name: name(it), sort: yield(it, other)[:sort] } } }
           end
         end
       end
@@ -132,7 +133,9 @@ module Vademecum
         named(line, word: Plain.name(line.word), in: Plain.names(line.opts[:in]), of: Plain.names(line.opts[:of]),
                     place: Plain.name(place), place_area: (Plain.name(@book.intro(place).area) if place),
                     accessed_by: inner(line, :accessed_by).map { door(it) },
-                    kinds: inner(line, :kinds).flat_map { |kinds| kinds.args.map { value(kinds, it, at: position(kinds)) } },
+                    kinds: inner(line, :kinds).flat_map do |kinds|
+                      kinds.args.map { value(kinds, it, at: position(kinds)) }
+                    end,
                     **being(line))
       end
 
@@ -143,16 +146,21 @@ module Vademecum
         life, features = inner(line, :states).partition { @book.life?(it) }
         { links: @book.inner(line).select { %i[one many].include?(it.word) }.map { link(it) },
           states: life.flat_map { |states| listed(states, at: position(states)) },
-          starts_as: inner(line, :starts_as).map { record(it, value: Plain.name(it.name), **conditions(it, line.name)) },
+          starts_as: inner(line, :starts_as).map do
+            record(it, value: Plain.name(it.name), **conditions(it, line.name))
+          end,
           features: features.map { named(it, values: listed(it)) }, flags: inner(line, :flag).map { named(it) },
           **life(line), created_as: @book.created_as(line).map { |value, maker| created(value, maker) },
           moves: @book.moves_of(line).map { moved(it) },
           touching: CRUD.to_h { |verb| [verb, @book.touching(verb, line.name).map { touch(it) }] },
-          holds: @book.held_by(line.name).map { { word: Plain.name(it.word), name: Plain.name(it.name), at: position(it) } },
+          holds: @book.held_by(line.name).map do
+            { word: Plain.name(it.word), name: Plain.name(it.name), at: position(it) }
+          end,
           linked: @book.linked_to(line.name).map { linked(it) } }
       end
 
-      # Where the life may start, the initial state first, and the states that nothing leads to, as its drawing has them.
+      # Where the life may start, the initial state first, and the states that nothing leads to, as its drawing has
+      # them.
       def life(line)
         life = @book.life_of(line)
         { starts: Plain.names(life&.starts), lost: Plain.names(life&.lost) }
@@ -192,7 +200,8 @@ module Vademecum
 
       def touch(line)
         doing = @book.doing_of(line)
-        { word: Plain.name(doing.word), name: Plain.name(doing.name), said_by: Plain.name(line.word), at: position(line) }
+        { word: Plain.name(doing.word), name: Plain.name(doing.name), said_by: Plain.name(line.word),
+          at: position(line) }
       end
 
       def scenario(line)
@@ -347,8 +356,8 @@ module Vademecum
       # usable: its name can stand in the marker scenario :NAME.
       def sought(scenario)
         line = scenario.line
-        { name: Plain.name(line.name), status: mark(line), usable: scenario.usable, named_at: named_at(scenario.markers),
-          at: position(line) }
+        { name: Plain.name(line.name), status: mark(line), usable: scenario.usable,
+          named_at: named_at(scenario.markers), at: position(line) }
       end
 
       # readings and unusable count the cases of the action that have no name a test could carry.
@@ -364,7 +373,9 @@ module Vademecum
 
       # known is what else in the spec has the name; near, a scenario that may be meant.
       def stranger(found)
-        known = found.known&.then { { sort: Plain.name(it.sort), entity: Plain.name(it.entity), at: position(it.line) } }
+        known = found.known&.then do
+          { sort: Plain.name(it.sort), entity: Plain.name(it.entity), at: position(it.line) }
+        end
         { name: Plain.name(found.name), known:, near: Plain.name(found.near), named_at: named_at(found.markers) }
       end
 

@@ -41,8 +41,8 @@ module Vademecum
       Along.new(events:, rules:, questions: about.([:question]))
     end
 
-    # The areas a scenario or a journey goes through: its own, those of its scenarios, those of the actions of its steps.
-    # None: it is about the whole product.
+    # The areas a scenario or a journey goes through: its own, those of its scenarios, those of the actions of its
+    # steps. None: it is about the whole product.
     def areas_of(line) = [line, *parts_of(line), *doings_of(line)].filter_map(&:area).uniq
 
     # The effects that follow when a step is taken, in the order of effects: those of its action, without the ones said
@@ -99,8 +99,8 @@ module Vademecum
       def all  = own + more
     end
 
-    # Each scenario with the markers that name it. The answer of covered from the tests, the one from names given and the
-    # document of data all count from here.
+    # Each scenario with the markers that name it. The answer of covered from the tests, the one from names given and
+    # the document of data all count from here.
     def sought(markers)
       at = markers.group_by(&:name)
       lines(:scenario).map do
