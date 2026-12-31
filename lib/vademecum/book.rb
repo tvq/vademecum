@@ -13,7 +13,7 @@ module Vademecum
   Local = Data.define(:owner, :name, :sort, :line)
 
   # What a name in a condition is: its sort is :setting, :fixed (a condition word, one of FIXED) or one of VALUES, and
-  # then entity is the one it is a value of, else nil.
+  # then entity is the one it is a value of, else nil. Both are nil for a name that is none of these.
   Sense = Data.define(:sort, :entity)
 
   VALUES = %i[kind state value flag role].freeze   # what a condition may name on a thing
@@ -95,12 +95,13 @@ module Vademecum
     def family(entity, value) = locals(value).find { it.owner == entity }&.line
 
     # What a name under if: or unless: means where the condition is about this thing. The answers in words and the
-    # document of data both ask here.
+    # document of data both ask here. It does not guess: the loader lets a step outside the system name anything.
     def sense(name, thing)
       return Sense.new(sort: :fixed, entity: nil) if FIXED.include?(name)
       return Sense.new(sort: :setting, entity: nil) if sort(name) == :setting
 
-      Sense.new(sort: locals(name).find { it.owner == thing }&.sort || :role, entity: thing)
+      sort = locals(name).find { it.owner == thing }&.sort || (:role if roles(thing).include?(name))
+      Sense.new(sort:, entity: (thing if sort))
     end
 
     # Kinds, states, feature values and flags of an entity; for an actor also its roles.

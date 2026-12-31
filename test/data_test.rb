@@ -693,6 +693,48 @@ class DataTest < Minitest::Test
       .each { assert_includes prose, it }
   end
 
+  # The loader does not read if: on a step outside the system. What stands there is said as it is: a name that nobody
+  # introduced is no role, and what is no condition at all is a free value.
+  def test_a_step_outside_the_system_may_be_taken_for_anything
+    given = { ":foo" => { "name" => "foo", "sort" => nil, "entity" => nil }, "5" => { "value" => 5 },
+              "nil.to_a << nil" => { "value" => nil }, "{ till: [:foo] }" => { "entity" => "till",
+                                                                               "values" => [{ "name" => "foo", "sort" => nil }] } }
+    given.each do |written, term|
+      step = shop("scenario :idle, :clerk, \"to wait\" do\n  step :clerk, \"waits\", if: #{written}\nend\n")["scenarios"][0]["steps"][0]
+      assert_equal [term], step["if"], written
+    end
+    odd = shop("scenario :idle, :clerk, \"to wait\" do\n  step :clerk, \"waits\", if: [{ till: 5 }, [:a], \"it rains\"]\nend\n")
+    assert_equal [["value"], ["value"], ["text"]], odd["scenarios"][0]["steps"][0]["if"].map(&:keys)
+  end
+
+  # Whatever a spec that loads may say, the document is made and is JSON: a parser with the usual limit of depth reads it.
+  def test_no_value_of_a_spec_ends_the_document
+    ['[].tap { it << it }', '{}.tap { it[:a] = it }', '4000.times.inject(1) { |all, _| [all] }',
+     '4000.times.inject(1) { |all, _| { a: all } }', '"abc".dup.force_encoding("UTF-7")',
+     '"abc".dup.force_encoding("Emacs-Mule")', 'Class.new { def inspect = raise("no") }.new',
+     'Class.new { def inspect = 5 }.new'].each do |written|
+      more = "setting :rate, \"what a day costs\", default: #{written}\n"
+      more += "rule :price, \"what it costs\", source: #{written} do\n  formula ->(a:) { 1 }\n  example a: #{written}, " \
+              "gives: 1, because: #{written}\nend\n" unless written.include?("Class.new")
+      made = in_a_directory("main.rb" => SHOP + more) { Vademecum.load(it).data }
+      assert JSON.parse(made)["settings"], written
+    end
+    Encoding.list.each { |encoding| assert_equal Encoding::UTF_8, Plain.text("abc".dup.force_encoding(encoding)).encoding }
+    assert_equal ["abc", "a\u{FFFD}"], ["abc", "a\xFF"].map { Plain.text(it.dup.force_encoding("UTF-7")) }
+  end
+
+  def test_a_value_that_holds_itself_or_is_too_deep_stops_at_a_tag
+    itself = [1].tap { it << it }
+    around = { a: 1 }.tap { it[:b] = [it] }
+    assert_equal [1, { ruby: "[...]" }], Plain.value(itself)
+    assert_includes Plain.value(around).to_s, { ruby: "{...}" }.to_s
+    twice = [1]
+    assert_equal [[1], [1]], Plain.value([twice, twice]), "the same list next to itself does not hold itself"
+    deep = ->(levels) { levels.times.inject(1) { |all, _| [all] } }
+    assert_equal deep.(Plain::DEPTH), Plain.value(deep.(Plain::DEPTH))
+    assert_equal (Plain::DEPTH - 1).times.inject([{ ruby: "[...]" }]) { |all, _| [all] }, Plain.value(deep.(Plain::DEPTH + 1))
+  end
+
   # Each against the statement that introduces the name.
   def test_every_name_in_a_condition_of_the_examples_has_its_sort
     seen = BOOKS.values.flat_map do |book|
@@ -723,7 +765,7 @@ class DataTest < Minitest::Test
   end
 
   private
-    def read(book) = JSON.parse(book.data, max_nesting: false)
+    def read(book) = JSON.parse(book.data)
     def named(records, name) = records.find { it["name"] == name }
     def syms(names) = names.map { ":#{it}" }.join(", ")
 
