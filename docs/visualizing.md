@@ -22,7 +22,7 @@ drawing.
 | Question | Picture | Command |
 |---|---|---|
 | In what order does somebody get what they came for, and what does the system do each time? | Sequence diagram of one scenario | `vademecum draw scenario NAME` |
-| Which scenarios make up a longer way through the product? | A strip: the scenarios of a journey side by side, each with its steps | `vademecum draw scenario JOURNEY` |
+| Which scenarios make up a longer way through the product? | A strip: the scenarios of a journey one under another, each with its steps | `vademecum draw scenario JOURNEY` |
 | How does a thing live: what does it start as, what moves it, where can it get stuck? | State diagram | `vademecum draw states NAME` |
 | What exists, where does it live, whose is it, what does it have? | Map: areas as boxes around what they define, where a thing lives and whose it is under its name | `vademecum draw map [AREA or PLACE]` |
 | Who may do what? | Not a diagram: a table, one row per action, one column per role | in `vademecum draw` |
@@ -58,9 +58,10 @@ should not invent.
 
 ### Journeys: a strip of scenarios
 
-A journey is drawn left to right, one box per scenario with its goal as the title and its steps inside, top to
-bottom. Steps taken outside the system have round corners. Effects are left out: a journey is about the order of
-goals. This is the backbone of a user story map, and it is a good first page for somebody planning work.
+A journey is drawn from top to bottom, one box per scenario with its goal as the title and its steps inside, one under
+another too. Side by side the scenarios would be wider than a page can show. Steps taken outside the system have round
+corners. Effects are left out: a journey is about the order of goals. This is the backbone of a user story map, and it
+is a good first page for somebody planning work.
 
 ### States: the life of a thing
 

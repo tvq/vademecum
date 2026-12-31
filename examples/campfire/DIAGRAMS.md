@@ -597,7 +597,7 @@ sequenceDiagram
 As administrator: to launch a chat for the organization, so that the team talks in one place
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph g_first_run["1. first_run: to set up the organization's chat<br/>on a fresh installation"]
     direction TB
     j_first_run_0(["operator: starts the installation on a<br/>server"])
@@ -625,7 +625,7 @@ flowchart LR
 As member: an ordinary day: nobody misses what concerns them, and everyone finds what they are looking for
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph g_sign_in_with_password["1. sign_in_with_password: to get into the chat"]
     direction TB
     j_sign_in_with_password_0["guest: to sign in with email and password"]

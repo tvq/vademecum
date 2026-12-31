@@ -113,7 +113,7 @@ class DrawTest < Minitest::Test
   def test_every_scenario_is_a_sequence_and_every_journey_a_strip
     BOOKS.each do |book|
       book.names(:scenario).each { assert_match(/\AsequenceDiagram\n/, book.draw(:scenario, it), it) }
-      book.names(:journey).each { assert_match(/\Aflowchart LR\n  subgraph /, book.draw(:scenario, it), it) }
+      book.names(:journey).each { assert_match(/\Aflowchart TB\n  subgraph /, book.draw(:scenario, it), it) }
     end
   end
 

@@ -203,7 +203,8 @@ module Vademecum
          *("  Note right of p_#{ident(system)}: #{note.join("<br/>")}" unless note.empty?)]
       end
 
-      # A journey: its scenarios in order, each with its steps.
+      # A journey: its scenarios in order, one under another, each with its steps. Side by side they are wider than
+      # a page can show.
       def strip(journey)
         legs  = legs_of(journey)
         boxes = legs.each.with_index(1).flat_map do |(part, steps), i|
@@ -217,7 +218,7 @@ module Vademecum
            "  end"]
         end
         order = legs.map { ident(it[0].name) }.each_cons(2).map { "  g_#{_1} --> g_#{_2}" }
-        ["flowchart LR", *boxes, *order].join("\n")
+        ["flowchart TB", *boxes, *order].join("\n")
       end
 
       def life(entity)
