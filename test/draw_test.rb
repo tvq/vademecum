@@ -289,6 +289,20 @@ class DrawTest < Minitest::Test
     assert_equal %w[boost membership message room user], nodes(CAMPFIRE.draw(:map, :room))
   end
 
+  # A thing in a thing of another area, itself in a place of a third: the map of the first area draws all three.
+  def test_what_a_thing_lives_in_is_drawn_up_to_its_place
+    book = Dir.mktmpdir("vademecum-draw") do |dir|
+      { "main" => %(product :shop, "a shop"\nactor :buyer, "somebody who buys"),
+        "labels" => %(area :labels, "what is written"\ndefine :tag, "a tag", in: :parcel),
+        "packing" => %(area :packing, "what is sent"\ndefine :parcel, "a parcel", in: :yard),
+        "depot" => %(area :depot, "where it waits"\nplace :yard, "a yard" do\n  accessed_by :buyer\nend) }
+        .each { |name, source| File.write(File.join(dir, "#{name}.rb"), "#{source}\n") }
+      Vademecum.load(dir)
+    end
+    assert_equal({ "labels" => %w[tag], "packing" => %w[parcel], "depot" => %w[yard] }, boxes(book.draw(:map, :labels)))
+    assert_equal %w[parcel tag yard], nodes(book.draw(:map, :labels))
+  end
+
   # The guide says so: a thing counts under the place its first in: leads to, a place inside a place is not on the map
   # of the outer one, and a place that only a mark names is not drawn.
   def test_a_thing_counts_under_its_first_place
