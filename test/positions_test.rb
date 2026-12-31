@@ -49,6 +49,21 @@ class PositionsTest < Minitest::Test
                  said.map { [it.word, it.line, it.last_line] }
   end
 
+  # Work is counted, not timed: the calls that loading makes. Twice the statements, each with two heredocs, take about
+  # twice the calls; looking through every heredoc for every statement would take nearly four times.
+  def test_the_work_of_loading_grows_with_the_spec_and_not_with_its_square
+    spec("")   # so that what Ruby loads the first time is not counted
+    few, many = [150, 300].map do |size|
+      things = Array.new(size) do |i|
+        "define :thing#{i}, <<~ONE.strip, because: <<~TWO.strip\n  a thing\nONE\n  why it is there\nTWO\n"
+      end
+      calls = 0
+      TracePoint.new(:call, :c_call, :b_call) { calls += 1 }.enable { spec(things.join) }
+      calls
+    end
+    assert_operator many, :<, few * 2.5
+  end
+
   def test_the_same_word_twice_on_one_line_keeps_each_its_own_last_line
     assert_equal [[11, 11], [11, 12], [12, 12]], effects(<<~'SPEC')
       action :borrow, "takes a book home", changes: :book, by: :reader do

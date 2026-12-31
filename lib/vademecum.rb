@@ -210,16 +210,20 @@ module Vademecum
       # Where the statements of a parsed file end: the last line of each call of a word, by the word and the line it
       # starts on, and there by the id Prism gave the call. Only numbers are kept, not the tree. A heredoc stands below
       # the call it belongs to, so its closing line counts too. The tree is walked without recursion: a long chain of
-      # + in a sentence is a deep one.
+      # + in a sentence is a deep one. It is walked once down and once up: up, each node hands the closing line of the
+      # lowest heredoc in it to the one it stands in.
       def ends(tree)
-        nodes = [tree]
-        nodes.each { nodes.concat(it.compact_child_nodes) }
-        heredocs = nodes.select { it.respond_to?(:heredoc?) && it.heredoc? }
+        nodes, outer, lowest = [tree], {}.compare_by_identity, {}.compare_by_identity
+        nodes.each { |node| node.compact_child_nodes.each { outer[it] = node }.then { nodes.concat(it) } }
+        nodes.reverse_each do |node|
+          closed = node.closing_loc.start_line if node.respond_to?(:heredoc?) && node.heredoc?
+          line   = [closed, lowest[node]].compact.max or next
+          lowest[node] = line
+          lowest[outer[node]] = [line, lowest[outer[node]]].compact.max
+        end
         nodes.select { word?(it) }.each_with_object({}) do |node, found|
           span = node.location
-          last = heredocs.select { it.location.start_offset.between?(span.start_offset, span.end_offset) }
-                         .map { it.closing_loc.start_line }.push(span.end_line).max
-          (found[[node.name, span.start_line]] ||= {})[node.node_id] = last
+          (found[[node.name, span.start_line]] ||= {})[node.node_id] = [span.end_line, lowest[node]].compact.max
         end
       end
 

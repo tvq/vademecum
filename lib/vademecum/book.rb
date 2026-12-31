@@ -182,8 +182,12 @@ module Vademecum
     end
 
     # The places and things that live in it (in:) or are its (of:), and the one and many lines that lead to it.
-    def held_by(name)   = lines(:place, :define).select { it.opts.values_at(:in, :of).flatten.include?(name) }
-    def linked_to(name) = lines(:one, :many).select { target(it) == name }
+    def held_by(name)
+      (@held ||= lines(:place, :define).each_with_object({}) do |entity, found|
+        entity.opts.values_at(:in, :of).flatten.uniq.each { (found[it] ||= []) << entity }
+      end.each_value(&:freeze)).fetch(name, [])
+    end
+    def linked_to(name) = (@linked ||= grouped(lines(:one, :many)) { target(it) }).fetch(name, [])
 
     def permits(action)
       (@permits ||= {}.compare_by_identity)[action] ||= begin
