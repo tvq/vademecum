@@ -731,6 +731,17 @@ class DataTest < Minitest::Test
     assert_operator seen.size, :>=, 60, seen.keys.inspect
   end
 
+  # if: {} gives no term, yet it is no plain yes for who and the table: bare tells it from a line without a condition.
+  def test_an_empty_list_of_conditions_is_not_yet_a_line_without_one
+    rows = ["", ", if: []", ", if: {}", ", unless: {}"].map do |written|
+      shop("action :sweep, \"to sweep\", on: :till, by: :clerk#{written}\n")["actions"].first["allow"].first
+    end
+    assert_equal [[[], [], true], [[], [], true], [[], [], false], [[], [], false]],
+                 rows.map { it.values_at("if", "unless", "bare") }
+    said = guide[/^### Conditions$(.*?)^`sort` says/m, 1]
+    assert_match(/`\[\]` means that\s+the list has no term.*?`if: \{\}`.*?`bare`/m, said)
+  end
+
   # Every form of a condition that a document holds is one of those the guide shows.
   def test_the_guide_shows_every_form_of_a_condition
     forms = guide[/^### Conditions$(.*?)^`sort` says/m, 1].scan(/^- `(\{.*?\})`:/).flatten.map { JSON.parse(it) }
