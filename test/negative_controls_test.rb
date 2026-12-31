@@ -937,7 +937,8 @@ class NegativeControlsTest < Minitest::Test
     assert_equal ["s.rb:12: formula: gives: cannot be an input: on an example gives: is the result, so the formula " \
                   "would never get it"], mistakes("#{SHOP}rule :x, \"x\" do\n  formula ->(a:, gives: 2) { a }\n  example a: 1, gives: 1\nend\n")
     words = File.read(File.join(__dir__, "..", "docs", "words.md"), encoding: Encoding::UTF_8)
-    assert_includes words, "On an `example` such a misspelling is refused too, and every other key besides `gives:` is an input."
+    assert_includes words, "On an `example` such a misspelling is refused too, and every key other than `gives:`, `because:` and `about:` is an input."
+    assert loads(%(#{SHOP}rule :x, "x" do\n  formula ->(**all) { all.size }\n  example a: 1, b: 2, gives: 2, because: "so", about: :sale\nend\n))
     # Any other name is an input, also one that a rule of kinds or states takes for no slip.
     assert loads(%(#{SHOP}rule :x, "x" do\n  formula ->(**all) { all.size }\n  example abort: 1, bout: 2, gives: 2\nend\n))
     assert_equal ["s.rb:13: example does not take abuot:. Did you mean about:? It takes: gives:, because:, about:, and " \
@@ -951,6 +952,8 @@ class NegativeControlsTest < Minitest::Test
     assert_equal ["s.rb:13: formula stands once in a rule (s.rb:12); a second way to calculate is another rule"],
                  mistakes(SHOP + more)
     assert loads(SHOP + more.sub("  formula ->(a:) { a }\n", ""))
+    words = File.read(File.join(__dir__, "..", "docs", "words.md"), encoding: Encoding::UTF_8)
+    assert_includes words, "gives: 3` | `rule`; `formula` once |"
   end
 
   # One effect does not set and clear one flag. A list in to: is a choice, and one in sets: and clears: all its flags.
