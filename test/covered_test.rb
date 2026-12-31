@@ -8,6 +8,7 @@
 
 require "minitest/autorun"
 require "fileutils"
+require "json"
 require "open3"
 require "stringio"
 require "timeout"
@@ -616,6 +617,78 @@ class CoveredTest < Minitest::Test
     code, _, err = ask("covered", "test")
     assert_equal 2, code
     assert_includes err, "write it with a slash: vademecum covered ./test"
+  end
+
+  # The same facts as records, under covered in the document of data
+
+  def test_data_says_what_was_looked_at_and_what_was_passed_over
+    passed = { document: %w[test/a.md], large: %w[test/big_test.rb], project: %w[lib/other/] }
+    data = JSON.parse(shop.data(found(passed:, looked: 40, read: 9, alone: true)))["covered"]
+    assert_equal %w[looked read alone away passed scenarios actions strangers nameless], data.keys
+    assert_equal [40, 9, true, nil], data.values_at("looked", "read", "alone", "away")
+    assert_equal({ "document" => %w[test/a.md], "large" => %w[test/big_test.rb], "binary" => [], "unreadable" => [],
+                   "link" => [], "project" => %w[lib/other/] }, data["passed"])
+    away = JSON.parse(shop.data(Tests.away("../shop", :within, "./shop")))["covered"]
+    assert_equal [0, 0, { "given" => "../shop", "why" => "within", "instead" => "./shop" }],
+                 away.values_at("looked", "read", "away")
+  end
+
+  def test_data_says_which_test_names_each_scenario_and_each_case
+    scenarios = [[:sell, "test/a_test.rb:1"], [:sell, "test/b_test.rb:9"], [:sel, "test/a_test.rb:5"],
+                 [:take, "test/a_test.rb:6"], [:paid, "test/a_test.rb:7"]]
+    cases = [["look.clerk.allowed", "test/look_test.rb:3"], ["count.owner.allowed", "test/count_test.rb:4"],
+             ["take.owner.outside.refused", "test/take_test.rb:6"], ["foo.owner.allowed", "test/x_test.rb:7"]]
+    data = JSON.parse(shop.data(found(scenarios:, cases:)))["covered"]
+    by   = data["scenarios"].to_h { [it["name"], it] }
+    assert_equal({ "name" => "sell", "status" => "done", "usable" => true,
+                   "named_at" => [{ "file" => "test/a_test.rb", "line" => 1 }, { "file" => "test/b_test.rb", "line" => 9 }],
+                   "at" => { "file" => "main.rb", "line" => 14, "last_line" => 17 } }, by["sell"])
+    assert_equal [["walk-in", false, "done"], ["get_paid", true, "in_progress"], ["refund_order", true, "draft"]],
+                 by.values_at("walk-in", "get_paid", "refund_order").map { it.values_at("name", "usable", "status") }
+    actions = data["actions"].to_h { [it["name"], it] }
+    look = actions["look"]
+    assert_equal ["done", ["May a clerk see what an order cost?"]], [look["standing"], look["held_by"].map { it["text"] }]
+    assert_equal [["look.owner.allowed", "owner", true, []],
+                  ["look.clerk.allowed", "clerk", true, [{ "file" => "test/look_test.rb", "line" => 3 }]]],
+                 look["cases"].map { it.values_at("name", "who", "allowed", "named_at") }
+    assert_equal %w[done done in_progress draft draft none none],
+                 actions.values_at("take", "look", "pay", "give_back", "cancel", "count", "tip-in").map { it["standing"] }
+    assert_equal [[1, 0], [0, 2]], actions.values_at("give_back", "tip-in").map { it.values_at("readings", "unusable") }
+    assert_equal({ "readings" => 1, "unusable" => 2 }, data["nameless"])
+    strangers = data["strangers"]
+    assert_equal [["sel", nil, "sell"],
+                  ["take", { "sort" => "action", "entity" => nil, "at" => { "file" => "main.rb", "line" => 8, "last_line" => 8 } }, nil],
+                  ["paid", { "sort" => "state", "entity" => "order", "at" => { "file" => "main.rb", "line" => 5, "last_line" => 5 } }, nil]],
+                 strangers["scenarios"].map { it.values_at("name", "known", "near") }
+    assert_equal [["count.owner.allowed", "count", "count.owner.refused"], ["take.owner.outside.refused", "take", nil]],
+                 strangers["cases"].map { it.values_at("name", "action", "instead") }, "what is no case's name is not said"
+  end
+
+  # A spec taken out of its project, as a tool does to compare two versions of it: wherever it is asked from.
+  def test_data_of_a_spec_that_stands_alone_names_no_test_and_is_no_error
+    alone = File.join(@dir, "alone")
+    FileUtils.mkdir_p(File.join(alone, "vademecum"))
+    FileUtils.cp(ACCOUNTING, File.join(alone, "vademecum", "main.rb"))
+    [[[], alone], [["./vademecum"], alone], [["."], File.join(alone, "vademecum")],
+     [[File.join(alone, "vademecum")], ROOT]].each do |args, here|
+      code, out, err = ask("data", *args, here:)
+      assert_equal [0, ""], [code, err], here
+      covered = JSON.parse(out)["covered"]
+      assert_equal 0, covered["read"]
+      assert_empty covered["scenarios"].flat_map { it["named_at"] } + covered["strangers"].values.flatten
+      assert_empty covered["actions"].flat_map { |action| action["cases"].flat_map { it["named_at"] } }
+    end
+  end
+
+  def test_data_reads_the_tests_of_the_project_as_covered_does
+    FileUtils.cp(ACCOUNTING, File.join(project, "vademecum", "main.rb"))
+    write("test/a_test.rb", "# scenario :get_paid\n# issue.owner.allowed\n")
+    code, out, err = ask("data")
+    assert_equal [0, ""], [code, err]
+    covered = JSON.parse(out)["covered"]
+    assert_equal 1, covered["read"]
+    assert_equal [{ "file" => "test/a_test.rb", "line" => 1 }],
+                 covered["scenarios"].find { it["name"] == "get_paid" }["named_at"]
   end
 
   # covered NAME… reads no file and answers as it did before covered read the tests: the share, by area, by journey.

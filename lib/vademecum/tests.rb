@@ -49,10 +49,14 @@ module Vademecum
     # current directory (:within), the directory to give instead.
     Away = Data.define(:given, :why, :instead)
 
+    # Nothing was looked at: the spec alone is asked.
+    def self.none
+      Found.new(looked: 0, read: 0, passed: {}, scenarios: [], cases: [], alone: false, away: nil)
+    end
+
     def self.away(given, why, instead = nil)
       given, instead = [given, instead].map { it&.b&.force_encoding(Encoding::UTF_8)&.scrub }
-      Found.new(looked: 0, read: 0, passed: {}, scenarios: [], cases: [], alone: false,
-                away: Away.new(given:, why:, instead:))
+      none.with(away: Away.new(given:, why:, instead:))
     end
 
     # Every test file under root, in the order of Find, which sorts each directory; spec, the directory or file of the

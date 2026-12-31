@@ -87,7 +87,7 @@ module Vademecum
                  when "status"   then book.status
                  when "covered"  then names.empty? ? book.covered_by(tests(dir, here)) : book.covered(*names)
                  when "stats"    then book.stats
-                 when "data"     then book.data
+                 when "data"     then book.data(tests(dir, here))
                  when "draw"     then book.draw(*names)
                  when SKETCH     then book.sketch(*names)
                  when CASES      then book.cases(names.first)

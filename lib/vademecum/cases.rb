@@ -118,10 +118,8 @@ module Vademecum
 
       # What a name is and where it is said: "an event (accounting.rb:43)", "a state in :invoice (accounting.rb:32)".
       def where_said(name)
-        line = intro(name)
-        return "#{SPOKEN.fetch(line.word)} (#{line.at})" if line
-
-        locals(name).first.then { "#{LOCAL.fetch(it.sort)} in :#{it.owner} (#{it.line.at})" }
+        known_as(name) => { sort:, entity:, line: }
+        entity ? "#{LOCAL.fetch(sort)} in :#{entity} (#{line.at})" : "#{SPOKEN.fetch(sort)} (#{line.at})"
       end
 
       # The actions of a story in the order their steps first use them; an action is its own.
@@ -639,16 +637,13 @@ module Vademecum
       # The questions about the action, in full, each with its answer recommended or assumed; how many are about what it
       # acts on, its conditions and who acts, with the commands that list them, one for each name, on rows of their own.
       def asked_near(doing)
-        own   = questions_about(doing.name)
-        names = [*reached([doing]), *permits(doing).flat_map(&:who),
-                 *Vademecum.atoms([*permits(doing), *nevers(doing)].map { [it.ifs, it.unlesses] }).grep(Symbol)].uniq
-        near  = names.to_h { |name| [name, questions_about(name).reject { |asked| own.any? { it.equal?(asked) } }] }
-        more  = near.values.flatten(1).uniq(&:object_id)   # each question once
-        hit   = names.select { near[it].any? }
+        questions_near(doing) => { own:, around: }
+        hit   = around.keys
+        more  = questions_near(doing).more
         asked = count(more.size, "question")
         tally = if hit.one? then fit("    ", "#{asked} about :#{hit[0]} (what it acts on, a condition or who acts):", 6)
                 else
-                  tallies = hit.map { |name| "#{near[name].size} about :#{name}" }
+                  tallies = hit.map { |name| "#{around[name].size} about :#{name}" }
                   packed("    ", [*"#{asked} about what it acts on, its conditions or who acts".split,
                                   *items(tallies, "(", "):")], 6)
                 end
