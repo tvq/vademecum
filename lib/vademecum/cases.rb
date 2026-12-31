@@ -637,9 +637,10 @@ module Vademecum
       # The questions about the action, in full, each with its answer recommended or assumed; how many are about what it
       # acts on, its conditions and who acts, with the commands that list them, one for each name, on rows of their own.
       def asked_near(doing)
-        questions_near(doing) => { own:, around: }
+        near  = questions_near(doing)
+        near => { own:, around: }
         hit   = around.keys
-        more  = questions_near(doing).more
+        more  = near.more
         asked = count(more.size, "question")
         tally = if hit.one? then fit("    ", "#{asked} about :#{hit[0]} (what it acts on, a condition or who acts):", 6)
                 else

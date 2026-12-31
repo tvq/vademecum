@@ -195,7 +195,8 @@ class DataTest < Minitest::Test
     marked, thrown = close["effects"]
     assert_equal({ "text" => "the sale is marked", "verb" => "changes", "entity" => "sale", "to" => [],
                    "sets" => ["late"], "clears" => [], "via" => nil,
-                   "if" => [{ "entity" => "sale", "values" => %w[open closed].map { { "name" => it, "sort" => "state" } } }], "unless" => [{ "text" => "it is noon" }],
+                   "if" => [{ "entity" => "sale", "values" => %w[open closed].map { { "name" => it, "sort" => "state" } } }],
+                   "unless" => [{ "text" => "it is noon" }],
                    "only" => [], "because" => "the owner asks", "about" => ["till"], "area" => nil,
                    "at" => { "file" => "main.rb", "line" => 15, "last_line" => 16 } }, marked)
     assert_equal ["deletes", "sale", ["open"]], thrown.values_at("verb", "entity", "only")

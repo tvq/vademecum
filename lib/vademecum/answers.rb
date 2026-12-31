@@ -9,9 +9,6 @@ module Vademecum
              on: "Other actions on it (on:)" }.freeze
     NOUN = { kind: "kind", state: "state", feature: "feature", value: "value of a feature", flag: "flag",
              info: "information", link: "link" }.freeze
-    # What stands along the way of a scenario or a journey: what happens by itself to what the story touches, and
-    # the rules, limits and questions about any of it.
-    Along = Data.define(:events, :rules, :questions)
 
     def summary
       "The spec loads and is consistent: files #{files.size}, statements #{said.size}, names #{@intro.size}, " \
@@ -123,49 +120,10 @@ module Vademecum
        *("Questions about the whole product (#{whole}): vademecum about #{product}" if whole.positive?)].join("\n")
     end
 
-    # What stands along the way: the events that act on a thing the story touches, the rules and limits about any of
-    # it or of them, and the questions about any of that. Both the story (scenario) and status count from here.
-    def along(line)
-      touched = touched_by(line, parts_of(line))
-      events = lines(:event).select { touched.include?(thing_of(it)) }
-      touched += events.map(&:name)
-      about = ->(words) { lines(*words).select { (Vademecum.list(it.opts[:about]) & touched).any? } }
-      rules = about.(%i[rule limit])
-      touched += rules.map(&:name)   # a question about a rule on the way is a question on the way
-      Along.new(events:, rules:, questions: about.([:question]))
-    end
-
     # Where a rule comes from: a sentence as it is written, anything else as the spec writes it.
     def source(rule)
       Vademecum.list(rule.opts[:source]).map { it.is_a?(String) ? it : Vademecum.literal(it) }.join(", ")
     end
-
-    # The areas a scenario or a journey goes through: its own, those of its scenarios, those of the actions of its steps.
-    # None: it is about the whole product.
-    def areas_of(line) = [line, *parts_of(line), *doings_of(line)].filter_map(&:area).uniq
-
-    # The effects that follow when a step is taken, in the order of effects: those of its action, without the ones said
-    # for another kind or state than the step is taken for. None for a step outside the system.
-    def follows(step)
-      doing = taken(step) or return []
-      effects(doing).reject { beside?(it.opts[:if], it.opts[:unless], step, doing) }
-    end
-
-    # Who may take a step, and when never: the possibilities of its action that name who takes it or a role they are,
-    # and the never lines, both without what is said for another kind or state than the step is taken for. None for
-    # a step outside the system.
-    def permits_at(step)
-      doing = taken(step) or return []
-      permits_for(doing, step.args[0]).reject { beside?(it.ifs, it.unlesses, step, doing) }
-    end
-
-    def nevers_at(step)
-      doing = taken(step) or return []
-      nevers(doing).reject { beside?(it.ifs, it.unlesses, step, doing) }
-    end
-
-    # The action of a step; nil for a step outside the system, whose second argument is a sentence.
-    def taken(step) = (intro(step.args[1]) if step.args[1].is_a?(Symbol))
 
     # Where things stand: how many questions are open, and which scenarios the system does not do yet. The questions
     # stand in the order in which they hold work up: along the way of a scenario in progress, along the way of a draft,
@@ -516,36 +474,6 @@ module Vademecum
       # One effect in words: what follows, under which conditions, why and what it is about.
       def outcome(effect, doing) = "#{effect.text}#{when_text(effect, doing)}#{reasons(effect)}"
 
-      # A scenario is its own one part; a journey's parts are its scenarios, in order.
-      def parts_of(line) = line.word == :scenario ? [line] : Vademecum.list(line.opts[:through]).map { intro(it) }
-
-      # What a scenario or a journey touches: itself and its hero, a journey's scenarios and their heroes, whoever takes
-      # a step, the actions of the steps, the thing each of them acts on, and the names inside those things. Not what
-      # their effects create, change or delete: what stands along the way is about what the steps do.
-      def touched_by(line, parts)
-        steps = parts.flat_map { inner(it, :step) }
-        [*line.args.first(2), *parts.flat_map { [it.name, it.args[1]] }, *steps.map { it.args[0] },
-         *reached(doings_of(line))].uniq
-      end
-
-      # The actions, the things they act on, and the names inside those things.
-      def reached(doings)
-        things = doings.map { thing_of(it) }.uniq
-        [*doings.map(&:name), *things, *locals.select { things.include?(it.owner) }.map(&:name)]
-      end
-
-      # A step taken for one kind or state (if: :open) leaves out what is said only for another (if: :direct), and
-      # what is said except when (unless:) only where the step chose every condition of it: under unless: a list means
-      # all its conditions at once, and a sentence is never chosen.
-      def beside?(ifs, unlesses, step, doing)
-        chosen = Vademecum.list(step.opts[:if]).grep(Symbol)
-        thing  = thing_of(doing)
-        except = Vademecum.list(unlesses)
-        Vademecum.list(ifs).grep(Symbol).any? do |said|
-          chosen.any? { said != it && family(thing, said) && family(thing, said) == family(thing, it) }
-        end || (except.any? && except.all? { chosen.include?(it) })
-      end
-
       def when_text(effect, doing)
         found = [*Vademecum.list(effect.opts[:if]).map { condition_text(it, doing) },
                  *except(Vademecum.list(effect.opts[:unless]).map { condition_text(it, doing) })]
@@ -620,7 +548,7 @@ module Vademecum
       # the names a test would carry. Rows: [lead, text].
       def scenarios_named(facts, read)
         all = facts.scenarios
-        done, progress, drafts = [nil, :in_progress, :draft].map { |mark| all.select { it.line.opts[:status] == mark } }
+        done, progress, drafts = %i[done in_progress draft].map { |mark| all.select { standing_of(it.line) == mark } }
         named  = ->(its) { its.select(&:named?) }
         where  = ->(it) { "named at #{places(it.markers)}" }
         left, going = [done, progress].map { |its| syms(its.select { it.usable && !it.named? }.map { it.line.name }) }

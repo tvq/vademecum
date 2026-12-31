@@ -24,7 +24,8 @@ module Vademecum
     end
 
     # The entity that a one or a many leads to; nil for information.
-    def target(link) = link.text ? link.opts[:is] : link.name
+    def target(link)    = link.text ? link.opts[:is] : link.name
+    def link_sort(link) = target(link) ? :link : :info
 
     private
       def gap(kind, name, line, detail) = Gap.new(kind:, name:, line:, detail:)

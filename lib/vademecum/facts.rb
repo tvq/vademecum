@@ -25,6 +25,49 @@ module Vademecum
       Waits.new(progress:, drafts:, assumed:, questions:)
     end
 
+    # What stands along the way of a scenario or a journey: what happens by itself to what the story touches, and
+    # the rules, limits and questions about any of it.
+    Along = Data.define(:events, :rules, :questions)
+
+    # What stands along the way: the events that act on a thing the story touches, the rules and limits about any of
+    # it or of them, and the questions about any of that. Both the story (scenario) and status count from here.
+    def along(line)
+      touched = touched_by(line, parts_of(line))
+      events = lines(:event).select { touched.include?(thing_of(it)) }
+      touched += events.map(&:name)
+      about = ->(words) { lines(*words).select { (Vademecum.list(it.opts[:about]) & touched).any? } }
+      rules = about.(%i[rule limit])
+      touched += rules.map(&:name)   # a question about a rule on the way is a question on the way
+      Along.new(events:, rules:, questions: about.([:question]))
+    end
+
+    # The areas a scenario or a journey goes through: its own, those of its scenarios, those of the actions of its steps.
+    # None: it is about the whole product.
+    def areas_of(line) = [line, *parts_of(line), *doings_of(line)].filter_map(&:area).uniq
+
+    # The effects that follow when a step is taken, in the order of effects: those of its action, without the ones said
+    # for another kind or state than the step is taken for. None for a step outside the system.
+    def follows(step)
+      doing = taken(step) or return []
+      effects(doing).reject { beside?(it.opts[:if], it.opts[:unless], step, doing) }
+    end
+
+    # Who may take a step, and when never: the possibilities of its action that name who takes it or a role they are,
+    # and the never lines, both without what is said for another kind or state than the step is taken for. None for
+    # a step outside the system.
+    def permits_at(step)
+      doing = taken(step) or return []
+      permits_for(doing, step.args[0]).reject { beside?(it.ifs, it.unlesses, step, doing) }
+    end
+
+    def nevers_at(step)
+      doing = taken(step) or return []
+      nevers(doing).reject { beside?(it.ifs, it.unlesses, step, doing) }
+    end
+
+    # The action of a step; nil for a step outside the system, whose second argument is a sentence.
+    def taken(step) = (intro(step.args[1]) if step.args[1].is_a?(Symbol))
+
     # What the test files name, set against the spec. found is what the walk found (Tests::Found).
     Covered = Data.define(:found, :scenarios, :strangers, :actions, :twisted) do
       def readings = actions.sum(&:readings)
@@ -92,6 +135,36 @@ module Vademecum
     end
 
     private
+      # A scenario is its own one part; a journey's parts are its scenarios, in order.
+      def parts_of(line) = line.word == :scenario ? [line] : Vademecum.list(line.opts[:through]).map { intro(it) }
+
+      # What a scenario or a journey touches: itself and its hero, a journey's scenarios and their heroes, whoever takes
+      # a step, the actions of the steps, the thing each of them acts on, and the names inside those things. Not what
+      # their effects create, change or delete: what stands along the way is about what the steps do.
+      def touched_by(line, parts)
+        steps = parts.flat_map { inner(it, :step) }
+        [*line.args.first(2), *parts.flat_map { [it.name, it.args[1]] }, *steps.map { it.args[0] },
+         *reached(doings_of(line))].uniq
+      end
+
+      # The actions, the things they act on, and the names inside those things.
+      def reached(doings)
+        things = doings.map { thing_of(it) }.uniq
+        [*doings.map(&:name), *things, *locals.select { things.include?(it.owner) }.map(&:name)]
+      end
+
+      # A step taken for one kind or state (if: :open) leaves out what is said only for another (if: :direct), and
+      # what is said except when (unless:) only where the step chose every condition of it: under unless: a list means
+      # all its conditions at once, and a sentence is never chosen.
+      def beside?(ifs, unlesses, step, doing)
+        chosen = Vademecum.list(step.opts[:if]).grep(Symbol)
+        thing  = thing_of(doing)
+        except = Vademecum.list(unlesses)
+        Vademecum.list(ifs).grep(Symbol).any? do |said|
+          chosen.any? { said != it && family(thing, said) && family(thing, said) == family(thing, it) }
+        end || (except.any? && except.all? { chosen.include?(it) })
+      end
+
       # Anything whose first part is no action, or whose second is no actor or role, is not a case's name.
       def twisted(actions, at)
         known = actions.flat_map { |action| action.cases.map(&:name) }
