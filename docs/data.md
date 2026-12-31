@@ -81,12 +81,15 @@ no condition is written. A term has one of these forms:
 ### Free values
 
 An amount, a default, and the inputs and the result of an example may be any value of Ruby. `null`, `true`, `false`,
-whole numbers, decimal fractions, strings and lists are written as JSON has them, and a hash as an object. The rest is
-an object with one key:
+whole numbers, decimal fractions, strings and lists are written as JSON has them. An object in a free value is always
+a tag, with exactly one key that says what the value is:
 
 - `{"rational": [23, 100]}`: the exact number `0.23r`, as numerator and denominator.
 - `{"name": "days"}`: a symbol.
-- `{"ruby": "1..2"}`: anything else, as Ruby shows it.
+- `{"hash": [[{"name": "net"}, 5], ["of", "a sale"]]}`: a hash, as a list of its pairs in its own order. The key and
+  the value of a pair are free values themselves.
+- `{"ruby": "1..2"}`: anything else, as Ruby shows it, but without the addresses of objects in memory, so that two runs
+  print the same. An object with no text of its own is its class: `{"ruby": "#<Object>"}`.
 - `{"ruby": "[...]"}` in place of a list, `{"ruby": "{...}"}` in place of a hash: it is cut there, because it stands
   inside itself or inside 20 others.
 
@@ -273,7 +276,7 @@ A record of `steps`:
 | `source` | In a rule: where it comes from, or `null`. | written |
 | `formulas` | In a rule: the formulas. `text` is the source code, whole lines, also when it takes several. | written |
 | `examples` | In a rule: the examples. | written |
-| `inputs` | In an example: an object with the inputs by name, each a free value. | written |
+| `inputs` | In an example: an object with the inputs by name, each a free value. The object itself is a record, not a tag. | written |
 | `gives` | In an example: the result, a free value. | written |
 | `amount` | In a limit, and in its `per`: how much, a free value. | written |
 | `unit` | In a limit, and in its `per`: the unit. | written |
