@@ -439,7 +439,7 @@ class NegativeControlsTest < Minitest::Test
      "Is that intended?\", about: :bto", [":bto is not a name in the spec", "Did you mean :bot"]],
     ["question without a question", :campfire, "bots.rb",
      "question \"A bot belongs to all open rooms, so it can read every one of them. Is that intended?\"",
-     "question \"\"", ["question takes a question in quotes"]],
+     "question \"\"", ["question takes a question in quotes that is not empty"]],
     # recommended: and assumed: on a question: each a sentence that is not empty, never both, on no other word
     ["question recommended: an empty sentence", :accounting, "accounting.rb", "about: :book",
      "about: :book, recommended: \"\"", ["recommended: takes a quoted sentence that is not empty"]],

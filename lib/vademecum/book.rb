@@ -404,7 +404,7 @@ module Vademecum
           when :formula     then formula(line)
           when :example     then wrong(line)
           when :question
-            Vademecum.sentence?(line.text) ? [] : ["#{line.at}: question takes a question in quotes"]
+            Vademecum.sentence?(line.text) ? [] : ["#{line.at}: question takes a question in quotes that is not empty"]
           else []
           end
       end
