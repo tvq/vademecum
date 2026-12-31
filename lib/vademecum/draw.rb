@@ -388,12 +388,10 @@ module Vademecum
 
       # Text that Mermaid shows as written and that starts nothing: no line break (a carriage return alone among them)
       # to start a line of its own, then nothing Mermaid reads as more than text (MERMAID_MARKS, DIRECTED), each
-      # written as Mermaid's entity code. Nothing to show is a word joiner: Mermaid fails at an empty label.
+      # written as Mermaid's entity code. Something is always left to show, as an empty label would fail in Mermaid:
+      # no text of a spec holds only what is not shown.
       def inert(text)
-        said = flat(text)
-        return "#8288;" if said.strip.empty?
-
-        said.gsub(MERMAID_MARKS, MERMAID_CODES).gsub(DIRECTED) { "##{it.ord};" }.sub(WRAPPED, "#58;")
+        flat(text).gsub(MERMAID_MARKS, MERMAID_CODES).gsub(DIRECTED) { "##{it.ord};" }.sub(WRAPPED, "#58;")
       end
 
       # The same in a label that is HTML in the picture, where a & starts no reference to an entity: it is a code, and

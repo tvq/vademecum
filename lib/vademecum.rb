@@ -208,8 +208,11 @@ module Vademecum
 
     def either(them) = [*them[..-3], them.last(2).join(" or ")].join(", ")   # "a, b or c"
 
-    # A quoted sentence that says something: not an empty one, nor one of spaces.
-    def sentence?(value) = String === value && !value.match?(/\A[[:space:]]*\z/)
+    # A quoted sentence that says something: not an empty one, nor one of spaces or of characters that are not shown.
+    def sentence?(value) = String === value && seen?(value)
+
+    # Does a text hold a character that is seen where it is shown (legible)?
+    def seen?(text) = legible(text).gsub(UNSEEN, "").match?(/[^[:space:]]/)
 
     # A name, or what holds names (a list, a hash; free: keys whose values stay as written), with each line break
     # in a name, and the space around it, read as one space: a name stands on one line wherever it is shown.
@@ -645,9 +648,6 @@ module Vademecum
         ":#{name.name.inspect.gsub(HIDDEN) { it.dump[1...-1] }}, a name with a character that is not shown " \
           "(#{hidden.map { format("U+%04X", it.ord) }.join(", ")}); write the name without it"
       end
-
-      # Does a text hold a character that is seen where it is shown (legible)?
-      def seen?(text) = legible(text).gsub(UNSEEN, "").match?(/[^[:space:]]/)
 
       # A text in another encoding counts too where it holds nothing but ASCII: it is the same text.
       def utf8?(text) = text.encoding == Encoding::UTF_8 ? text.to_s.valid_encoding? : text.to_s.ascii_only?

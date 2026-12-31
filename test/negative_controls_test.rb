@@ -263,6 +263,9 @@ class NegativeControlsTest < Minitest::Test
      ["define: holds :\"\\u200B\\u202E\", a name with nothing in it"]],
     ["a name with a character that is not shown", :accounting, "accounting.rb", "define :customer,",
      'define :"custom\u202eer",', ["define: holds :\"custom\\u202Eer\", a name with a character that is not shown (U+202E)"]],
+    ["a sentence of nothing that is shown", :accounting, "accounting.rb",
+     'define :customer, "a customer: a company or a person that one sells to"', 'define :customer, "\u202e\u200b"',
+     ["the sentence is a quoted string that is not empty"]],
     ["allow twice with the same condition", :campfire, "conversation.rb", "allow :member, if: :creator",
      "allow :administrator, if: :creator\n  allow :administrator, if: :creator",
      ["allow: :administrator stands twice with the same conditions (conversation.rb:54)"], 55],
@@ -771,7 +774,13 @@ class NegativeControlsTest < Minitest::Test
         found = mistakes("#{SHOP}#{format(statement, blank)}\n")
         assert_equal empty.map { it.sub('""', "…") }, found.map { it.sub(/"(\\[tn]|[[:space:]])+"/, "…") }, statement
       end
+      # Nor does one of nothing but characters that are not shown say anything.
+      ['"\u202e"', '"\u200b \u200d"', '"\e\u0000"', '"\u00ad\ufeff"', '"\u2066\t\u2069"'].each do |blank|
+        found = mistakes("#{SHOP}#{format(statement, blank)}\n")
+        assert_equal empty.map { it.sub('""', "…") }, found.map { it.sub(/"(\\[et0uUx{}\h]+|[^"a-z])+"/, "…") }, statement
+      end
     end
+    assert loads("#{SHOP}define :x, \"\\u202ea\"\n"), "one that holds something else too says it"
   end
 
   # A name of nothing, or of spaces, shows in no answer: refused wherever a name may stand, also in a free value.

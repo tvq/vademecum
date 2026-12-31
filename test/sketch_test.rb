@@ -597,18 +597,6 @@ class SketchTest < Minitest::Test
     [*"\u202a".."\u202e", *"\u2066".."\u2069"].each { assert_equal shown.(""), shown.(it), it.dump }
     [*0x00..0x1f, *0x7f..0x9f].map { it.chr(Encoding::UTF_8) }.each { assert_equal shown.(" "), shown.(it), it.dump }
     assert_includes shown.("\u200f"), "in cash\u200fnow"
-    bare = tiny("main.rb" => <<~SPEC).sketch(:scenario, :browse)
-      product :shop, "a shop"
-      actor :buyer, "somebody who buys"
-      define :order, "what was bought"
-      action :look, "to look", reads: :order, by: :buyer do
-        effect "\u202e"
-      end
-      scenario :browse, :buyer, "to see" do
-        step :buyer, :look
-      end
-    SPEC
-    assert_equal "#{" " * 13}•", bare.lines(chomp: true)[3], "a text of nothing else leaves its bullet, and no space"
   end
 
   # The sketches docs/visualizing.md shows are what the tool prints for them today.

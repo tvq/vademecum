@@ -1370,34 +1370,6 @@ class DrawTest < Minitest::Test
     ["\u200e", "\u200f", "\u061c"].each { assert_includes shown.(it), "to come#{it}in", it.dump }
   end
 
-  # A sentence of nothing but such characters leaves nothing to show, and at an empty label Mermaid fails on the whole
-  # picture: a word joiner stands there. A name of nothing else does not load.
-  def test_a_text_of_nothing_that_is_seen_leaves_no_label_empty
-    ["\u202e", "\u0001"].each do |unseen|
-      said  = "#{unseen}\u2066"
-      drawn = every_drawing(tiny(<<~SPEC))
-        product :shop, "#{said}"
-        actor :buyer, "#{unseen}"
-        define :order, "#{said}", of: :buyer do
-          states open: "#{unseen}", paid: "#{said}"
-        end
-        action :pay, "#{unseen}", changes: :order, from: :open, to: :paid, by: :buyer do
-          effect "#{unseen}"
-        end
-        scenario :look, :buyer, "#{said}" do
-          step :buyer, :pay
-          step :buyer, "#{unseen}"
-        end
-        journey :visit, :buyer, "#{unseen}", through: [:look]
-      SPEC
-      drawn.each do |text|
-        assert_inert text
-        refute_match(/""| as $|: $/, text)
-      end
-      assert_match(/^  Note over p_\w+: #8288;$/, drawn[1])
-    end
-  end
-
   # Why a line of states is there is no state of the life.
   def test_the_reason_of_the_states_is_no_state
     life = lambda do |said|
