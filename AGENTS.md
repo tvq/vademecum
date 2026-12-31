@@ -53,7 +53,9 @@ yes to the exact text, and with nothing from their project in it.
 - **Errors name the file and the line**, the file by its path below the directory of the spec, as every answer does.
   They say what is wrong and, where a name is near, which one was meant. A spec that does not load exits with 1;
   a name the spec does not know exits with 2 and tells the reader not to guess;
-  vademecum that cannot run here exits with 69, says why, and is never worded as a mistake in the spec.
+  vademecum that cannot run here exits with 69, says why, and is never worded as a mistake in the spec; an answer that
+  cannot be written to the output exits with 74 and one line that says why, while a pipe closed by its reader
+  (`| head -1`) ends the tool without a word.
   A check that reads one statement to judge another says nothing when the one it reads is itself refused, and
   whatever is written, loading never ends with a backtrace.
 - **The page is the only file the tool writes.** Every other command prints its answer and writes nothing. `page`

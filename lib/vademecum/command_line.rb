@@ -11,6 +11,8 @@ module Vademecum
     CASES  = "cases"    # the command that lists the permission cases; its name is in this one place
     PAGE   = "page"     # the command that writes the spec as one HTML page; its name is in this one place
     UNWRITTEN = 73      # the exit code of a page that no directory could take (EX_CANTCREAT): not the spec's fault
+    UNSAID    = 74      # the exit code of an answer that could not be written to the output (EX_IOERR): a full disk
+    Unsaid    = Class.new(StandardError)   # why an answer could not be written
     WRITTEN   = "%Y-%m-%d %H:%M"   # when a page was written, in local time, as the page says it
     Refused   = Class.new(StandardError)   # a directory the page is not written into, though the system allows it
 
@@ -40,15 +42,35 @@ module Vademecum
         #{"#{PAGE} [NAME] [DIR]".ljust(26)} the spec, or one name, as one HTML page for a browser; prints where it is
         --version                  which version of vademecum this is
       Exit codes: 0 answered (also "not stated"), 1 the spec does not load, 2 the spec does not know a name,
-      64 wrong usage, 69 vademecum cannot run here (the message says why), #{UNWRITTEN} the page could not be written.
+      64 wrong usage, 69 vademecum cannot run here (the message says why), #{UNWRITTEN} the page could not be written,
+      #{UNSAID} the answer could not be written to the output (a full disk; the message says why).
     TEXT
 
     SPEC = "vademecum"   # the directory of the spec at the root of the project it describes
 
     # env decides where a page goes and now when it says it was written; the tests hand in their own.
     def self.run(args, here: Dir.pwd, out: $stdout, err: $stderr, env: ENV, now: Time.now)
+      answer(args, here, out, err, env, now)
+    rescue Unsaid => error
+      err.puts "vademecum could not write its answer: #{error.message}. This is not a mistake in the spec."
+      UNSAID
+    end
+
+    # Writes an answer, all of it: what waits in a buffer would fail only when the program ends, and nobody would be
+    # told. A pipe that its reader has closed (draw | head -1) is no failure: Ruby then ends the program without
+    # a word, as other tools end.
+    def self.tell(out, *lines)
+      out.puts(*lines)
+      out.flush
+    rescue Errno::EPIPE
+      raise
+    rescue SystemCallError, IOError => error
+      raise Unsaid, error.is_a?(IOError) ? error.message : SystemCallError.new(nil, error.errno).message
+    end
+
+    def self.answer(args, here, out, err, env, now)
       if args == ["--version"]   # asks no spec, so it answers anywhere
-        out.puts "vademecum #{VERSION}"
+        tell(out, "vademecum #{VERSION}")
         return 0
       end
       command, names, dir, bare = parse(args)
@@ -77,21 +99,23 @@ module Vademecum
       begin
         return page(book, names.first, expand(dir || SPEC, here), env, now, out, err) if command == PAGE
 
-        out.puts(case command
-                 when "check"    then book.summary
-                 when "about"    then book.about(names.first)
-                 when "who"      then book.who(names.first)
-                 when "may"      then book.may(names.first)
-                 when "scenario" then book.scenario(names.first)
-                 when "gaps"     then book.gaps_report
-                 when "status"   then book.status
-                 when "covered"  then names.empty? ? book.covered_by(tests(dir, here)) : book.covered(*names)
-                 when "stats"    then book.stats
-                 when "data"     then book.data(tests(dir, here))
-                 when "draw"     then book.draw(*names)
-                 when SKETCH     then book.sketch(*names)
-                 when CASES      then book.cases(names.first)
-                 end)
+        text =
+          case command
+          when "check"    then book.summary
+          when "about"    then book.about(names.first)
+          when "who"      then book.who(names.first)
+          when "may"      then book.may(names.first)
+          when "scenario" then book.scenario(names.first)
+          when "gaps"     then book.gaps_report
+          when "status"   then book.status
+          when "covered"  then names.empty? ? book.covered_by(tests(dir, here)) : book.covered(*names)
+          when "stats"    then book.stats
+          when "data"     then book.data(tests(dir, here))
+          when "draw"     then book.draw(*names)
+          when SKETCH     then book.sketch(*names)
+          when CASES      then book.cases(names.first)
+          end
+        tell(out, text)
         0
       rescue Vademecum::Unknown => error
         known = book.names(*{ "covered" => %i[scenario], CASES => %i[scenario journey action], PAGE => NAMING }
@@ -170,7 +194,7 @@ module Vademecum
 
       what, file = taken   # printed once it is written, so that what printing does wrong writes nothing again
       moved = tried.map { |was, at, why| "The #{was} did not take the page (#{at}: #{why}); it is in the #{what}." }
-      out.puts(*moved, "Written: #{file}", "Open it in a browser: #{address(file)}")
+      tell(out, *moved, "Written: #{file}", "Open it in a browser: #{address(file)}")
       0
     end
 

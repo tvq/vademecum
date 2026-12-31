@@ -6,7 +6,7 @@
 # The launcher runs with a PATH that holds only stubs written here, so the real mise and ruby are never asked. The
 # program asked in this process gets a cache and a temporary directory of the test's own, so no page is written into
 # the user's.
-# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 53 child processes)
+# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts some 90 child processes)
 
 require "minitest/autorun"
 require "digest"
@@ -580,6 +580,33 @@ class CliTest < Minitest::Test
     assert_equal "", err.string
     assert_equal 1, Dir[File.join(@dir, "**", "index.html")].size
     refute File.exist?(File.join(@dir, "tmp")), "not written a second time in the temporary directory"
+  end
+
+  # A disk that is full, or no output at all: one line says that the answer was not written and why, with a code of its
+  # own, also when the answer is short enough to wait in a buffer until the end.
+  def test_an_answer_that_cannot_be_written_says_so
+    skip "this system has no /dev/full" unless File.exist?("/dev/full")
+    env = { "HOME" => @dir, "XDG_CACHE_HOME" => File.join(@dir, "cache") }
+    [%w[check], %w[data], %w[draw], %w[page]].each do |args|
+      _, err, status = capture(env, "sh", "-c", 'exec "$0" "$@" > /dev/full', RbConfig.ruby, *UTF8, PROGRAM, *args, File.join(EXAMPLE, ""))
+      assert_equal [74, "vademecum could not write its answer: No space left on device. This is not a mistake in the spec.\n"],
+                   [status.exitstatus, err], args.inspect
+    end
+    _, err, status = capture("sh", "-c", 'exec "$0" "$@" > /dev/full', RbConfig.ruby, *UTF8, PROGRAM, "--version")
+    assert_equal [74, 1], [status.exitstatus, err.lines.size], err
+  end
+
+  # Whoever reads only the start of an answer closes the pipe: that is no failure, and nothing is said.
+  def test_a_closed_pipe_ends_quietly
+    [%w[draw], %w[check], %w[--version]].each do |args|
+      reader, writer = IO.pipe
+      reader.close
+      said = File.join(@dir, "err")
+      status = Process.wait2(Process.spawn(RbConfig.ruby, *UTF8, PROGRAM, *args, *(EXAMPLE unless args == %w[--version]), out: writer, err: said)).last
+      writer.close
+      assert_equal "", File.read(said), args.inspect
+      assert_equal Signal.list["PIPE"], status.termsig, "as cat and grep end: #{status.inspect}"
+    end
   end
 
   def test_what_is_not_written

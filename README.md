@@ -322,7 +322,7 @@ the whole spec as one JSON document, for other programs ([`docs/data.md`](docs/d
 `vademecum --version` prints its version. What each one answers:
 [`docs/words.md`](docs/words.md#what-the-tool-answers), or `vademecum` with no arguments. Exit codes: 0 answered
 (also "not stated"), 1 the spec does not load, 2 the spec does not know the name, 64 wrong usage, 69 vademecum
-cannot run here, 73 the page could not be written.
+cannot run here, 73 the page could not be written, 74 the answer could not be written to the output (a full disk).
 
 From a clone, try them on the [examples](examples/README.md): `bin/vademecum status examples/campfire` shows the
 22 open questions in the spec of a whole team chat product, 10 files and 322 statements, derived from its code and

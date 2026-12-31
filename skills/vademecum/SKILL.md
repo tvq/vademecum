@@ -102,7 +102,8 @@ spec does not know the name, 64 wrong usage, 69 vademecum cannot run here (the m
 newer, a `ruby` on the path that does not start, no Prism, its own files not found). On 69, show the person the
 message and let them decide (`mise install ruby@4.0` once, or a Ruby 3.4 or newer on the path); it is neither a
 mistake in the spec nor a fault to work around in the spec, and the spec has not been read. 73 means that no
-directory took the page (the message names each with its reason); the spec was read and is not at fault.
+directory took the page (the message names each with its reason); the spec was read and is not at fault. 74 means that
+the answer could not be written to the output (a full disk, say; the message says why): what came out is not whole.
 
 ## Three rules that hold everywhere
 
