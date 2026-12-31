@@ -81,11 +81,12 @@ yes to the exact text, and with nothing from their project in it.
   `test/page_test.rb` reads the pages of both examples, the README's spec and specs of hostile names as text, with
   a small parser of its own: every drawing as `draw` prints it next to its sketch, every text the answer it was made
   from, nothing of a spec able to add a tag to the page's HTML, a story open only where a note of its drawing leaves
-  effects out, and the one script under its policy; it fetches nothing. `test/cli_test.rb` hands the program a cache and
+  effects out, and the one script under its policy; it fetches nothing. It also loads the library with Ruby's warnings
+  on, so that no file of the Book replaces a method of another. `test/cli_test.rb` hands the program a cache and
   a temporary directory of its own, so no test writes a page into the user's. `test/positions_test.rb` holds the file,
   the first and the last line of every form of statement. `test/data_test.rb` holds what each record of `data` says,
   against the examples, the answers in prose and small specs of its own: no statement is lost, no value reaches the
-  document as Ruby's own text for it, and `docs/data.md` names every key.
+  document as Ruby's own text for it, and `docs/data.md` names the keys of every record.
 - **The drawn documents of the examples** (`examples/*/DIAGRAMS.md`) are generated. After changing a spec or the
   drawings, write them again: `bin/vademecum draw examples/campfire > examples/campfire/DIAGRAMS.md`, and the same for
   the other examples.

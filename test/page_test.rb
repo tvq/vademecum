@@ -10,6 +10,7 @@
 # Run: ruby test/page_test.rb   (TMPDIR decides where the files go)
 
 require "minitest/autorun"
+require "open3"
 require "prism"
 require "strscan"
 require "tmpdir"
@@ -328,6 +329,15 @@ class PageTest < Minitest::Test
               .flat_map { defined.(it) }
     assert_operator page.size, :>=, 10
     assert_empty page & others
+  end
+
+  # The Book is written in many files. Ruby itself says, with its warnings on, when one of them defines a method that
+  # another has already defined; without them the later one silently wins.
+  def test_no_file_of_the_tool_replaces_a_method_of_another
+    files = %w[vademecum vademecum/command_line].flat_map { ["-r", File.join(ROOT, "lib", "#{it}.rb")] }
+    _, said, status = Open3.capture3(RbConfig.ruby, "-w", *files, "-e", "")
+    assert_predicate status, :success?, said
+    refute_match(/method redefined/, said)
   end
 
   # Making the pages loaded nothing that reaches the network.
