@@ -833,6 +833,24 @@ class NegativeControlsTest < Minitest::Test
     assert_equal said.(13, "open"), mistakes("#{SHOP}define :x, \"x\" do\n  states(\n    open: \"o\", shut: \"s\",\n    shut: \"s\", open: \"o\"\n  )\nend\n")
   end
 
+  # The same possibility written twice: the second allow line says nothing that the first did not.
+  def test_an_allow_line_twice_with_the_same_conditions_is_refused
+    guest = "actor :guest, \"a guest\"\n"
+    act = ->(*lines) { "#{SHOP}#{guest}action :x, \"x\", on: :sale do\n#{lines.map { "  allow #{it}\n" }.join}end\n" }
+    said = "s.rb:14: allow: :clerk stands twice with the same conditions (s.rb:13); only one of them would count. " \
+           "Write each name once"
+    [[":clerk", ":clerk"], [":clerk, if: :open", ":clerk, if: :open"], [":clerk, :guest", ":clerk"],
+     [":clerk, if: [:open, \"x\"]", ":clerk, if: [\"x\", :open], because: \"so\""], [":clerk, if: :open", ":clerk, if: [:open]"],
+     [":clerk, also_outside: true", ":clerk, also_outside: true"], [":clerk, unless: :open", ":clerk, unless: :open"]].each do |lines|
+      assert_equal [said], mistakes(act.(*lines)), lines.inspect
+    end
+    [[":clerk", ":guest"], [":clerk", ":clerk, if: :open"], [":clerk, if: :open", ":clerk, unless: :open"],
+     [":clerk, if: :open", ":clerk, if: :closed"], [":clerk, if: :open", ":clerk, if: :open, also_outside: true"]].each do |lines|
+      assert loads(act.(*lines)), lines.inspect
+    end
+    assert_equal 2, mistakes(act.(":clark", ":clark")).size, "a name that is refused is not said to stand twice"
+  end
+
   # An example gives its inputs by name, so a formula that takes one by its position would get all of them as one hash.
   def test_a_formula_takes_its_inputs_by_name
     said = "s.rb:12: formula takes its inputs by name, as an example gives them: ->(a:, b:) { … }"

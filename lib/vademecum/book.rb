@@ -393,7 +393,7 @@ module Vademecum
           when :action      then doing(line) + deciders(line)
           when :event       then doing(line)
           when :allow       then nobody(line) + ref(line, line.args, :who) + conditions(line, thing_of(line.within)) +
-                                 also_outside(line, line.within)
+                                 also_outside(line, line.within) + again(line)
           when :never       then never(line)
           when :effect      then effect(line)
           when :scenario    then ref(line, line.args[1], :who) + steps?(line) + status?(line)
@@ -483,6 +483,19 @@ module Vademecum
       # Without a name an allow line lets nobody in, and an accessed_by line says nobody belongs; neither reads so.
       def nobody(line)
         line.args.empty? ? ["#{line.at}: #{line.word} names at least one actor or role: #{line.word} :who"] : []
+      end
+
+      # A name that an allow line above it in the block has too, with the same conditions, in whatever order.
+      def again(line)
+        same = lambda do |allow|
+          %i[if unless].map { Vademecum.list(allow.opts[it]).sort_by(&:hash) } << allow.opts[:also_outside]
+        end
+        earlier = inner(line.within, :allow).take_while { !it.equal?(line) }.select { same.(it) == same.(line) }
+        line.args.select { introduced?(it, SORTS.fetch(:who).first) }.filter_map do |who|
+          first = earlier.find { it.args.include?(who) } or next
+          "#{line.at}: allow: :#{who} stands twice with the same conditions (#{first.at}); only one of them would " \
+            "count. Write each name once"
+        end
       end
 
       def door(place)
