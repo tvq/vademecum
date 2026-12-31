@@ -13,12 +13,12 @@ The person who wants the spec clones this repository next to their project and g
 > Read `<path to vademecum>/docs/extracting.md` and follow it to describe this project. Write the spec into
 > `vademecum/`. Show me `main.rb` and the list of areas before you go on.
 
-The tool is `<path to vademecum>/bin/vademecum`. It needs no gems and finds its own Ruby: the Ruby 4.0 that mise has
-installed, or else `ruby` on the path, 3.4 or newer. If it exits with 69 it cannot run here, and the message says why
-(no Ruby 3.4 or newer, a `ruby` on the path that does not start, no Prism, its own files not found); show the owner
-the message. It is neither a mistake in the spec nor a fault to work around in the spec. In Claude Code the
-repository installs as a plugin, which puts `vademecum` on the path and makes this guide available as a skill; see
-the [README](../README.md).
+The tool is `<path to vademecum>/bin/vademecum`. It needs no gems beyond what comes with Ruby and finds its own Ruby:
+the Ruby 4.0 that mise has installed, or else `ruby` on the path, 3.4 or newer. If it exits with 69 it cannot run here,
+and the message says why (no Ruby 3.4 or newer, a `ruby` on the path that does not start, no Prism, its own files not
+found); show the owner the message. It is neither a mistake in the spec nor a fault to work around in the spec. In
+Claude Code the repository installs as a plugin, which puts `vademecum` on the path and makes this guide available as a
+skill; see the [README](../README.md).
 
 The spec lives in a directory of its own at the root of the project it describes. This guide calls it `vademecum/`.
 Do not use `spec/`: in most projects that name is taken by tests. Run the tool from the root of the project: without
