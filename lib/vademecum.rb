@@ -147,6 +147,9 @@ module Vademecum
       statement
     end
 
+    # nil, or a list or { … } with nothing in it.
+    def nothing?(value) = NilClass === value || ((Array === value || Hash === value) && value.empty?)
+
     def list(value)  = value.nil? ? [] : (value.is_a?(Array) ? value : [value])
 
     # What stands in a value that is no list and no hash, however deep, in order. One that holds itself is entered once.
@@ -405,13 +408,15 @@ module Vademecum
         empty!(word, opts, here)
       end
 
-      # An option given as nil would read as one left out. Under if: and unless: a check says which forms they take; a
-      # default may be nil, and so may the inputs of an example; a value of kinds and states needs its sentence.
+      # An option that says nothing would read as one left out. Under if: and unless: a check says which forms they
+      # take; a default may be nothing, and so may the inputs of an example; a value of kinds and states needs its
+      # sentence.
       def empty!(word, opts, here)
         given = FREE.include?(word) ? opts.slice(*REASONS) : opts.except(:if, :unless, :default)
-        key = given.key(nil) or return
+        key, value = given.find { nothing?(_2) }
+        return unless key
 
-        raise Error, "#{here}: #{key}: nil says nothing; write what #{key}: takes, or leave it out"
+        raise Error, "#{here}: #{key}: #{literal(value)} says nothing; write what #{key}: takes, or leave it out"
       end
 
       # On kinds and states every other key is a value, and on an example an input, so a misspelt because: or about:

@@ -266,8 +266,8 @@ module Vademecum
         end
       end
 
-      # A line that names no condition: neither if: nor unless:, or an empty list of them.
-      def bare?(line) = line.opts.values_at(:if, :unless).all? { Vademecum.list(it).empty? }
+      # A line that names no condition: neither if: nor unless:.
+      def bare?(line) = !line.opts.key?(:if) && !line.opts.key?(:unless)
 
       # What the entity starts as, of the values that a states line lists: the one that a starts_as without a condition
       # names, or else the first one listed.
@@ -541,11 +541,11 @@ module Vademecum
       end
 
       # if: and unless: take a value of the thing (kind, state, flag, role), a setting, :creator, :own,
-      # { other: :value } or a sentence. An empty list names no condition, as if the option were not there; nil is none.
+      # { other: :value } or a sentence. Nothing at all is no condition.
       def conditions(line, entity)
         %i[if unless].select { line.opts.key?(it) }.flat_map do |option|
           given = line.opts[option]
-          next [formless(line, option, given)] if given.nil?
+          next [formless(line, option, given)] if Vademecum.nothing?(given)
 
           Vademecum.list(given).flat_map { condition(line, option, it, entity) }
         end
@@ -639,9 +639,8 @@ module Vademecum
         allowed = permits(intro(action)).flat_map(&:who).uniq
         found << "#{line.at}: :#{who} may not :#{action}; these may: #{allowed.map { ":#{it}" }.join(", ")}" if
           (lineage(who) & allowed).empty? && decided?(intro(action)) && settled?(who)
-        found << "#{line.at}: if: nil is no condition. if: on a step takes a kind or a state of the thing of its " \
-                 "action" if
-          line.opts.key?(:if) && line.opts[:if].nil?
+        return found << "#{line.at}: if: #{Vademecum.literal(line.opts[:if])} is no condition. if: on a step takes a kind or a " \
+                 "state of the thing of its action" if line.opts.key?(:if) && Vademecum.nothing?(line.opts[:if])
         found + value(line, line.opts[:if], thing_of(intro(action)), VALUES)
       end
 

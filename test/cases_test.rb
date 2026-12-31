@@ -689,13 +689,13 @@ class CasesTest < Minitest::Test
                           "possibility does (main.rb:16)", "not the never that cannot hold under from:"
     bare = tiny(<<~RUBY, "")
       product :p, "a product"
-      actor :clerk, "a clerk"
+      actor(:clerk, "a clerk") { flag :away, "away" }
       define :ticket, "a ticket"
-      action :stop, "to stop a ticket", changes: :ticket, by: :clerk do
-        never if: []
+      action :stop, "to stop a ticket", changes: :ticket, by: :clerk, unless: { clerk: :away } do
+        never unless: { clerk: :away }
       end
     RUBY
-    assert_equal [], all(bare), "a never without conditions always holds: no allowed case, and no refusal without words"
+    assert_equal [], all(bare), "a never that holds wherever the possibility does: no allowed case, and no refusal"
     assert_includes flat(bare.cases), ":stop (:clerk) — the never at main.rb:5 holds whenever this possibility does " \
                                       "(main.rb:4)"
     outside = tiny(BASE, <<~RUBY)

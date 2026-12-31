@@ -384,7 +384,7 @@ module Vademecum
           all = Vademecum.list(value)
           next all.map { [it, true] } if key == :if
 
-          all.empty? ? [] : [[all.size == 1 ? all.first : all, false]]
+          [[all.size == 1 ? all.first : all, false]]
         end
       end
 

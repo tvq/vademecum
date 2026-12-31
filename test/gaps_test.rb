@@ -143,7 +143,7 @@ class GapsTest < Minitest::Test
   # A starts_as without a condition names the initial state. The first one listed is then a state like any other:
   # something has to lead to it. With a condition a starts_as adds a start and takes none away.
   def test_the_first_state_is_not_reached_from_the_start_when_another_is_the_initial_one
-    ["", ", if: []", ", unless: []", %(, because: "notes are copied from a leaflet")].each do |no_condition|
+    ["", %(, because: "notes are copied from a leaflet")].each do |no_condition|
       found = book(["  starts_as :published#{no_condition}\n", ""]).gaps
       assert_equal [%i[unreachable draft]], found.map { [it.kind, it.name] }, no_condition
       assert_includes found.first.detail, "no action, event or effect has to: :draft (a state of :note)"

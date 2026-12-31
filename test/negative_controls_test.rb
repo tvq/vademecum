@@ -101,7 +101,11 @@ class NegativeControlsTest < Minitest::Test
     ["in: a list of one", :campfire, "conversation.rb", "an emoji\", in: :message", "an emoji\", in: [:message]",
      ["in: takes one name, not a list"]],
     ["in: an empty list", :campfire, "conversation.rb", "an emoji\", in: :message", "an emoji\", in: []",
-     ["in: takes one name, not a list"]],
+     ["in: [] says nothing; write what in: takes, or leave it out"]],
+    ["if: an empty list", :accounting, "accounting.rb", "by: :accountant, if: :issued", "by: :accountant, if: []",
+     ["if: [] is no condition. if: takes a name, { thing: :name }, a sentence, or a list of those"]],
+    ["of: an empty list", :accounting, "accounting.rb", "of: [:owner, :accountant]", "of: []",
+     ["of: [] says nothing; write what of: takes, or leave it out"], 14],
     ["of: not at an actor", :campfire, "rooms.rb", "of: :user do", "of: :room do", [":room is not an actor"]],
     ["of: with a typo in a list", :accounting, "accounting.rb", "of: [:owner, :accountant]", "of: [:owner, :acountant]",
      [":acountant is not an actor", "Did you mean :accountant?"], 14],
@@ -176,7 +180,7 @@ class NegativeControlsTest < Minitest::Test
      ["starts_as :failed has no condition, and neither has starts_as :processing (setup.rb:55)",
       ":import has one initial state, so leave one of the two out or say when it holds (if:, unless:)"], 56],
     ["starts_as without a condition twice for a feature", :campfire, "rooms.rb",
-     "starts_as :everything, if: { room: :direct }", "starts_as :everything\n  starts_as :nothing, unless: []",
+     "starts_as :everything, if: { room: :direct }", "starts_as :everything\n  starts_as :nothing",
      ["starts_as :nothing has no condition, and neither has starts_as :everything (rooms.rb:19)",
       ":membership has one initial value of :involvement, so leave one of the two out or say when it holds"], 20],
     ["the same starts_as without a condition written twice", :campfire, "setup.rb",
@@ -703,7 +707,7 @@ class NegativeControlsTest < Minitest::Test
               "action :x, \"x\", on: :sale, by: :clerk do\n  never %s\nend",
               "action :x, \"x\", on: :sale, by: :clerk do\n  effect \"y\", %s\nend"],
               3 => "define :x, \"x\" do\n  states :a, :b\n  starts_as :b, %s\nend" }
-    odd = { "nil" => nil, "{}" => nil, "[{}]" => "{}", "{ [:sale, :till] => :nope }" => "{[:sale, :till] => :nope}",
+    odd = { "nil" => nil, "{}" => nil, "[]" => nil, "[{}]" => "{}", "{ [:sale, :till] => :nope }" => "{[:sale, :till] => :nope}",
             "{ [:sale] => :open }" => "{[:sale] => :open}", "{ [] => :open }" => "{[] => :open}",
             "{ nil => :open }" => "{nil => :open}", "{ sale: nil }" => "{sale: nil}", "{ sale: [] }" => "{sale: []}",
             "[:credit, { sale: :open, till: nil }]" => "{till: nil}" }
@@ -839,17 +843,23 @@ class NegativeControlsTest < Minitest::Test
              [2, ":guest was already introduced at s.rb:11"])
   end
 
-  # An option given as nil would read as one that is left out. A free value may be nil.
-  def test_an_option_given_as_nil_is_refused
-    PLACES.each do |option, (statement, line)|
-      next unless statement.include?("#{option}: %s") && !%w[b if unless].include?(option)
+  # An option given as nil, an empty list or an empty { … } would read as one that is left out. A free value may be any.
+  def test_an_option_that_says_nothing_is_refused
+    %w[nil [] {}].each do |empty|
+      { **PLACES, "source" => ['rule :x, "x", source: %s', 1] }.each do |option, (statement, line)|
+        next unless statement.include?("#{option}: %s") && !%w[b if unless].include?(option)
 
-      said = "s.rb:#{SHOP.lines.size + line}: #{option}: nil says nothing; write what #{option}: takes, or leave it out"
-      said = "s.rb:#{SHOP.lines.size + line}: assumed: takes a quoted sentence that is not empty" if option == "assumed"
-      assert_equal [said], mistakes(SHOP + format(statement, "nil")), statement
+        said = "#{option}: #{empty} says nothing; write what #{option}: takes, or leave it out"
+        said = "#{option}: takes a quoted sentence that is not empty" if
+          option == "assumed" || (option == "because" && empty != "nil")
+        assert_equal ["s.rb:#{SHOP.lines.size + line}: #{said}"], mistakes(SHOP + format(statement, empty)), statement
+      end
+      said = "s.rb:12: if: #{empty} is no condition. if: on a step takes "
+      step = "scenario :x, :clerk, \"x\" do\n  step :clerk, :sell, if: #{empty}\nend\n"
+      assert mistakes(SHOP + step).then { it.one? && it.first.start_with?(said) }, empty
+      assert loads(%(#{SHOP}setting :x, "x", default: #{empty}\nrule :y, "y" do\n  formula ->(a:) { a }\n) +
+                   %(  example a: #{empty}, gives: #{empty}\nend\n))
     end
-    assert loads(%(#{SHOP}setting :x, "x", default: nil\nrule :y, "y" do\n  formula ->(a:) { a }\n) +
-                 %(  example a: nil, gives: nil\nend\n))
   end
 
   def test_one_control_for_every_word_and_every_option

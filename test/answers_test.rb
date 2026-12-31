@@ -167,7 +167,6 @@ class AnswersTest < Minitest::Test
   def test_a_starts_as_without_a_condition_names_the_initial_one
     assert_equal "Starts as: :paid; :plain (feature :wrapping)", starts("  starts_as :paid\n")
     assert_equal "Starts as: :open; :festive (feature :wrapping)", starts("  starts_as :festive\n")
-    assert_equal "Starts as: :paid; :plain (feature :wrapping)", starts("  starts_as :paid, if: []\n")
     assert_equal FIRST, starts("  starts_as :open\n  starts_as :plain\n")
     assert_equal "Starts as: :gift; :festive (feature :wrapping); :open (if it is bought at the counter)",
                  starts(%(  starts_as :gift\n  starts_as :open, if: "it is bought at the counter"\n) +
@@ -212,7 +211,7 @@ class AnswersTest < Minitest::Test
     spec = book("", %(setting :gift_wrap, "whether gifts are wrapped", default: false\n) +
                     %(setting :counter_sale, "whether the shop sells at the counter", by: :clerk\n) +
                     %(setting :opening_hours, "when the shop is open", by: %i[clerk buyer], default: "all day"\n) +
-                    %(setting :returns, "whether an order can be sent back", by: []\n))
+                    %(setting :returns, "whether an order can be sent back"\n))
     assert_includes spec.about(:gift_wrap), "  set by: not stated; default: false"
     assert_includes spec.about(:counter_sale), "  set by: :clerk; default: not stated"
     assert_includes spec.about(:opening_hours), %(  set by: :clerk, :buyer; default: "all day")

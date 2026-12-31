@@ -738,16 +738,16 @@ class DataTest < Minitest::Test
     assert_operator seen.size, :>=, 60, seen.keys.inspect
   end
 
-  # An empty list of conditions is a line without one: no term, and a plain yes for who and the table.
-  def test_an_empty_list_of_conditions_is_a_line_without_one
-    rows = ["", ", if: []", ", unless: []", ", if: :open"].map do |written|
+  # A line without a condition has no term, and is a plain yes for who and the table.
+  def test_a_line_without_a_condition_has_no_term
+    rows = ["", ", if: :open"].map do |written|
       shop("define :sale, \"a sale\", in: :till do\n  states :open, :closed\nend\n" \
            "action :sweep, \"to sweep\", on: :sale, by: :clerk#{written}\n")["actions"].first["allow"].first
     end
-    assert_equal [[[], [], true], [[], [], true], [[], [], true], [[term("open", "state", "sale")], [], false]],
+    assert_equal [[[], [], true], [[term("open", "state", "sale")], [], false]],
                  rows.map { it.values_at("if", "unless", "bare") }
     said = guide[/^### Conditions$(.*?)^`sort` says/m, 1]
-    assert_match(/`\[\]` means that\s+there is no condition.*?`if: \[\]`.*?`bare`/m, said)
+    assert_match(/`\[\]` means that\s+there is no condition.*?`bare`/m, said)
   end
 
   # Every form of a condition that a document holds is one of those the guide shows.
