@@ -193,7 +193,7 @@ A record of `moves`, one for each statement that moves the life. It repeats what
 | Key | Meaning | From |
 |---|---|---|
 | `from` | The states it moves from: those of `from:`, else those that its `if:` names. `[]`: from any. | computed |
-| `to` | The states it moves to. | written |
+| `to` | The states it moves to: the names after `to:` that are states of this life. A value of a feature, which an effect may set in the same `to:`, is left out; the `to` of the effect itself has it. | computed |
 | `moved_by` | The action or event that moves it, as `word` and `name`. | computed |
 | `said_by` | The word of the statement that says it: `action`, `event` or `effect`. With `effect`, `moved_by` is the action or event that the effect belongs to. In `touching` it means the same, for `word` and `name`. | computed |
 | `if`, `unless` | The conditions of that statement. | written |
