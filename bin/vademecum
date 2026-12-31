@@ -16,6 +16,11 @@ unset RUBYOPT RUBYLIB GEM_HOME GEM_PATH RUBYGEMS_GEMDEPS BUNDLE_GEMFILE BUNDLE_B
 export MISE_NOT_FOUND_AUTO_INSTALL=false
 unset CDPATH   # so that cd takes the paths below as they are written
 
+# Ruby puts a pipe that nobody reads in place of a standard output that is closed (>&-), and the program would end
+# without a word, as when the reader of a pipe has gone. An output that cannot be written instead lets it say so. The
+# test is in a shell of its own, which a failed redirection may end.
+(: 3>&1) 2>/dev/null || exec 1</dev/null
+
 setup='This is a one-time setup, not a mistake in the spec or in vademecum: with mise, run "mise install ruby@4.0";'\
 ' without mise, put a Ruby 3.4 or newer on the path.'
 

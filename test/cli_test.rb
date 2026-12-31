@@ -596,6 +596,32 @@ class CliTest < Minitest::Test
     assert_equal [74, 1], [status.exitstatus, err.lines.size], err
   end
 
+  # A standard output that is closed (>&-) is no pipe that a reader has closed, though Ruby would put one in its place:
+  # nobody reads the answer, and that is said. Also of one that is open for reading only.
+  def test_a_closed_output_says_so
+    said = "vademecum could not write its answer: "
+    [%w[check], %w[data], %w[page], %w[--version]].each do |args|
+      asked = [LAUNCHER, *args, *(EXAMPLE + "/" unless args == %w[--version])]
+      env = { "PATH" => stubs, "XDG_CACHE_HOME" => File.join(@dir, "cache") }
+      [">&-", "1</dev/null"].each do |closed|
+        _, err, status = capture(env, "/bin/sh", "-c", "exec \"$0\" \"$@\" #{closed}", *asked)
+        assert_equal [74, 1], [status.exitstatus, err.lines.size], "#{args} #{closed}: #{err}"
+        assert err.start_with?(said) && err.end_with?(". This is not a mistake in the spec.\n"), err
+      end
+    end
+    # What does not go to the output is as it was: a name the spec does not know, and no spec.
+    _, err, status = capture({ "PATH" => stubs }, "/bin/sh", "-c", 'exec "$0" "$@" >&-', LAUNCHER, "about", "nope", EXAMPLE)
+    assert_equal 2, status.exitstatus, err
+    assert_includes err, ":nope is not a name in the spec"
+  end
+
+  def test_an_output_that_is_closed_in_the_program_says_so
+    out, err = StringIO.new, StringIO.new
+    out.close_write
+    assert_equal 74, Vademecum::CommandLine.run(["check", EXAMPLE], out:, err:)
+    assert_equal "vademecum could not write its answer: not opened for writing. This is not a mistake in the spec.\n", err.string
+  end
+
   # Whoever reads only the start of an answer closes the pipe: that is no failure, and nothing is said.
   def test_a_closed_pipe_ends_quietly
     [%w[draw], %w[check], %w[--version]].each do |args|
