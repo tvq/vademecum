@@ -277,6 +277,12 @@ class NegativeControlsTest < Minitest::Test
      [":unred is not a flag in :membership", "Did you mean :unread?"], 19],
     ["clears: without changes:", :campfire, "notifications.rb", "changes: :membership, clears: :unread",
      "clears: :unread", ["to:, sets: and clears: go with an effect that has changes:"]],
+    ["sets: and clears: the same flag", :campfire, "notifications.rb", "changes: :membership, clears: :unread",
+     "changes: :membership, sets: :unread, clears: :unread",
+     ["sets: and clears: both name :unread; one effect either sets a flag or clears it"]],
+    ["to: a list in an effect", :campfire, "notifications.rb", "changes: :membership, clears: :unread",
+     "changes: :membership, to: [:everything, :nothing]",
+     ["to: takes one name, not a list; write one effect for each state or value"]],
     ["only: an unknown value", :campfire, "rooms.rb", "only: [:everything, :nothing]", "only: [:everything, :nothng]",
      [":nothng is not a kind, a state or a value of a feature in :membership", "Did you mean :nothing?"]],
     ["via: not at an outside service", :campfire, "conversation.rb", "via: :web_page", "via: :web_pag",
@@ -715,6 +721,20 @@ class NegativeControlsTest < Minitest::Test
     assert_equal ["s.rb:13: formula stands once in a rule (s.rb:12); a second way to calculate is another rule"],
                  mistakes(SHOP + more)
     assert loads(SHOP + more.sub("  formula ->(a:) { a }\n", ""))
+  end
+
+  # One effect makes one claim: it does not set and clear one flag, nor lead to two states at once.
+  def test_an_effect_does_not_contradict_itself
+    box  = %(define :box, "a box" do\n  states :shut, :open, :gone\n  states :look, "its look", :plain, :gilt\n) +
+           %(  flag :full, "full"\n  flag :late, "late"\nend\naction :x, "x", on: :box, by: :clerk do\n  effect "y", changes: :box, %s\nend\n)
+    said = ->(more) { mistakes(SHOP + format(box, more)) }
+    assert_equal ["s.rb:18: sets: and clears: both name :full; one effect either sets a flag or clears it"],
+                 said.("sets: [:full, :late], clears: :full")
+    ["[:open, :gone]", "[:open, :gilt]", "[:open]"].each do |list|
+      assert_equal ["s.rb:18: to: takes one name, not a list; write one effect for each state or value"], said.("to: #{list}")
+    end
+    ["sets: :full, clears: :late", "to: :open", "to: :gilt, sets: [:full, :late]"].each { assert loads(SHOP + format(box, it)), it }
+    assert loads(SHOP + %(action :x, "x", changes: :sale, to: [:open, :closed], by: :clerk\n)), "a header words it as a choice"
   end
 
   # A value under if: or unless: that is none of the forms of the vocabulary would be taken for a condition whose names
