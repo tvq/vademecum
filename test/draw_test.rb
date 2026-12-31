@@ -529,7 +529,8 @@ class DrawTest < Minitest::Test
   # The name of the action above that list is a code span, which nothing in the name can end.
   def test_a_name_in_the_document_cannot_end_its_code_span
     names = { "pay|`x`\n## HACK</details>" => "``pay|`x` ## HACK</details>``", "`pay" => "`` `pay ``",
-              "pay``" => "``` pay`` ```", "a``b`c" => "```a``b`c```", "a|b" => "`a|b`", "pay" => "`pay`" }
+              "pay``" => "``` pay`` ```", "a``b`c" => "```a``b`c```", "a|b" => "`a|b`", "pay" => "`pay`",
+              " a " => "`  a  `", " a" => "` a`", "a " => "`a `" }
     names.each do |name, span|
       after = tiny(<<~SPEC).draw[/^## Scenarios$.*/m].gsub(/^```mermaid\n.*?^```$/m, "(drawing)")
         product :shop, "a shop"

@@ -304,11 +304,12 @@ module Vademecum
       def sentence(text) = flat(text).strip.gsub(MARKDOWN_MARKS) { "\\#{it}" }
 
       # A name as a code span in a line of Markdown: between more backticks than stand together in the name, so that
-      # none of them ends it, and with a space inside each end where the name itself starts or ends with one.
+      # none of them ends it, and with a space inside each end where the name itself starts or ends with one, or has
+      # a space at both ends, of which Markdown drops one each.
       def code(name)
         text = flat(name)
         ends = "`" * (text.scan(/`+/).map(&:size).max.to_i + 1)
-        edge = " " if text.start_with?("`") || text.end_with?("`")
+        edge = " " if text.match?(/\A`|`\z|\A .*[^ ].* \z/)
         "#{ends}#{edge}#{text}#{edge}#{ends}"
       end
 
