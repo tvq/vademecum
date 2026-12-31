@@ -529,7 +529,7 @@ class DrawTest < Minitest::Test
       place :shelf, "a shelf", in: :store do
         accessed_by :buyer
       end
-      define :jar, "a jar", in: :shelf, of: [:buyer, :seller, :buyer]
+      define :jar, "a jar", in: :shelf, of: [:buyer, :seller]
     SPEC
     assert_includes map, %(n_shelf["shelf<br/>place<br/>in store"])
     assert_includes map, %(n_jar["jar<br/>in shelf<br/>of buyer<br/>of seller"])

@@ -455,6 +455,7 @@ module Vademecum
         misspelt!(word, opts, here)
         answered!(word, opts, here)
         empty!(word, opts, here)
+        repeated!(word, args, opts, here)
       end
 
       # An option that says nothing would read as one left out. Under if: and unless: a check says which forms they
@@ -466,6 +467,20 @@ module Vademecum
         return unless key
 
         raise Error, "#{here}: #{key}: #{literal(value)} says nothing; write what #{key}: takes, or leave it out"
+      end
+
+      # A name that stands twice in one list, also in one inside { … }. The names that kinds and states introduce have
+      # an error of their own, and a journey may go through one scenario twice.
+      def repeated!(word, args, opts, here)
+        named = %i[accessed_by allow].include?(word) ? { word => args } : {}
+        named = named.merge(FREE.include?(word) ? opts.slice(*REASONS) : opts.except(*LOOSE.fetch(word, [])))
+        named.delete(:through) if word == :journey
+        named.each do |said, value|
+          lists = [value, *list(value).grep(Hash).flat_map(&:values)].grep(Array)
+          twice = lists.filter_map { |all| all.grep(Symbol).tally.find { _2 > 1 } }.first or next
+          raise Error, "#{here}: #{said}: #{literal(twice.first)} stands twice in one statement or list; only one of them " \
+                       "would count. Write each name once"
+        end
       end
 
       # On kinds and states every other key is a value, and on an example an input, so a misspelt because: or about:

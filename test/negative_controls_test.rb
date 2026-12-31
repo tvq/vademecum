@@ -735,6 +735,26 @@ class NegativeControlsTest < Minitest::Test
     end
   end
 
+  # A name twice in one list says nothing the first time did not. A journey is another matter: it may go through one
+  # scenario twice, and its order says when.
+  def test_a_name_twice_in_one_list_is_refused
+    act = "action :x, \"x\", on: :sale, by: :clerk"
+    { "action :x, \"x\", on: :sale, by: [:clerk, :clerk]" => [11, "by: :clerk"], "#{act}, if: [:open, \"x\", :open]" => [11, "if: :open"],
+      "#{act}, unless: { sale: [:open, :closed, :open] }" => [11, "unless: :open"], "question \"x?\", about: [:sale, :sale]" => [11, "about: :sale"],
+      "action :x, \"x\", changes: :sale, from: [:open, :open], to: :closed, by: :clerk" => [11, "from: :open"],
+      "action :x, \"x\", on: :sale do\n  allow :clerk, :clerk\nend" => [12, "allow: :clerk"],
+      "place :x, \"x\" do\n  accessed_by :clerk, :clerk\nend" => [12, "accessed_by: :clerk"],
+      "define :x, \"x\", of: [:clerk, :clerk]" => [11, "of: :clerk"],
+      "#{act} do\n  effect \"y\", only: [:open, :open]\nend" => [12, "only: :open"] }.each do |statement, (line, what)|
+      assert_equal ["s.rb:#{line}: #{what} stands twice in one statement or list; only one of them would count. Write each name once"],
+                   mistakes("#{SHOP}#{statement}\n")
+    end
+    day = "scenario :y, :clerk, \"to sell\" do\n  step :clerk, :sell\nend\njourney :day, :clerk, \"a day\", through: [:y, :y]\n"
+    assert_includes loads(SHOP + day).scenario(:day), "2. :y: to sell"
+    assert loads("#{SHOP}setting :x, \"x\", default: [:a, :a]\n"), "a free value is as it is"
+    assert loads(%(#{SHOP}action :x, "x", on: :sale, by: :clerk, if: [{ sale: :open }, :open]\n))
+  end
+
   # How much is a number from zero up; a period is one too.
   def test_a_limit_is_not_below_zero
     limit = ->(more) { "#{SHOP}limit :x, \"x\", #{more}\n" }
