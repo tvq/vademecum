@@ -12,12 +12,15 @@ module Vademecum
     SHOWN    = 5   # effects listed under one step of a drawn scenario
     # What Mermaid reads in a label as more than text, and how it is written: a hash, a semicolon or a quote ends the
     # label early; < and > are markup, a backtick a Markdown string; %% opens a directive, [[ a choice, a fork or
-    # a join of states: each as its entity code, of a pair the first. $$ is math and fa:fa-NAME an icon, which Mermaid
-    # looks for after it has decoded its codes in a label that holds a line break: there a word joiner (U+2060, which
-    # shows as nothing) stands after the first $ of a pair and after the colon of an icon.
+    # a join of states: each as its entity code, of a pair the first. $$ is math, fa:fa-NAME an icon and \n a line
+    # break, which would start a row of its own, a forged mark, under a name; and Mermaid's own spelling of a code
+    # while it reads (U+FB02 and a degree sign for &) would come out as that code. It looks for these after it has
+    # decoded its codes in a label that holds a line break, so there a code is no help: a word joiner (U+2060, which
+    # shows as nothing) stands after the first $ of a pair, the colon of an icon, the backslash and the U+FB02.
     MERMAID_CODES = { "#" => "#35;", ";" => "#59;", '"' => "#quot;", "<" => "#lt;", ">" => "#gt;", "`" => "#96;",
-                      "%" => "#37;", "[" => "#91;", "$" => "$#8288;", ":" => ":#8288;" }.freeze
-    MERMAID_MARKS = /[#;"<>`]|%(?=%)|\$(?=\$)|\[(?=\[)|(?<=fa|fa[bklrs]):(?=fa-[A-Za-z0-9_-])/
+                      "%" => "#37;", "[" => "#91;", "$" => "$#8288;", ":" => ":#8288;", "\\" => "#92;#8288;",
+                      "\ufb02" => "\ufb02#8288;" }.freeze
+    MERMAID_MARKS = /[#;"<>`]|%(?=%)|\$(?=\$)|\[(?=\[)|(?<=fa|fa[bklrs]):(?=fa-[A-Za-z0-9_-])|\\(?=n)|\ufb02(?=\u00b0)/
     # A line of a flowchart or a state diagram that holds direction, a space and a way (direction LR) is taken whole
     # as a statement of the direction, in any case and wherever it stands: one letter of the word is written as its
     # code. The spaces are those of JavaScript's \s.
@@ -33,8 +36,7 @@ module Vademecum
     # The life of an entity: its states, where it starts (the initial state first), the moves [from, to, label] with
     # from nil for any state, and the states nothing leads to.
     Life = Data.define(:states, :starts, :moves, :lost)
-    # What lives where: [area or nil, [[entity, what lives in it when it is a place, else nil]]], and the ties
-    # [from, to, label, dotted].
+    # What exists: [area or nil, the entities it defines], and the ties [from, to, label, dotted].
     Chart = Data.define(:areas, :ties)
 
     # One diagram as bare Mermaid text; with no kind, every diagram of the spec as one Markdown document.
@@ -128,30 +130,32 @@ module Vademecum
 
       def stateless(entity) = "not stated: :#{entity.name} has no states"
 
-      # What lives where, whose it is and what it has: the whole product, one area or one place. A place is a box
-      # around what lives in it; an area is a box around its places and around its things that live nowhere.
+      # What lives where, whose it is and what it has: the whole product, one area or one place. An area is a box
+      # around what it defines, wherever that lives. The things that these live in and whose they are are shown too,
+      # with no tie to them; of places, only the one that the first in: of a thing leads to (place_of), so a mark may
+      # name a place that is not shown.
       def chart_of(scope)
         all   = lines(*ENTITY)
         homes = scope&.word == :area ? lines(:place).select { it.area == scope.name }.map(&:name) : [scope&.name]
         mine  = all.select { scope.nil? || it.area == scope.name || homes.include?(place_of(it.name)) }
         edges = mine.flat_map { ties(it) }
-        shown = all.select { |line| mine.include?(line) || edges.any? { it[1] == line.name } }
+        named = [*mine.flat_map { Vademecum.list(it.opts[:in]) }.reject { sort(it) == :place },
+                 *mine.flat_map { Vademecum.list(it.opts[:of]) }, *edges.map { it[1] }]
+        shown = all.select { mine.include?(it) || named.include?(it.name) }
         shown |= shown.filter_map { place_of(it.name) }.map { intro(it) }
-        placed = ->(place) { shown.select { it.word != :place && place_of(it.name) == place.name } }
-        areas  = shown.reject { place_of(it.name) && it.word != :place }.group_by(&:area)
-        Chart.new(areas: areas.map { |area, found| [area, found.map { [it, (placed.(it) if it.word == :place)] }] },
-                  ties: edges.uniq)
+        Chart.new(areas: shown.group_by(&:area).to_a, ties: edges.uniq)
       end
 
-      # The lines that leave an entity: the thing it lives in (when that is no place), whose it is, what it has.
+      # What stands under the name of an entity on the map: what it lives in (in:) and whose it is (of:), as written.
+      def marks(line) = %i[in of].flat_map { |word| Vademecum.list(line.opts[word]).uniq.map { "#{word} #{it}" } }
+
+      # The lines of an entity: what it has, and who belongs to it.
       def ties(line)
-        home = Vademecum.list(line.opts[:in]).reject { sort(it) == :place }.map { [line.name, it, "in", false] }
-        of   = Vademecum.list(line.opts[:of]).map { [line.name, it, "of", true] }
         has  = inner(line).select { %i[one many].include?(it.word) && target(it) }
           .map { [line.name, target(it), [it.word, *(it.name if it.text)].join(" "), false] }
         open = inner(line, :accessed_by).reject { it.opts[:through] }
           .flat_map { |door| door.args.map { [it, line.name, "belongs", true] } }
-        [*home, *of, *has, *open].select { |_, to, *| intro(to) }
+        [*has, *open].select { |_, to, *| intro(to) }
       end
 
       # Who may do what: one column per actor or role, one row per action, [action, cells] with a cell "yes", "if" or
@@ -220,26 +224,29 @@ module Vademecum
          *life.lost.map { "  note right of s_#{ident(it)}: nothing leads here" }].join("\n")
       end
 
+      # The map runs across and an area down: what no arrow joins, Mermaid sets beside that way, so the areas stand one
+      # under another and what an area defines in a row. A row of areas would be too wide for the page to be read.
       def chart(scope = nil)
         map = chart_of(scope)
-        box = lambda do |place, inside|
-          [%(  subgraph n_#{ident(place.name)}["#{inert(place.name)}"]), *inside.map { "  #{node(it)}" }, "  end"]
-        end
         ["flowchart LR",
          *map.areas.flat_map do |area, found|
-           body = found.flat_map { |line, inside| line.word == :place ? box.(line, inside) : [node(line)] }
-           area ? [%(  subgraph a_#{ident(area)}["#{inert(area)}"]), *body.map { "  #{it}" }, "  end"] : body
+           body = found.map { node(it) }
+           next body unless area
+
+           [%(  subgraph a_#{ident(area)}["#{inert(area)}"]), "    direction TB", *body.map { "  #{it}" }, "  end"]
          end,
          *map.ties.map do |from, to, label, dotted|
            %(  n_#{ident(from)} #{dotted ? "-." : "--"} "#{inert(label)}" #{dotted ? ".->" : "-->"} n_#{ident(to)})
          end].join("\n")
       end
 
+      # An entity on the map: its name and, each on a row of its own, that it is a place, its roles and its marks.
+      # The space after the word of a mark (in, of) is an ordinary one, so only a name with a space holds any other.
       def node(line)
-        return %(  n_#{ident(line.name)}["#{inert(line.name)}"]) unless line.word == :actor
-
-        played = roles(line.name).map { inert(it) }
-        %(  n_#{ident(line.name)}(["#{[inert(line.name), *("as #{played.join(", ")}" if played.any?)].join("<br/>")}"]))
+        played = line.word == :actor ? roles(line.name).map { unbroken(it) } : []
+        label  = [unbroken(line.name), *("place" if line.word == :place), *("as #{played.join(", ")}" if played.any?),
+                  *marks(line).map { unbroken(it).sub("\u00a0", " ") }].join("<br/>")
+        "  n_#{ident(line.name)}#{line.word == :actor ? %((["#{label}"])) : %(["#{label}"])}"
       end
 
       def matrix
@@ -289,6 +296,10 @@ module Vademecum
       # to start a line of its own, then nothing Mermaid reads as more than text (MERMAID_MARKS, DIRECTED), each
       # written as Mermaid's entity code.
       def inert(text) = text.to_s.gsub(/\R/, " ").gsub(MERMAID_MARKS, MERMAID_CODES).gsub(DIRECTED) { "##{it.ord};" }
+
+      # A name in a node of the map, inert, each space a no-break one: Mermaid wraps a long label at its spaces, and
+      # the end of a name would stand on a row of its own, as a mark does.
+      def unbroken(text) = inert(text).gsub(/[[:space:]\u200b]/, "\u00a0")
 
       # A name as part of a Mermaid id. A word of letters, digits and _ that starts with a letter stays as written; any
       # other name is written as _ and its bytes in hex, which no such word can be, so that two names never share an id

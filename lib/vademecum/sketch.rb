@@ -146,30 +146,34 @@ module Vademecum
 
       def state_called(state) = state ? state.to_s : "any state"   # nil: the box of the drawing for any state
 
-      # What lives where, as an indented tree: an area holds its places and its things that live in no place, a
-      # place what lives in it. Under each entity, the ties that leave it: ──▶ what it has or lives in, ┄┄▶ whose it
-      # is or what it belongs to; a tie from an entity that is not drawn stands last, with its name.
+      # What lives where, as an indented tree: an area holds what it defines. Beside each entity, what it lives in
+      # and whose it is; under it, the ties that leave it: ──▶ what it has, ┄┄▶ what it belongs to; a tie from an
+      # entity that is not drawn stands last, with its name.
       def tree(scope)
         map   = chart_of(scope)
-        drawn = map.areas.flat_map { |_, found| found.flat_map { |line, inside| [line, *inside] } }.map(&:name)
-        leaf  = lambda do |line, depth|
-          [*hang("  " * depth, called(line)), *map.ties.select { it[0] == line.name }.flat_map { tie(it, depth + 1) }]
-        end
-        rows = [*map.areas.flat_map do |area, found|
+        drawn = map.areas.flat_map(&:last).map(&:name)
+        rows  = [*map.areas.flat_map do |area, found|
           deep  = area ? 1 : 0
-          items = found.flat_map { |line, inside| [*leaf.(line, deep), *inside&.flat_map { leaf.(it, deep + 1) }] }
+          items = found.flat_map do |line|
+            [*hang("  " * deep, called(line, WIDE - deep * 2 - 4), deep * 2 + 4),
+             *map.ties.select { it[0] == line.name }.flat_map { tie(it, deep + 1) }]
+          end
           area ? ["#{area} (area)", *items] : items
         end, *map.ties.reject { drawn.include?(it[0]) }.flat_map { tie(it, 0, named: true) }]
         rows.empty? ? "not stated: nothing lives in :#{(scope || lines(:product).first).name}" : rows.join("\n")
       end
 
-      # An entity on the map: an actor with its roles, a place, a thing; the drawing tells them apart by their shape.
-      def called(line)
-        case line.word
-        when :actor then "#{line.name} (actor)#{roles(line.name).then { " as #{it.join(", ")}" if it.any? }}"
-        when :place then "#{line.name} (place)"
-        else line.name.to_s
-        end
+      # An entity on the map, in the pieces its rows may end between: the words of an actor with its roles, a place or
+      # a thing; then its marks, each whole unless it is longer than room.
+      def called(line, room)
+        name = case line.word
+               when :actor then "#{line.name} (actor)#{roles(line.name).then { " as #{it.join(", ")}" if it.any? }}"
+               when :place then "#{line.name} (place)"
+               else line.name.to_s
+               end
+        told = marks(line).map { it.split.join(" ") }
+        told = [*told[...-1].map { "#{it}," }, *told.last(1)]
+        [*name.split, *("—" if told.any?), *told.flat_map { it.size > room ? it.split : [it] }]
       end
 
       def tie((from, to, label, dotted), depth, named: false)
@@ -210,10 +214,10 @@ module Vademecum
          *lines(:journey).flat_map { part.("journey #{it.name}", route(it)) }].join("\n")
       end
 
-      # Text in rows that fit WIDE: the first after lead, the others after indent spaces, by default as many as lead
-      # has. A word longer than its row stands alone and runs over.
+      # Text, or the pieces of one, in rows that fit WIDE: the first after lead, the others after indent spaces, by
+      # default as many as lead has. A word longer than its row stands alone and runs over.
       def hang(lead, text, indent = lead.size)
-        rows = text.to_s.split.each_with_object([]) do |word, done|
+        rows = (text.is_a?(Array) ? text : text.to_s.split).each_with_object([]) do |word, done|
           room = WIDE - (done.size == 1 ? lead.size : indent)
           done.any? && done.last.size + word.size < room ? done[-1] = "#{done.last} #{word}" : done << word
         end

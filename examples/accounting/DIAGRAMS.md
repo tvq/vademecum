@@ -10,15 +10,12 @@ What lives where, whose it is and what it has.
 flowchart LR
   n_owner(["owner"])
   n_accountant(["accountant"])
-  subgraph n_company["company"]
-    n_access["access"]
-    n_customer["customer"]
-    n_invoice["invoice"]
-  end
+  n_company["company<br/>place"]
+  n_access["access<br/>in company<br/>of owner<br/>of accountant"]
+  n_customer["customer<br/>in company"]
+  n_invoice["invoice<br/>in company"]
   n_owner -- "one" --> n_company
   n_company -- "one" --> n_owner
-  n_access -. "of" .-> n_owner
-  n_access -. "of" .-> n_accountant
   n_customer -- "many invoices" --> n_invoice
   n_invoice -- "one buyer" --> n_customer
 ```

@@ -24,7 +24,7 @@ drawing.
 | In what order does somebody get what they came for, and what does the system do each time? | Sequence diagram of one scenario | `vademecum draw scenario NAME` |
 | Which scenarios make up a longer way through the product? | A strip: the scenarios of a journey side by side, each with its steps | `vademecum draw scenario JOURNEY` |
 | How does a thing live: what does it start as, what moves it, where can it get stuck? | State diagram | `vademecum draw states NAME` |
-| What exists, where does it live, whose is it, what does it have? | Map: places as boxes around their things, areas as boxes around their places | `vademecum draw map [AREA or PLACE]` |
+| What exists, where does it live, whose is it, what does it have? | Map: areas as boxes around what they define, where a thing lives and whose it is under its name | `vademecum draw map [AREA or PLACE]` |
 | Who may do what? | Not a diagram: a table, one row per action, one column per role | in `vademecum draw` |
 | Everything at once, for a reader who opens the project | One Markdown document with all of the above | `vademecum draw > vademecum/DIAGRAMS.md` |
 | Everything at once, or one name, for a person who wants to see it now | One HTML page with all of the above and the answers | `vademecum page [NAME]` |
@@ -71,13 +71,28 @@ state listed, a `starts_as` without a condition says where it does start.
 
 ### The map
 
-Places are boxes around the things that live in them (`in:`), areas are boxes around their places and around their
-things that live nowhere. A dotted arrow says whose a thing is (`of:`); a solid arrow says what an entity has
-(`one`, `many`), with the name of the link. Actors have round corners and list their roles.
+An area is a box around what it defines, wherever that lives: Campfire's `message` lives in a room, and stands in
+`conversation`, the area that defines it, not in `rooms`. What no area defines stands outside every box. Where
+a thing lives (`in:`) and whose it is (`of:`) are marks under its name, `in room` and `of user`, one for each name;
+no box and no arrow repeats them. A place is a node like any other, with the mark `place`. A solid arrow says what an
+entity has (`one`, `many`), with the name of the link; a dotted arrow says who belongs to a place (`accessed_by`).
+Actors have round corners and list their roles. In a sketch the marks stand beside the name:
+`membership — in room, of user`.
+
+The map of an area holds what the area defines, what lives in its places, what these things have, the things they live
+in and whose they are, each in the box of its own area: the map of `rooms` shows `message` in a box `conversation`.
+The map of a place does the same for the place and what lives in it. A thing counts under one place, the one that the
+first name in its `in:` leads to, and that place is drawn with it. A place inside a place is not on the map of the
+outer one, and a place that only a mark names, a second one of a thing or the one around a place, may not be drawn.
+
+The map runs across (`flowchart LR`) and every area runs down (`direction TB`). Mermaid sets what no arrow joins beside
+that way, so the areas stand one under another, and what an area defines stands in a row, or in two or three under a
+newer Mermaid: a map to scroll down, at a width a page can show. An arrow over the border of an area makes Mermaid
+pass over the direction of that area: its things then stand one under another.
 
 A map of a whole product is an overview, good for the first five minutes. For working on one chapter, draw the
-area: `vademecum draw map rooms`. A map with few arrows says something too: the spec names things without saying
-how they are tied together.
+area: `vademecum draw map rooms`. A map with few arrows and marks says something too: the spec names things without
+saying how they are tied together.
 
 ### Permissions: a table
 
@@ -192,12 +207,14 @@ bin/vademecum draw scenario ask_bot examples/campfire > ask_bot.mmd
 mmdc -i ask_bot.mmd -o ask_bot.svg
 ```
 
-Every diagram of both examples has been rendered this way (Mermaid 12.4) to check that the text is valid. A name or
-a sentence of a spec stands in a drawing as text and adds nothing to it, no line, link, markup, Markdown string,
-math, icon, directive or direction: `draw` writes what Mermaid would take as more than text (`<`, `>`, `#`, `;`, `"`,
-a backtick, the first of `%%` or `[[`, a letter of `direction LR` and its kin) as Mermaid's entity codes, sets
-a word joiner, which shows as nothing, inside `$$` and `fa:fa-NAME`, writes a line break as a space, and gives
-a name that is not a plain word an id of its own. A few texts still look otherwise than written
+Every diagram of both examples has been rendered this way (Mermaid 12.4) to check that the text is valid. A name or a
+sentence of a spec stands in a drawing as text and adds nothing to it, no line, link, markup, Markdown string, math,
+icon, directive or direction: `draw` writes what Mermaid would take as more than text (`<`, `>`, `#`, `;`, `"`, a
+backtick, the first of `%%` or `[[`, a letter of `direction LR` and its kin) as Mermaid's entity codes, sets a word
+joiner, which shows as nothing, inside `$$`, `fa:fa-NAME`, `\n` and Mermaid's own spelling of a code, writes a line
+break as a space, and gives a name that is not a plain word an id of its own. On the map the spaces inside a name,
+also inside a mark, are no-break ones: Mermaid wraps a long label at its spaces, and the end of a name (`… of buyer`)
+would stand on a row of its own like a mark. A few texts still look otherwise than written
 ([`status.md`](status.md#known-weaknesses)). The tests of this repository check every line of the text against what
 `draw` writes, on both examples and on specs that try; they do not run Mermaid.
 

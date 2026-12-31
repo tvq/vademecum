@@ -18,7 +18,7 @@ class DrawTest < Minitest::Test
   # of a line is the text of its label.
   STATEMENT = /\A\ {2,}(?:actor\ p_\w+\ as\ |participant\ p_\w+\ as\ |p_\w+->>p_\w+:\ |
                         Note\ (?:over|right\ of)\ p_\w+:\ |(?:s_\w+|any)\ -->\ s_\w+:\ |note\ right\ of\ s_\w+:\ ).*\z |
-               \A\ {2,}(?:subgraph\ [gna]_\w+\["[^"]*"\]|direction\ TB|end|[jg]_\w+\ -->\ [jg]_\w+|
+               \A\ {2,}(?:subgraph\ [ga]_\w+\["[^"]*"\]|direction\ TB|end|[jg]_\w+\ -->\ [jg]_\w+|
                         [jn]_\w+(?:\["[^"]*"\]|\(\["[^"]*"\]\))|n_\w+\ (?:--\ "[^"]*"\ -->|-\.\ "[^"]*"\ \.->)\ n_\w+|
                         state\ "[^"]*"\ as\ (?:s_\w+|any)|\[\*\]\ -->\ s_\w+)\z/x
   # A spec whose names and sentences try to end their line or their label and add a click, a link, a style, a
@@ -36,7 +36,8 @@ class DrawTest < Minitest::Test
     place :"stall\"]\r\n  style n_x fill:red", "a stall" do
       accessed_by :"buyer\n  click p_buyer href \"https://e.x/b\""
     end
-    define :"order;\u2028classDef x fill:red", "what was bought", in: :"stall\"]\r\n  style n_x fill:red" do
+    define :"order;\u2028classDef x fill:red", "what was bought", in: :"stall\"]\r\n  style n_x fill:red",
+           of: :"buyer\n  click p_buyer href \"https://e.x/b\"" do
       one :"payer\n  %%{init: {}}%%", "who pays", is: :"buyer\n  click p_buyer href \"https://e.x/b\""
       states "open\n  [*] --> s_x": "open", "</pre>": "paid", "lost\n  click s_x href \"https://e.x/n\"": "lost"
     end
@@ -73,10 +74,13 @@ class DrawTest < Minitest::Test
   SYNTAX = <<~'SPEC'
     product :shop, "a shop"
     actor :buyer, "somebody who buys"
+    actor :"direction TB", "an actor named as a direction"
     define :"`bold`", "a thing named as a Markdown string"
     define :"$$\\color{red}{\\Huge X}$$", "a thing named as math"
     define :"fa:fa-car", "a thing named as an icon"
     define :"a direction LR b", "a thing whose name holds a direction"
+    define :box, "a thing whose marks are all of these",
+           in: [:"`bold`", :"$$\\color{red}{\\Huge X}$$", :"fa:fa-car", :"a direction LR b"], of: :"direction TB"
     define :order, "what was bought" do
       states open: "open", paid: "paid", "go direction lr": "a direction", "x [[choice]]": "a choice"
     end
@@ -220,14 +224,121 @@ class DrawTest < Minitest::Test
     refute_includes drawn, "any --> s_issued"
   end
 
-  def test_the_map_puts_things_into_their_place_and_places_into_their_area
+  def test_the_map_puts_a_thing_into_the_area_that_defines_it
     whole = CAMPFIRE.draw(:map)
-    assert_match(/subgraph a_rooms\["rooms"\]\n\s+subgraph n_room\["room"\]\n\s+n_message\["message"\]/, whole)
-    assert_includes whole, %(n_membership -. "of" .-> n_user)
+    assert_equal %w[message mention attachment sound boost custom_emoji], boxes(whole)["conversation"]
+    assert_equal %w[room membership], boxes(whole)["rooms"]
+    assert_includes whole, %(n_room["room<br/>place"])
     rooms = CAMPFIRE.draw(:map, :rooms)
-    assert_includes rooms, %(n_message["message"]), "a thing of another area that lives in a place of this one"
-    refute_includes rooms, "n_query"
+    assert_equal({ "conversation" => %w[message boost], "rooms" => %w[room membership] }, boxes(rooms),
+                 "a thing of another area that lives in a place of this one, in the box of its own area")
     assert_includes BOOKS.last.draw(:map), %(n_invoice -- "one buyer" --> n_customer)
+  end
+
+  def test_where_a_thing_lives_and_whose_it_is_stand_under_its_name
+    whole = CAMPFIRE.draw(:map)
+    ["message<br/>in room", "boost<br/>in message", "membership<br/>in room<br/>of user", "session<br/>of user"]
+      .each { assert_includes whole, %(["#{it}"]) }
+    assert_equal ['  n_account -- "one" --> n_join_code'], whole.lines(chomp: true).grep(/-->|\.->/)
+    assert_includes BOOKS.last.draw(:map), %(n_access["access<br/>in company<br/>of owner<br/>of accountant"])
+    refute_match(/"(?:in|of)"/, every_drawing(BOOKS.last).join, "no arrow for in: or of:")
+  end
+
+  # A place in a place, a list of homes and a name written twice; what is let into a place still belongs by an arrow.
+  def test_every_home_is_a_mark_once
+    map = tiny(<<~SPEC).draw(:map)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      place :store, "a store" do
+        accessed_by :buyer
+      end
+      place :shelf, "a shelf", in: :store do
+        accessed_by :buyer
+      end
+      define :jar, "a jar", in: [:shelf, :store, :shelf], of: [:buyer, :buyer]
+    SPEC
+    assert_includes map, %(n_shelf["shelf<br/>place<br/>in store"])
+    assert_includes map, %(n_jar["jar<br/>in shelf<br/>in store<br/>of buyer"])
+    assert_equal ['  n_buyer -. "belongs" .-> n_store', '  n_buyer -. "belongs" .-> n_shelf'],
+                 map.lines(chomp: true).grep(/-->|\.->/)
+  end
+
+  # Boxes that no arrow joins stand one under another when the map runs across, and what is in them side by side when
+  # they run down. A name or a sentence with a direction in it, on a line of its own too, changes neither.
+  def test_a_map_runs_across_and_an_area_down
+    hostile = tiny(<<~'SPEC', <<~'AREA')
+      product :shop, "a shop"
+      actor :"buyer\n    direction RL", "somebody who buys"
+      define :"cup\n    direction BT\n", "a cup, direction RL", of: :"buyer\n    direction RL"
+    SPEC
+      area :"till\n    direction TB\n", "where orders are paid\ndirection BT"
+      define :"order\n    direction TB", "what was bought", in: :"cup\n    direction BT\n",
+             of: :"buyer\n    direction RL"
+    AREA
+    { CAMPFIRE => 7, BOOKS.last => 0, hostile => 1 }.each do |book, areas|
+      rows = book.draw(:map).lines(chomp: true)
+      assert_equal "flowchart LR", rows.first
+      assert_equal ["    direction TB"] * areas, rows.grep(DIRECTION), "one direction for each area, and no other"
+      assert_inert rows.join("\n")
+    end
+  end
+
+  # Whose a thing is and what it lives in are on the map of its area too, though no arrow leads there.
+  def test_the_things_named_by_a_mark_are_drawn
+    assert_equal %w[session sign_in_link user], nodes(CAMPFIRE.draw(:map, :identity))
+    assert_equal %w[boost membership message room user], nodes(CAMPFIRE.draw(:map, :room))
+  end
+
+  # A thing in a thing of another area, itself in a place of a third: the map of the first area draws all three.
+  def test_what_a_thing_lives_in_is_drawn_up_to_its_place
+    book = Dir.mktmpdir("vademecum-draw") do |dir|
+      { "main" => %(product :shop, "a shop"\nactor :buyer, "somebody who buys"),
+        "labels" => %(area :labels, "what is written"\ndefine :tag, "a tag", in: :parcel),
+        "packing" => %(area :packing, "what is sent"\ndefine :parcel, "a parcel", in: :yard),
+        "depot" => %(area :depot, "where it waits"\nplace :yard, "a yard" do\n  accessed_by :buyer\nend) }
+        .each { |name, source| File.write(File.join(dir, "#{name}.rb"), "#{source}\n") }
+      Vademecum.load(dir)
+    end
+    assert_equal({ "labels" => %w[tag], "packing" => %w[parcel], "depot" => %w[yard] }, boxes(book.draw(:map, :labels)))
+    assert_equal %w[parcel tag yard], nodes(book.draw(:map, :labels))
+  end
+
+  # The guide says so: a thing counts under the place its first in: leads to, a place inside a place is not on the map
+  # of the outer one, and a place that only a mark names is not drawn.
+  def test_a_thing_counts_under_its_first_place
+    book = tiny(<<~SPEC)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      place :store, "a store" do
+        accessed_by :buyer
+      end
+      place :shelf, "a shelf", in: :store do
+        accessed_by :buyer
+      end
+      define :jar, "a jar", in: [:shelf, :store]
+      define :till, "a till", in: :store
+    SPEC
+    assert_equal %w[jar shelf], nodes(book.draw(:map, :shelf))
+    assert_includes book.draw(:map, :shelf), %(n_jar["jar<br/>in shelf<br/>in store"])
+    assert_equal %w[store till], nodes(book.draw(:map, :store))
+  end
+
+  # An area says what it defines, also when all of it lives in a place of another area.
+  def test_an_area_whose_things_all_live_elsewhere_keeps_its_box
+    book = tiny(<<~SPEC, <<~AREA)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      place :store, "a store" do
+        accessed_by :buyer
+      end
+    SPEC
+      area :till, "where orders are paid"
+      define :order, "what was bought", in: :store
+      define :receipt, "what the buyer takes home", in: :order
+    AREA
+    assert_equal({ "till" => %w[order receipt] }, boxes(book.draw(:map)))
+    assert_equal({ "till" => %w[order receipt] }, boxes(book.draw(:map, :store)))
+    assert_match(/^  n_store\["store<br\/>place"\]$/, book.draw(:map), "a place of no area stands outside every box")
   end
 
   def test_the_album_holds_every_drawing
@@ -328,13 +439,13 @@ class DrawTest < Minitest::Test
     drawn = every_drawing(book)
     assert_equal 7, drawn.size, "the map, of the area and of the place, two scenarios, the journey, the life"
     drawn.each { assert_inert it }
-    all = drawn.join("\n")
+    all = spaced(drawn.join("\n"))
     ["#lt;a href=https://e.x/s#gt;", "#lt;b#gt;now#lt;/b#gt;", "#37;%{init:", "#lt;/pre#gt;", "pay link p_x: Home",
      "as post   link p_shop: Home", "… and 1 more: about pay   link p_x: Home",
-     %(["zone#lt;i#gt;   click a_z href)]
+     %(["zone#lt;i#gt;   click a_z href), "<br/>in stall#quot;]   style n_x fill:red<br/>of buyer   click p_buyer href"]
       .each { assert_includes all, it, "a name or a sentence stands as text" }
     assert_match(/^  note right of s__\h+: nothing leads here$/, all)
-    drawn_once = drawn.first.scan(/^ +(?:subgraph )?(n_\w+)[\[(]/).flatten
+    drawn_once = drawn.first.scan(/^ +(n_\w+)[\[(]/).flatten
     assert_equal book.lines(:actor, :place, :define).size, drawn_once.uniq.size, "one id for each name on the map"
   end
 
@@ -342,11 +453,65 @@ class DrawTest < Minitest::Test
     drawn = every_drawing(tiny(SYNTAX))
     assert_equal 5, drawn.size, "the map, two scenarios, the journey, the life"
     drawn.each { assert_inert it }
-    all = drawn.join("\n")
+    all = spaced(drawn.join("\n"))
     ["#96;bold#96;", "#96;fast#96; $#8288;$\\Huge", "fa:#8288;fa-bolt", "$#8288;$\\color{red}{\\Huge X}$#8288;$",
      "fa:#8288;fa-car", "a directio#110; LR b", "go directio#110; lr", "turn directio#110; RL", "x #91;[choice]]",
-     "directio#110; TB, and", "DIRECTIO#78; BT", "to look, directio#110; RL"]
+     "directio#110; TB, and", "DIRECTIO#78; BT", "to look, directio#110; RL",
+     '["box<br/>in #96;bold#96;<br/>in $#8288;$\color{red}{\Huge X}$#8288;$<br/>in fa:#8288;fa-car' \
+     '<br/>in a directio#110; LR b<br/>of directio#110; TB"]']
       .each { assert_includes all, it, "a name or a sentence stands as text" }
+  end
+
+  # Mermaid breaks a label at a backslash and an n, also one written as a code when the label has a row of its own
+  # already, and at its own spelling of the code of a line break: a name with either would forge a mark.
+  def test_no_name_or_sentence_forges_a_row_of_a_label
+    drawn = every_drawing(tiny(<<~'SPEC', <<~'AREA'))
+      product :'shop\nof buyer', "a shop"
+      actor :'buyer\nplace', "somebody who buys" do
+        role :'vip\nin cup', "a buyer who comes often"
+      end
+      define :'cup\nof buyer\nplace', "a cup"
+      define :"mug\ufb02\u00b0\u00b010\u00b6\u00dfof buyer", "a mug"
+      define :jar, "a jar", in: [:'cup\nof buyer\nplace', :"mug\ufb02\u00b0\u00b010\u00b6\u00dfof buyer"],
+             of: :'buyer\nplace' do
+        one :'lid\nof buyer', "who made it", is: :'buyer\nplace'
+        states :'open\\\\nnow', :shut
+      end
+      action :'close\nit', 'to close\nit', changes: :jar, from: :'open\\\\nnow', to: :shut, by: :'buyer\nplace'
+      scenario :'look\nup', :'buyer\nplace', 'to look\nup' do
+        step :'buyer\nplace', :'close\nit'
+        step :'buyer\nplace', 'walks\naway'
+      end
+      journey :'visit\nit', :'buyer\nplace', "to come", through: [:'look\nup']
+    SPEC
+      area :'shelf\nof buyer', "an area"
+      define :tin, "a tin"
+    AREA
+    drawn.each { assert_inert it }
+    all = spaced(drawn.join("\n"))
+    ['["cup#92;#8288;nof buyer#92;#8288;nplace"]', '(["buyer#92;#8288;nplace<br/>as vip#92;#8288;nin cup"])',
+     '["jar<br/>in cup#92;#8288;nof buyer#92;#8288;nplace<br/>in mug' + "\ufb02#8288;\u00b0\u00b010",
+     '-- "one lid#92;#8288;nof buyer" -->', '["shelf#92;#8288;nof buyer"]', 'state "open\\#92;#8288;nnow"',
+     "walks#92;#8288;naway", "to close#92;#8288;nit"]
+      .each { assert_includes all, it, "a name or a sentence stands as text" }
+  end
+
+  # Mermaid wraps a long label at its spaces: a name that wrapped before "of buyer" would show a row like a mark.
+  def test_no_name_on_the_map_wraps_into_a_row_that_reads_as_a_mark
+    map = tiny(<<~'SPEC').draw(:map)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys" do
+        role :"regular\tof the shop", "who comes often"
+      end
+      define :"a_name_of_some_length_here of buyer", "a thing"
+      define :"wide\u2003direction LR\u200bof\nbuyer", "a thing with other spaces"
+      define :jar, "a jar", in: :"a_name_of_some_length_here of buyer", of: :buyer
+    SPEC
+    assert_inert map
+    ["a_name_of_some_length_here~of~buyer", "wide~directio#110;~LR~of~buyer", "buyer<br/>as regular~of~the~shop",
+     "jar<br/>in a_name_of_some_length_here~of~buyer<br/>of buyer"]
+      .each { assert_includes map, %("#{it.tr("~", "\u00a0")}"), "one row for each name, and one for each mark" }
+    BOOKS.each { refute_includes it.draw, "\u00a0", "no space of another kind where no name holds one" }
   end
 
   def test_a_name_the_spec_does_not_know
@@ -360,13 +525,31 @@ class DrawTest < Minitest::Test
     def assert_inert(text)
       text.lines(chomp: true).drop(1).each do |line|
         assert_match STATEMENT, line, "no line of a name or a sentence's own"
-        refute_match DIRECTION, line, "no direction of a name or a sentence" unless line == "    direction TB"
+      end
+      # The one direction there may be is the first line of a box: an area of a map or a scenario of a journey.
+      text.lines(chomp: true).each_cons(2) do |above, line|
+        next assert_equal("    direction TB", line) if above.match?(/\A  subgraph [ag]_/)
+
+        refute_match DIRECTION, line, "no direction of a name or a sentence"
       end
       refute_match(/[<>]/, text.gsub(%r{<br/>|->>|-->|\.->}, ""), "no markup")
       refute_match(/%%|\$\$|\[\[|`|fa[bklrs]?:fa-|\r/, text, "no directive, math, choice, Markdown string or icon")
       refute_match(/[#;]/, text.gsub(/#(?:35|59|quot|lt|gt|\d+);/, ""), "no label ended early")
       decoded = text.gsub(/#(\d+);/) { $1.to_i.chr(Encoding::UTF_8) }
       refute_match(/\$\$|fa[bklrs]?:fa-/, decoded, "no math and no icon once Mermaid has decoded its codes")
+      refute_match(/\\n|\ufb02\u00b0/, decoded, "no row of a label but draw's own, once decoded too")
+    end
+
+    # A drawing with plain spaces, for the no-break ones of the names on a map.
+    def spaced(drawn) = drawn.tr("\u00a0", " ")
+
+    # The names of what a map draws, sorted.
+    def nodes(map) = map.scan(/^ +n_(\w+)[\[(]/).flatten.sort
+
+    # The boxes of a map, { area => names of the things in it }, in the order drawn.
+    def boxes(map)
+      map.scan(/^  subgraph a_(\w+)\[.*?\n(.*?)^  end$/m)
+         .to_h { |area, body| [area, body.scan(/^    n_(\w+)/).flatten] }
     end
 
     def tiny(source, area = nil)

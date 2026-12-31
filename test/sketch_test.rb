@@ -147,14 +147,12 @@ class SketchTest < Minitest::Test
         ┄┄belongs┄┄▶ store
         ┄┄belongs┄┄▶ desk
       store (place)
-        order
-          ┄┄of┄┄▶ buyer
-          ──one──▶ basket
-        basket
+      order — in store, of buyer
+        ──one──▶ basket
+      basket — in store
       care (area)
         desk (place)
-          complaint
-            ┄┄of┄┄▶ buyer
+        complaint — in desk, of buyer
     TEXT
   end
 
@@ -166,14 +164,49 @@ class SketchTest < Minitest::Test
       buyer (actor)
       care (area)
         desk (place)
-          complaint
-            ┄┄of┄┄▶ buyer
+        complaint — in desk, of buyer
       seller ┄┄belongs┄┄▶ desk
     TEXT
     assert_equal "not stated: nothing lives in :promotion", book.sketch(:map, :promotion)
     empty = tiny("main.rb" => %(product :shop, "a shop"\n))
     assert_equal "not stated: nothing lives in :shop", empty.sketch(:map)
     assert_includes empty.sketch, "\nnot stated: the spec has no action\n"
+  end
+
+  # What does not fit beside a name goes on deeper than the names and the ties, so that it is not read as one.
+  def test_marks_that_do_not_fit_go_on_below
+    lets  = " do\n  accessed_by :buyer\nend"
+    rooms = (1..5).map { "a_room_with_a_long_name_#{it}" }
+    book  = tiny("main.rb" => <<~SPEC)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      place :shelf, "a shelf", in: :#{rooms.first}#{lets}
+      #{rooms.map { "place :#{it}, \"a room\"#{lets}" }.join("\n")}
+      define :jar, "a jar", in: %i[#{rooms.join(" ")}], of: :buyer
+    SPEC
+    rows = book.sketch(:map).lines(chomp: true)
+    assert_includes rows, "shelf (place) — in a_room_with_a_long_name_1"
+    assert_equal ["jar — in a_room_with_a_long_name_1, in a_room_with_a_long_name_2, in a_room_with_a_long_name_3,",
+                  "    in a_room_with_a_long_name_4, in a_room_with_a_long_name_5, of buyer"], rows.last(2)
+  end
+
+  # A row ends between two marks, never inside one, unless that one alone is longer than a row.
+  def test_a_mark_is_split_only_when_no_row_holds_it
+    long = ["a"] * 50 * " "   # 99 characters
+    book = tiny("main.rb" => <<~SPEC)
+      product :shop, "a shop"
+      actor :"buyer of the whole shop", "somebody who buys"
+      define :box, "a box"
+      define :"#{long}", "a thing with a long name"
+      define :"#{long[0, 91]}", "a thing with a name that just fits"
+      define :jar, "a jar", in: [:box, :"#{long[0, 91]}"], of: :"buyer of the whole shop"
+      define :lid, "a lid", in: :"#{long}", of: :"buyer of the whole shop"
+    SPEC
+    rows = book.sketch(:map).lines(chomp: true)
+    jar  = rows.index { it.start_with?("jar") }
+    assert_equal ["jar — in box,", "    in #{long[0, 91]},", "    of buyer of the whole shop"], rows[jar, 3]
+    assert_equal ["lid — in#{" a" * 46}", "    a a a a, of buyer of the whole shop"], rows[jar + 3, 2]
+    assert_operator rows.map(&:size).max, :<=, 100
   end
 
   # Text too long for its row goes on under its own start; a chain of moves goes on from a new row.
@@ -332,10 +365,11 @@ class SketchTest < Minitest::Test
             actions = book.names(:action)
             [[[*drawn.scan("```mermaid"), "the table, drawn without a fence"], drawn.scan(/^\| [^|]* \| `\w+` \|/)],
              [rows.grep(/\A── /), rows.select { |row| actions.any? { row.start_with?("  #{it} ") } }]]
-          in [:map, *]                                           # entities, places, areas, ties
-            [[drawn.scan(/^\s+n_\w+\(?\["/), drawn.scan("subgraph n_"), drawn.scan("subgraph a_"),
-              drawn.scan(/ (?:-->|\.->) /)],
-             [rows.grep_v(/▶|\((?:place|area)\)\z/), rows.grep(/\(place\)\z/), rows.grep(/\(area\)\z/), rows.grep(/▶/)]]
+          in [:map, *]                                           # entities, places, areas, ties, marks in and of
+            [[drawn.scan(/^\s+n_\w+\(?\["/), drawn.scan(/^\s+n_\w+\["[^"]*?<br\/>place\b/), drawn.scan("subgraph a_"),
+              drawn.scan(/ (?:-->|\.->) /), drawn.scan(/<br\/>(?:in|of) /)],
+             [rows.grep_v(/▶|\(area\)\z/), rows.grep(/\(place\)/), rows.grep(/\(area\)\z/), rows.grep(/▶/),
+              text.scan(/(?: —|,) (?:in|of) /)]]
           end
         assert_equal mermaid.map(&:size), sketched.map(&:size), "#{example} #{what}"
       end
