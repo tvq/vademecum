@@ -300,6 +300,12 @@ class NegativeControlsTest < Minitest::Test
     ["step without an action and a sentence", :campfire, "setup.rb",
      "step :operator, \"starts the installation on a server\"", "step :operator",
      ["a step needs an action or a sentence"]],
+    ["step: the sentence before the action", :campfire, "conversation.rb", "step :member, :add_boost",
+     "step :member, \"likes it\", :add_boost",
+     ["the action stands before the sentence: step :member, :add_boost, \"likes it\""]],
+    ["effect with a name after the sentence", :campfire, "conversation.rb", "effect \"disappears at once for everyone " \
+     "who has the room open\"", "effect \"disappears at once\", :boost",
+     ["effect takes one sentence and options, not also :boost"]],
     ["step: a list of actors", :campfire, "setup.rb", "step :operator, \"starts the installation on a server\"",
      "step [:operator, :administrator], \"starts the installation on a server\"",
      ["a step names one actor or role and one action, not a list; write one step for each"]],
@@ -675,6 +681,39 @@ class NegativeControlsTest < Minitest::Test
         end
         fine.each { assert loads(shop + format(statement, "#{option}: #{it}")), statement }
       end
+    end
+  end
+
+  # A word that takes any number of values by position would drop one that is extra or in the wrong place.
+  def test_no_value_given_by_position_is_dropped
+    step = "scenario :x, :clerk, \"x\" do\n  step %s\nend\n"
+    { ':clerk, "looks", :sell' => 'the action stands before the sentence: step :clerk, :sell, "looks"',
+      ':clerk, :sell, "sells", "gladly"' =>
+        'step takes :who, :action, "sentence" or :who, "sentence", not :clerk, :sell, "sells", "gladly"',
+      ':clerk, :sell, :sale'  => 'step takes :who, :action, "sentence" or :who, "sentence", not :clerk, :sell, :sale',
+      ":clerk, :sell, 5"      => 'step takes :who, :action, "sentence" or :who, "sentence", not :clerk, :sell, 5',
+      ':clerk, :sell, ""'     => 'step takes :who, :action, "sentence" or :who, "sentence", not :clerk, :sell, ""',
+      ":clerk, :sell, nil"    => 'step takes :who, :action, "sentence" or :who, "sentence", not :clerk, :sell, nil',
+      ':clerk, 5, "looks"'    => 'step takes :who, :action, "sentence" or :who, "sentence", not :clerk, 5, "looks"',
+      ':clerk, "looks", "on"' => 'step takes :who, :action, "sentence" or :who, "sentence", not :clerk, "looks", "on"',
+      'nil, "looks"'          => 'step takes :who, :action, "sentence" or :who, "sentence", not nil, "looks"'
+    }.each { |written, said| assert_equal ["s.rb:12: #{said}"], mistakes(SHOP + format(step, written)), written }
+    [":clerk, :sell", ':clerk, :sell, "sells"', ':clerk, "looks"'].each { assert loads(SHOP + format(step, it)), it }
+
+    inside = "action :x, \"x\", on: :sale, by: :clerk do\n  effect %s\nend\n"
+    { '"it is done", :sale' => ":sale", '"it is done", "at once"' => '"at once"', '"it is done", 5, nil' => "5, nil",
+      '5, "it is done"' => "5" }
+      .each do |written, extra|
+      said = "s.rb:12: effect takes one sentence and options, not also #{extra}"
+      assert_equal [said], mistakes(SHOP + format(inside, written)), written
+    end
+    Dir.mktmpdir("vademecum-control") do |dir|
+      File.write(File.join(dir, "main.rb"), SHOP)
+      File.write(File.join(dir, "more.rb"), %(area :more, "more"\neffect :sell, "it is told", :sale\n))
+      error = assert_raises(Vademecum::Error) { Vademecum.load(dir) }
+      assert_equal "more.rb:2: effect takes one sentence and options, not also :sale", error.message
+      File.write(File.join(dir, "more.rb"), %(area :more, "more"\neffect :sell, "it is told"\n))
+      assert Vademecum.load(dir)
     end
   end
 

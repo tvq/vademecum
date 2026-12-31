@@ -557,7 +557,12 @@ module Vademecum
         found   = line.within ? [] : ref(line, line.name, :doing)
         return found + ["#{line.at}: effect needs a sentence"] if line.text.to_s.empty?
         return found if found.any?
+
+        before, after = line.args.take_while { !it.is_a?(String) }, line.args.drop_while { !it.is_a?(String) }.drop(1)
+        extra = before.drop(line.name ? 1 : 0) + after
         return ["#{line.at}: effect in a block does not repeat the name of the action"] if line.within && line.name
+        return ["#{line.at}: effect takes one sentence and options, not also " \
+                "#{extra.map { Vademecum.literal(it) }.join(", ")}"] unless extra.empty?
         return ["#{line.at}: write an effect of an action or event from the same file in its block (:#{line.name}, " \
                 "#{subject.at})"] if !line.within && subject.file == line.file
 
@@ -582,6 +587,8 @@ module Vademecum
         who, action = line.args
         return ["#{line.at}: a step names one actor or role and one action, not a list; write one step for each"] if
           who.is_a?(Array) || action.is_a?(Array)
+        found = misplaced(line)
+        return found if found.any?
 
         found = ref(line, who, :who)
         return found + outside(line) unless action.is_a?(Symbol)
@@ -596,6 +603,19 @@ module Vademecum
                  "action" if
           line.opts.key?(:if) && line.opts[:if].nil?
         found + value(line, line.opts[:if], thing_of(intro(action)), VALUES)
+      end
+
+      # A step takes three forms, and anything else would be dropped without a word. What is missing, and who takes it,
+      # is said by the checks that ask for it.
+      def misplaced(line)
+        said = line.args.map { Vademecum.literal(it) }
+        case line.args
+        in [] | [_] | [_, ""] | [Symbol, Symbol | String] then []
+        in [Symbol, Symbol, String => sentence] unless sentence.empty? then []
+        in [_, String, Symbol]
+          ["#{line.at}: the action stands before the sentence: step #{said.values_at(0, 2, 1).join(", ")}"]
+        else ["#{line.at}: step takes :who, :action, \"sentence\" or :who, \"sentence\", not #{said.join(", ")}"]
+        end
       end
 
       # A step outside the system is its sentence: it has no action, so nothing that if: could be about.
