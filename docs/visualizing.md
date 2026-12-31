@@ -84,11 +84,13 @@ An area is a box around what it defines, wherever that lives: Campfire's `messag
 a thing lives (`in:`) and whose it is (`of:`) are marks under its name, `in room` and `of user`, one for each name;
 no box and no arrow repeats them. A place is a node like any other, with the mark `place`. A solid arrow says what an
 entity has (`one`, `many`), with the name of the link; a dotted arrow says who belongs to a place (`accessed_by`).
-Actors have round corners and list their roles. In a sketch the marks stand beside the name:
-`membership — in room, of user`.
+Actors have round corners and list their roles. A role that belongs to a place without a thing of its own
+(`accessed_by` without `through:`) stands there by its name, with round corners too. In a sketch the marks stand beside
+the name: `membership — in room, of user`.
 
 The map of an area holds what the area defines, what lives in its places, what these things have, the things they live
 in and whose they are, each in the box of its own area: the map of `rooms` shows `message` in a box `conversation`.
+Whoever belongs to a place by a dotted arrow is drawn with it; a sketch says that tie in a row with their name.
 The map of a place does the same for the place and what lives in it. A thing counts under one place, the one that its
 `in:` leads to, and that place is drawn with it. A place inside a place is not on the map of the outer one, and
 a place that only a mark names, the one around a place, may not be drawn.

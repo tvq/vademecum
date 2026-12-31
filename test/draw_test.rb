@@ -34,7 +34,7 @@ class DrawTest < Minitest::Test
     define :a_b, "a word that the name before it is nearly"
     define :x612062, "a word that holds the bytes of a name in hex"
     place :"stall\"]\r\n  style n_x fill:red", "a stall" do
-      accessed_by :"buyer\n  click p_buyer href \"https://e.x/b\""
+      accessed_by :"buyer\n  click p_buyer href \"https://e.x/b\"", :"vip<b>\"]\n  style n_x fill:red"
     end
     define :"order;\u2028classDef x fill:red", "what was bought", in: :"stall\"]\r\n  style n_x fill:red",
            of: :"buyer\n  click p_buyer href \"https://e.x/b\"" do
@@ -362,6 +362,66 @@ class DrawTest < Minitest::Test
     refute_match(/"(?:in|of)"/, every_drawing(BOOKS.last).join, "no arrow for in: or of:")
   end
 
+  # Whoever belongs to a place is drawn under their name also where nothing else brings them onto the map: an actor as
+  # on every map, in the box of the area that defines it, and a role, which has no node of its own elsewhere, by its
+  # name.
+  def test_whoever_belongs_to_a_place_is_drawn_under_their_name
+    book = tiny(<<~SPEC, <<~AREA)
+      product :shop, "a shop"
+      actor :buyer, "a buyer"
+      place :store, "a store" do
+        accessed_by :buyer, :clerk
+      end
+    SPEC
+      area :staff, "who works here"
+      actor :seller, "a seller" do
+        role :clerk, "a seller at the counter"
+        role :packer, "a seller who packs"
+      end
+      place :office, "an office" do
+        accessed_by :seller, :buyer
+      end
+    AREA
+    assert_equal <<~TEXT.chomp, book.draw(:map, :store)
+      flowchart LR
+        n_store["store<br/>place"]
+        n_buyer(["buyer"])
+        subgraph a_staff["staff"]
+          direction TB
+          n_clerk(["clerk"])
+        end
+        n_buyer -. "belongs" .-> n_store
+        n_clerk -. "belongs" .-> n_store
+    TEXT
+    assert_equal ["buyer ┄┄belongs┄┄▶ store", "clerk ┄┄belongs┄┄▶ store"],
+                 book.sketch(:map, :store).lines(chomp: true).last(2)
+    assert_equal({ "staff" => %w[office seller] }, boxes(book.draw(:map, :office)))
+    assert_includes book.draw(:map, :office), '  n_seller(["seller<br/>as clerk, packer"])'
+    assert_equal({ "staff" => %w[seller office clerk] }, boxes(book.draw(:map)), "a role on the whole map")
+    assert_equal %w[buyer clerk office seller store], nodes(book.draw(:map)), "each once"
+  end
+
+  # An arrow or a note that names what no line of the drawing introduces makes Mermaid draw its id, which is no name of
+  # the spec: n_buyer in place of buyer.
+  def test_every_id_a_drawing_uses_is_introduced_under_a_name
+    books = [*BOOKS, tiny(*INJECT.values_at("main.rb", "zone.rb")), tiny(SYNTAX)]
+    books.flat_map { every_drawing(it) }.each do |drawn|
+      rows  = drawn.lines(chomp: true).drop(1)
+      named = rows.filter_map do
+        it[/\A +(?:actor|participant|subgraph|state "[^"]*" as) (\w+)/, 1] || it[/\A +([jn]_\w+)[\[(]/, 1]
+      end
+      used  = rows.flat_map do
+        case it
+        when /\A +(\w+)(?:->>| --> | (?:--|-\.) "[^"]*" (?:-->|\.->) )(\w+)/ then [$1, $2]
+        when /\A +(?:Note (?:over|right of)|note right of|\[\*\] -->) (\w+)/ then [$1]
+        else []
+        end
+      end
+      assert_empty used.uniq - named, drawn
+      assert_equal named.uniq, named, "introduced once"
+    end
+  end
+
   # A place in a place, a thing in one, a list of owners and a name written twice; what is let into a place still
   # belongs by an arrow.
   def test_every_home_and_owner_is_a_mark_once
@@ -438,9 +498,9 @@ class DrawTest < Minitest::Test
       define :jar, "a jar", in: :shelf
       define :till, "a till", in: :store
     SPEC
-    assert_equal %w[jar shelf], nodes(book.draw(:map, :shelf))
+    assert_equal %w[buyer jar shelf], nodes(book.draw(:map, :shelf)), "the buyer belongs to it"
     assert_includes book.draw(:map, :shelf), %(n_shelf["shelf<br/>place<br/>in store"])
-    assert_equal %w[store till], nodes(book.draw(:map, :store))
+    assert_equal %w[buyer store till], nodes(book.draw(:map, :store))
   end
 
   # An area says what it defines, also when all of it lives in a place of another area.
@@ -715,7 +775,7 @@ class DrawTest < Minitest::Test
       .each { assert_includes all, it, "a name or a sentence stands as text" }
     assert_match(/^  note right of s__\h+: nothing leads here$/, all)
     drawn_once = drawn.first.scan(/^ +(n_\w+)[\[(]/).flatten
-    assert_equal book.lines(:actor, :place, :define).size, drawn_once.uniq.size, "one id for each name on the map"
+    assert_equal book.lines(:actor, :role, :place, :define).size, drawn_once.uniq.size, "one id for each name"
   end
 
   def test_mermaids_own_syntaxes_of_a_label_stand_as_written

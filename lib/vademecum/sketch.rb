@@ -147,8 +147,8 @@ module Vademecum
       def state_called(state) = state ? state.to_s : "any state"   # nil: the box of the drawing for any state
 
       # What lives where, as an indented tree: an area holds what it defines. Beside each entity, what it lives in
-      # and whose it is; under it, the ties that leave it: ──▶ what it has, ┄┄▶ what it belongs to; a tie from an
-      # entity that is not drawn stands last, with its name.
+      # and whose it is; under it, the ties that leave it: ──▶ what it has, ┄┄▶ what it belongs to; the tie of whoever
+      # has no row here (a role, or an actor of whom the map says nothing else) stands last, with their name.
       def tree(scope)
         map   = chart_of(scope)
         drawn = map.areas.flat_map(&:last).map(&:name)

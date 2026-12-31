@@ -226,10 +226,14 @@ module Vademecum
 
       # The map runs across and an area down: what no arrow joins, Mermaid sets beside that way, so the areas stand one
       # under another and what an area defines in a row. A row of areas would be too wide for the page to be read.
+      # Whoever belongs to a place and is not on the map otherwise is drawn too, as a tie needs both its ends: without
+      # a node Mermaid would show the id.
       def chart(scope = nil)
-        map = chart_of(scope)
+        map    = chart_of(scope)
+        drawn  = map.areas.flat_map(&:last)
+        let_in = map.ties.map { |from, *| intro(from) }.uniq - drawn
         ["flowchart LR",
-         *map.areas.flat_map do |area, found|
+         *[*drawn, *let_in].group_by(&:area).flat_map do |area, found|
            body = found.map { node(it) }
            next body unless area
 
@@ -240,13 +244,15 @@ module Vademecum
          end].join("\n")
       end
 
-      # An entity on the map: its name and, each on a row of its own, that it is a place, its roles and its marks.
+      # An entity on the map: its name and, each on a row of its own, that it is a place, its roles and its marks. A role
+      # that belongs to a place stands there by its name alone, with the round corners of whoever acts.
       # The space after the word of a mark (in, of) is an ordinary one, so only a name with a space holds any other.
       def node(line)
         played = line.word == :actor ? roles(line.name).map { unbroken(it) } : []
         label  = [unbroken(line.name), *("place" if line.word == :place), *("as #{played.join(", ")}" if played.any?),
                   *marks(line).map { unbroken(it).sub("\u00a0", " ") }].join("<br/>")
-        "  n_#{ident(line.name)}#{line.word == :actor ? %((["#{label}"])) : %(["#{label}"])}"
+        shape  = %i[actor role].include?(line.word) ? %((["#{label}"])) : %(["#{label}"])
+        "  n_#{ident(line.name)}#{shape}"
       end
 
       def matrix
