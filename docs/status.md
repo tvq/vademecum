@@ -138,7 +138,7 @@ This is an early version. The vocabulary has gone through four rounds and may st
   what follows then stands on a row of its own, like a mark. The sketch has no such rows. Mermaid draws no picture of
   a text over 50,000 characters and shows a notice instead, and the page then hides the sketch: a map of some 250
   things with names that are not plain words reaches it, as such a name makes a longer id. Campfire's longest drawing
-  has about 2,200 characters.
+  has about 2,300 characters.
 - In the drawn document an effect listed under a drawing stands as written, and an address in it is no link:
   seen in two Markdown renderers, marked and md4c. On GitHub it was not checked, neither that nor what GitHub alone
   reads as more than text (`$x$` as math, `:name:` as an emoji, `@name`).
