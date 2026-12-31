@@ -509,9 +509,9 @@ class SketchTest < Minitest::Test
 
   # The names a sketch sets beside its texts, not in them: the actors over the columns or at the start of a row, the
   # system and its services, an area, a state, an action on an arrow, the columns and rows of who may do what, and the
-  # headings. A break in one is a space from the loader on. What the loader leaves in a name, a sketch shows as one
-  # space too: a tab or another control character, and spaces that stand together, which would read as the end of
-  # a column. None of them moves a column.
+  # headings. A break in one is a space from the loader on, which refuses a tab or another control character in a name.
+  # Spaces that stand together, which it leaves there, would read as the end of a column: a sketch shows them as one.
+  # None of them moves a column.
   def test_every_break_and_every_run_of_spaces_in_a_name_is_one_space_in_a_sketch
     main = <<~'SPEC'
       product :"the@shop", "a shop"
