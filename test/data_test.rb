@@ -847,6 +847,18 @@ class DataTest < Minitest::Test
     assert_equal({ ruby: "#<BasicObject>" }, Plain.value(BasicObject.new))
   end
 
+  # Whichever way an object refuses, also one that is no StandardError, or that would end the program without a word.
+  def test_an_object_that_refuses_to_show_itself_is_its_class
+    ['raise("no")', "raise(NotImplementedError)", "raise(LoadError)", "exit", "abort", "inspect"].each do |refusal|
+      made = begin
+        shop("setting :rate, \"what a day costs\", default: Class.new { def inspect = #{refusal} }.new\n")
+      rescue SystemExit, ScriptError => error
+        flunk "#{refusal}: #{error.class}"
+      end
+      assert_equal({ "ruby" => "#<#<Class>>" }, made["settings"].first["default"], refusal)
+    end
+  end
+
   def test_a_value_that_holds_itself_or_is_too_deep_stops_at_a_tag
     itself = [1].tap { it << it }
     around = { a: 1 }.tap { it[:b] = [it] }
