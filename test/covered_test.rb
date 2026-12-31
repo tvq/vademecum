@@ -701,6 +701,11 @@ class CoveredTest < Minitest::Test
       Journeys:
       Not covered: :change_accountant
     TEXT
+    assert_equal [0, <<~TEXT, ""], ask("covered", "open_the_books", "get_paid", "change_accountant"), "nothing is left to name"
+      Scenarios covered: 3 of 3 (100%).
+        without an area: 3/3
+      Journeys:
+    TEXT
     names = %w[ask_bot bot_reports read_conversation post_message boost_message]
     assert_equal [0, <<~TEXT, ""], ask("covered", *names, File.join(ROOT, "examples", "campfire"))
       Scenarios covered: 5 of 24 (21%).

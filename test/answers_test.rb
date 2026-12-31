@@ -775,6 +775,8 @@ class AnswersTest < Minitest::Test
     assert_equal "if they created it themselves (:pack)", said.(book("", label + pack.("creates: :label")))
     both = %(action :print, "to print it", creates: :label, by: :clerk\n)
     assert_equal "if they created it themselves (:pack, :print)", said.(book("", label + pack.("creates: :label") + both))
+    twice = pack.("creates: :label").sub("end\n", "  effect \"a second one\", creates: :label, if: :gift\nend\n")
+    assert_equal "if they created it themselves (:pack)", said.(book("", label + twice)), "an action is named once"
     other = book("", label + pack.("because: \"it is so\""), "b.rb": %(area :b, "b"\neffect :pack, "a label", creates: :label\n))
     assert_equal "if they created it themselves (:pack)", said.(other)
     assert_includes other.cases(:peel), "peel.clerk.not_creator.refused"

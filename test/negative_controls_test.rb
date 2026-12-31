@@ -683,7 +683,10 @@ class NegativeControlsTest < Minitest::Test
     odd  = { "Class.new { def ==(_) = raise }.new" => "#<#<Class>>", "BasicObject.new" => "#<BasicObject>", "[1]..[2]" => "[1]..[2]",
              "Class.new(String) { def ==(_) = raise }.new(\"x\")" => '"x"', "Class.new(Numeric).new" => "#<#<Class>>",
              "Class.new(Array) { def each = raise }.new" => "[]", "5i" => "(0+5i)", "-> { 1 }" => "->(…) { … }", "Object" => "Object",
-             "[1, { a: Object.new }]" => "#<Object>", "{ Object.new => 1 }" => "#<Object>" }
+             "[1, { a: Object.new }]" => "#<Object>", "{ Object.new => 1 }" => "#<Object>",
+             # Of a kind a spec is made of, but with a method of its own, which could do anything.
+             '"x".dup.tap { |s| def s.==(_) = raise }' => '"x"', "[2].tap { |l| def l.hash = raise }" => "[2]",
+             "{ a: 1 }.tap { |h| def h.each = raise }" => "{a: 1}", "[\"x\".dup.tap { |s| def s.to_s = raise }]" => '"x"' }
     free.each do |option, (statement, line)|
       odd.each do |written, shown|
         said = "s.rb:#{SHOP.lines.size + line}: #{option}: holds #{shown}, an object of Ruby; a statement is made of names, " \
@@ -762,6 +765,9 @@ class NegativeControlsTest < Minitest::Test
       "action :x, \"x\", on: :sale do\n  allow :clerk, :clerk\nend" => [12, "allow: :clerk"],
       "place :x, \"x\" do\n  accessed_by :clerk, :clerk\nend" => [12, "accessed_by: :clerk"],
       "define :x, \"x\", of: [:clerk, :clerk]" => [11, "of: :clerk"],
+      "define :x, \"x\" do\n  kinds :a, :b, about: [:sale, :sale]\nend" => [12, "about: :sale"],
+      "define :x, \"x\" do\n  states :a, :b, about: [:sale, :till, :sale]\nend" => [12, "about: :sale"],
+      "rule :x, \"x\" do\n  formula ->(a:) { a }\n  example a: 1, gives: 1, about: [:sale, :sale]\nend" => [13, "about: :sale"],
       "#{act} do\n  effect \"y\", only: [:open, :open]\nend" => [12, "only: :open"] }.each do |statement, (line, what)|
       assert_equal ["s.rb:#{line}: #{what} stands twice in one statement or list; only one of them would count. Write each name once"],
                    mistakes("#{SHOP}#{statement}\n")
@@ -798,6 +804,17 @@ class NegativeControlsTest < Minitest::Test
         assert found.first.start_with?("s.rb:#{line}: #{said}"), "#{statement} #{held}: #{found}"
       end
     end
+  end
+
+  # Of a key written twice Ruby drops the first, so that is where the reader is sent: what stands there would be lost.
+  # Of several such keys the one that stands first is said.
+  def test_a_key_written_twice_is_said_where_it_stands_first
+    said = ->(line, key) { ["s.rb:#{line}: #{key}: stands twice in one statement or list; only the last would count. Write each key once"] }
+    act  = "action :x, \"x\", on: :sale,\n  if: :open,\n  %s,\n  if: :closed\n"
+    assert_equal said.(12, "if"), mistakes(SHOP + format(act, "by: :clerk"))
+    assert_equal said.(12, "if"), mistakes(SHOP + format(act, "by: :clerk,\n  by: :clerk"))
+    assert_equal said.(12, "if"), mistakes(SHOP + format(act, "if: :late,\n  by: :clerk"))
+    assert_equal said.(13, "open"), mistakes("#{SHOP}define :x, \"x\" do\n  states(\n    open: \"o\", shut: \"s\",\n    shut: \"s\", open: \"o\"\n  )\nend\n")
   end
 
   # An example gives its inputs by name, so a formula that takes one by its position would get all of them as one hash.
@@ -1207,6 +1224,9 @@ class NegativeControlsTest < Minitest::Test
                  mistakes(%(#{SHOP}#{lead}define :a, "a", in: :b\ndefine :b, "b", in: :c\ndefine :c, "c", in: :a\n))
     assert_equal ["s.rb:11: #{circle.([:hall, :box, 11], [:box, :hall, 14], "in")}"],
                  mistakes(%(#{SHOP}place :hall, "h", in: :box do\n  accessed_by :clerk\nend\ndefine :box, "b", in: :hall\n))
+    # What leads into the circle does so at a later line of it: the circle is still said from its first line on.
+    late = %(define :lid, "a lid", in: :c\ndefine :a, "a", in: :b\ndefine :b, "b", in: :c\ndefine :c, "c", in: :a\n)
+    assert_equal ["s.rb:12: #{circle.([:a, :b, 12], [:b, :c, 13], [:c, :a, 14], "in")}"], mistakes(SHOP + late)
     assert_equal ["s.rb:11: :a does not live in itself (in:)"], mistakes(%(#{SHOP}define :a, "a", in: :a\n))
     two = %(define :a, "a", in: :b\ndefine :b, "b", in: :a\ndefine :c, "c", in: :d\ndefine :d, "d", in: :c\n)
     assert_equal ["s.rb:11: #{circle.([:a, :b, 11], [:b, :a, 12], "in")}", "s.rb:13: #{circle.([:c, :d, 13], [:d, :c, 14], "in")}"],
