@@ -242,8 +242,8 @@ would stand on a row of its own like a mark. A few texts still look otherwise th
   (`states :involvement, "…", …`), and they do not show deletion.
 - The map shows links the spec states. It does not guess a link from a sentence.
 - Mermaid lays out large maps poorly. For a product with dozens of things, draw the areas one by one. If that is
-  not enough, the next step would be an export of the whole spec as data, for Graphviz, D2 or an interactive
-  viewer; `vademecum` does not have it yet.
+  not enough, `vademecum data` prints the whole spec as data ([`data.md`](data.md)), from which a program of your own
+  can write for Graphviz, D2 or an interactive viewer.
 
 ## Ideas not built
 
