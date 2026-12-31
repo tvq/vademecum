@@ -265,7 +265,7 @@ A record of `steps`:
 | `number` | Its place in the scenario, from 1. | computed |
 | `who` | Who takes the step. | written |
 | `action` | The action, or `null` for a step outside the system: then `text` says what happens. | written |
-| `if` | The kind or state the step is taken for. `[]` for a step outside the system, which cannot have one. | written |
+| `if` | What the step is taken for: a kind, a state, a value of a feature, a flag or a role. `[]` for a step outside the system, which cannot have one. | written |
 | `allow` | How whoever takes the step may take it: the records of the action's `allow` that name them or a role they are, without those said for another kind or state than the step is taken for. `[]` for a step outside the system. | computed |
 | `never` | The records of the action's `never`, without those said for another kind or state than the step is taken for. | computed |
 | `effects` | What follows at this step: the effects of the action, without those said for another kind or state than the step is taken for. | computed |

@@ -124,7 +124,7 @@ Units of a limit: `seconds`, `minutes`, `hours`, `days`, `characters`, `kilobyte
 | `allow :who, if: …` | `action` | Actors and roles; conditions. One line is one possibility. |
 | `never if: …, because: "…"` | `action` | Conditions. |
 | `effect "sentence"` | `action`, `event` | Optionally the thing that the effect touches: `creates:` `changes:` `deletes:`, and with `changes:` `to:` → a state or a value of a feature, `sets:` and `clears:` → a flag. `via:`. `if:` and `unless:` → conditions, as with `allow`: the effect follows only then. |
-| `step :who, :action, "sentence"` | `scenario` | An actor or a role, and an action they may perform. `if:` → a kind or a state of the thing of that action. |
+| `step :who, :action, "sentence"` | `scenario` | An actor or a role, and an action they may perform. `if:` → a kind, a state, a value of a feature, a flag or a role of the thing of that action. |
 | `step :who, "sentence"` | `scenario` | An actor or a role: a step outside the system. |
 | `formula ->(a:, b:) { … }`, `example a: 1, b: 2, gives: 3` | `rule` | Every example must give the result of the formula. Exact numbers: `0.23r`. |
 
@@ -147,6 +147,7 @@ Units of a limit: `seconds`, `minutes`, `hours`, `days`, `characters`, `kilobyte
 | `if: :creator` | Whoever acts is the one who created this thing: performed the action that creates it (`creates:`), directly or by an effect. So every thing created by an action has exactly one creator. |
 | `if: :own` | Whoever acts is the one whose thing it is (`of:`), or is that thing itself. |
 | `if: { user: :active }` | Another thing is in this state, of this kind or has this flag. |
+| `if: { customer: [:new, :active] }` | Another thing is in one of these states, of one of these kinds or has one of these flags. |
 | `if: "sentence"` | A condition that cannot be named with one word. |
 | `if: [:a, "sentence"]`, `unless: …` | All the conditions at once. `unless:` means “except when”. |
 | `via: :bank` | It happens through this outside service. One name: with two services, one effect for each. |

@@ -673,8 +673,9 @@ module Vademecum
         allowed = permits(intro(action)).flat_map(&:who).uniq
         found << "#{line.at}: :#{who} may not :#{action}; these may: #{allowed.map { ":#{it}" }.join(", ")}" if
           (lineage(who) & allowed).empty? && decided?(intro(action)) && settled?(who)
-        return found << "#{line.at}: if: #{Vademecum.literal(line.opts[:if])} is no condition. if: on a step takes a kind or a " \
-                 "state of the thing of its action" if line.opts.key?(:if) && Vademecum.nothing?(line.opts[:if])
+        return found << "#{line.at}: if: #{Vademecum.literal(line.opts[:if])} is no condition. if: on a step takes " \
+                        "#{Vademecum.either(VALUES.map { LOCAL.fetch(it) })} of the thing of its action" if
+          line.opts.key?(:if) && Vademecum.nothing?(line.opts[:if])
         found + value(line, line.opts[:if], thing_of(intro(action)), VALUES)
       end
 
@@ -711,7 +712,7 @@ module Vademecum
         return [] unless line.opts.key?(:if)
 
         ["#{line.at}: if: means nothing on a step outside the system: there is no action whose thing it could be " \
-         "a kind or a state of; the condition belongs in the step's sentence"]
+         "about; the condition belongs in the step's sentence"]
       end
 
       def journey(line)

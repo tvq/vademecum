@@ -170,7 +170,7 @@ class NegativeControlsTest < Minitest::Test
     ["if: another thing with nothing after it", :accounting, "accounting.rb", "by: :accountant, if: :issued",
      "by: :accountant, if: { invoice: nil }", ["if: {invoice: nil} is no condition. if: takes a name"]],
     ["step if: nil", :campfire, "rooms.rb", "\"enters the room's name\", if: :open", "\"enters the room's name\", if: nil",
-     ["if: nil is no condition. if: on a step takes a kind or a state of the thing of its action"]],
+     ["if: nil is no condition. if: on a step takes a kind, a state, a value of a feature, a flag or a role of the thing of its action"]],
     ["starts_as if: an unknown kind of another thing", :campfire, "rooms.rb",
      "starts_as :everything, if: { room: :direct }", "starts_as :everything, if: { room: :drect }",
      [":drect is not a kind", "in :room", "Did you mean :direct?"]],
@@ -311,8 +311,8 @@ class NegativeControlsTest < Minitest::Test
      "\"enters the room's name\", if: :opne", [":opne is not a kind", "in :room", "Did you mean :open?"]],
     ["step if: outside the system", :campfire, "setup.rb", "step :operator, \"starts the installation on a server\"",
      "step :operator, \"starts the installation on a server\", if: :pending",
-     ["if: means nothing on a step outside the system: there is no action whose thing it could be a kind or a state " \
-      "of; the condition belongs in the step's sentence"]],
+     ["if: means nothing on a step outside the system: there is no action whose thing it could be " \
+      "about; the condition belongs in the step's sentence"]],
     ["step if: an empty list outside the system", :campfire, "identity.rb", "passes it to the person\"",
      "passes it to the person\", if: []", ["if: means nothing on a step outside the system"]],
     ["step unless:", :campfire, "setup.rb", "step :operator, \"starts the installation on a server\"",

@@ -724,6 +724,43 @@ class AnswersTest < Minitest::Test
     assert_equal [{ "name" => "credit", "sort" => "setting", "entity" => nil }], term
   end
 
+  # if: { thing: [:a, :b] }: another thing is one of these. The loader checks each name, who says the choice, data has
+  # them as the values of one term, and the vocabulary names the form.
+  def test_a_condition_on_another_thing_may_name_several_of_its_values
+    spec = lambda do |names|
+      book("", <<~RUBY)
+        define :customer, "who buys often" do
+          states :new, :active, :gone
+          kinds :private, :company
+          flag :late, "pays late"
+        end
+        action :greet, "to greet", on: :order, by: :clerk, if: { customer: #{names} }
+      RUBY
+    end
+    assert_includes spec.("[:new, :active]").who(:greet), "  :clerk  if :customer is :new or :active   (main.rb:14)"
+    assert_includes spec.("[:new, :company, :late]").who(:greet), "if :customer is :new, :company or :late   "
+    term = JSON.parse(spec.("[:new, :late]").data)["actions"].last["if"]
+    assert_equal [{ "entity" => "customer", "values" => [{ "name" => "new", "sort" => "state" },
+                                                         { "name" => "late", "sort" => "flag" }] }], term
+    error = assert_raises(Vademecum::Error) { spec.("[:new, :activ]") }
+    assert_equal "main.rb:14: :activ is not a kind, a state, a value of a feature, a flag or a role in :customer. " \
+                 "Did you mean :active?", error.message
+    words = File.read(File.join(__dir__, "..", "docs", "words.md"), encoding: Encoding::UTF_8)
+    assert_match(/^\| `if: \{ user: :active \}` .*\n\| `if: \{ customer: \[:new, :active\] \}` /, words)
+  end
+
+  # What a step may be taken for: every sort of name the thing of its action has, as the vocabulary says.
+  def test_a_step_is_taken_for_any_value_of_the_thing_of_its_action
+    walk = ->(name) { %(action :greet, "to greet", on: :order, by: :clerk\nscenario :x, :clerk, "x" do\n  step :clerk, :greet, if: :#{name}\nend\n) }
+    %w[paid festive big].each { assert_includes book("  flag :big, \"it is big\"\n", walk.(it)).scenario(:x), "(:#{it})" }
+    kinds = "define :box, \"a box\" do\n  kinds :small, :large\nend\n#{walk.("small").sub("on: :order", "on: :box")}"
+    assert_includes book("", kinds).scenario(:x), "(:small)"
+    role = "actor :host, \"a host\" do\n  role :lead, \"leads\"\nend\n#{walk.("lead").sub("on: :order", "on: :host")}"
+    assert_includes book("", role).scenario(:x), "(:lead)"
+    row = File.read(File.join(__dir__, "..", "docs", "words.md"), encoding: Encoding::UTF_8)[/^\| `step :who, :action, .*$/]
+    assert_includes row, "`if:` → a kind, a state, a value of a feature, a flag or a role of the thing of that action."
+  end
+
   private
     # A spec that asks one question twice on one line; only :sale is along the way of its draft.
     def twice_about(name)
