@@ -491,8 +491,16 @@ module Vademecum
         line.args.select { introduced?(it, SORTS.fetch(:who).first) }.filter_map do |who|
           first = earlier.find { it.args.include?(who) } or next
           "#{line.at}: allow: :#{who} stands twice with the same conditions (#{first.at}); only one of them would " \
-            "count. Write each name once"
+            "count. Write each name once#{(reason(first, line) if first.args.tally == line.args.tally)}"
         end
+      end
+
+      # What to do with the reason of a line that says what one above it says, where that one does not have it.
+      def reason(first, line)
+        was, is = [first, line].map { it.opts[:because] }
+        return if is.nil? || is == was
+
+        was ? ", with both reasons in one because:" : ", with its reason"
       end
 
       # The lines of its word above it in the block that have the same conditions, in whatever order.
@@ -612,7 +620,7 @@ module Vademecum
         return found unless first
 
         ["#{line.at}: never stands twice with the same conditions (#{first.at}); only one of them would count. " \
-         "Write each never once"]
+         "Write each never once#{reason(first, line)}"]
       end
 
       # if: and unless: take a value of the thing (kind, state, flag, role), a setting, :creator, :own,

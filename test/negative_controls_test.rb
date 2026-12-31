@@ -915,13 +915,35 @@ class NegativeControlsTest < Minitest::Test
     [[":clerk", ":clerk"], [":clerk, if: :open", ":clerk, if: :open"], [":clerk, :guest", ":clerk"],
      [":clerk, if: [:open, \"x\"]", ":clerk, if: [\"x\", :open], because: \"so\""], [":clerk, if: :open", ":clerk, if: [:open]"],
      [":clerk, also_outside: true", ":clerk, also_outside: true"], [":clerk, unless: :open", ":clerk, unless: :open"]].each do |lines|
-      assert_equal [said], mistakes(act.(*lines)), lines.inspect
+      more = ", with its reason" if lines.last.include?("because:")
+      assert_equal ["#{said}#{more}"], mistakes(act.(*lines)), lines.inspect
     end
     [[":clerk", ":guest"], [":clerk", ":clerk, if: :open"], [":clerk, if: :open", ":clerk, unless: :open"],
      [":clerk, if: :open", ":clerk, if: :closed"], [":clerk, if: :open", ":clerk, if: :open, also_outside: true"]].each do |lines|
       assert loads(act.(*lines)), lines.inspect
     end
     assert_equal 2, mistakes(act.(":clark", ":clark")).size, "a name that is refused is not said to stand twice"
+  end
+
+  # A second line that differs only in its reason says something the first does not: the reason. It is not to be lost.
+  def test_the_reason_of_a_line_that_stands_twice_has_a_place
+    act = lambda do |*lines|
+      "#{SHOP}actor :guest, \"a guest\"\naction :x, \"x\", on: :sale#{", by: :clerk" if lines.first.start_with?("never")} do\n" \
+        "#{lines.map { "  #{it}\n" }.join}end\n"
+    end
+    ["allow :clerk, if: :open", "never if: :open"].each do |line|
+      each = line.start_with?("allow") ? "Write each name once" : "Write each never once"
+      told = ->(*lines) { mistakes(act.(*lines)).map { it[/#{each}.*/] } }
+      assert_equal ["#{each}, with both reasons in one because:"], told.("#{line}, because: \"a\"", "#{line}, because: \"b\"")
+      assert_equal ["#{each}, with its reason"], told.(line, "#{line}, because: \"b\"")
+      [["#{line}, because: \"a\"", line], ["#{line}, because: \"a\"", "#{line}, because: \"a\""]].each do |lines|
+        assert_equal [each], told.(*lines), "no reason would be lost"
+      end
+      ["#{line}, because: \"a, and b\"", "#{line}, because: \"b\""].each { |right| assert loads(act.(right)), right }
+    end
+    assert_equal 2, mistakes(act.("allow :clerk, :guest", "allow :clerk, \"guest\", because: \"b\"")).size
+    # On a line with another name too, the reason is that one's as well.
+    assert_match(/Write each name once\z/, mistakes(act.("allow :clerk, because: \"a\"", "allow :clerk, :guest, because: \"b\"")).first)
   end
 
   # A never line twice in one action. On another action it is another statement.
@@ -934,7 +956,8 @@ class NegativeControlsTest < Minitest::Test
     [["if: :open", "if: :open"], ["if: \"x\"", "if: [\"x\"], because: \"so\""], ["unless: :open", "unless: :open"],
      ["if: [:open, \"x\"]", "if: [\"x\", :open], about: :sell"],
      ["if: \"x\", unless: :open", "unless: :open, if: \"x\""]].each do |lines|
-      assert_equal [said], mistakes(act.(*lines)), lines.inspect
+      more = ", with its reason" if lines.last.include?("because:")
+      assert_equal ["#{said}#{more}"], mistakes(act.(*lines)), lines.inspect
     end
     [["if: :open", "unless: :open"], ["if: :open", "if: :closed"], ["if: :open", "if: [:open, \"x\"]"]].each do |lines|
       assert loads(act.(*lines)), lines.inspect
