@@ -828,9 +828,30 @@ class DrawTest < Minitest::Test
     ['["cup#92;#8288;nof buyer#92;#8288;nplace"]', '(["buyer#92;#8288;nplace<br/>as vip#92;#8288;nin cup"])',
      '["jar<br/>in cup#92;#8288;nof buyer#92;#8288;nplace<br/>of buyer#92;#8288;nplace"]',
      '["pot<br/>in mug' + "\ufb02#8288;\u00b0\u00b010",
-     '-- "one lid#92;#8288;nof buyer" -->', '["shelf#92;#8288;nof buyer"]', 'state "open\\#92;#8288;nnow"',
+     '-- "one lid#92;#8288;nof buyer" -->', '["shelf#92;#8288;nof buyer"]', 'state "open#92;#92;#8288;nnow"',
      "it#92;#8288;nshuts#59; because the lid#92;#8288;nof it#59;", "walks#92;#8288;naway", "to close#92;#8288;nit"]
       .each { assert_includes all, it, "a name or a sentence stands as text" }
+  end
+
+  # Mermaid reads the label of a state and of a move as Markdown: * and _ around a word would set it bold or slanted and
+  # go, and a backslash before a mark would go too. An underscore inside a word is no mark, and stays as it is.
+  def test_no_name_of_a_life_is_read_as_markdown
+    drawn = tiny(<<~'SPEC').draw(:states, :order)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      define :order, "what was bought" do
+        states :"**open**", :"_paid_", :"x*y*z", :"\\. gone", :sent_by_post
+      end
+      action :"__pay__", "to pay", changes: :order, from: :"**open**", to: :"_paid_", by: :buyer
+      action :"*mix*", "to mix", changes: :order, from: :"_paid_", to: :"x*y*z", by: :buyer
+      event :"**lost** it", "it is lost", changes: :order, from: :"x*y*z", to: :"\\. gone"
+      event :send_it, "it is sent", changes: :order, from: :"_paid_", to: :sent_by_post
+    SPEC
+    assert_inert drawn
+    assert_equal ["#42;#42;open#42;#42;", "#95;paid#95;", "x#42;y#42;z", "#92;. gone", "sent_by_post"],
+                 drawn.scan(/^  state "([^"]*)" as /).flatten
+    assert_equal ["#95;#95;pay#95;#95;", "#42;mix#42;", "#42;#42;lost#42;#42; it (event)", "send_it (event)"],
+                 drawn.scan(/^  s_\w+ --> s_\w+: (.*)$/).flatten
   end
 
   # Mermaid wraps a long label at its spaces: a name that wrapped before "of buyer" would show a row like a mark.
@@ -892,6 +913,8 @@ class DrawTest < Minitest::Test
       decoded = text.gsub(/#(\d+);/) { $1.to_i.chr(Encoding::UTF_8) }
       refute_match(/\$\$|fa[bklrs]?:fa-/, decoded, "no math and no icon once Mermaid has decoded its codes")
       refute_match(/\\n|\ufb02\u00b0/, decoded, "no row of a label but draw's own, once decoded too")
+      labels = text.scan(/^  (?:state "([^"]*)" as |\w+ --> \w+: (.*)$)/).flatten.compact
+      labels.each { refute_match(/[*\\]|(?<!\w)_|_(?!\w)/, it, "no Markdown in the picture of a life") }
     end
 
     # What a drawn scenario says follows each step, [the texts of the calls, the rows of the note], as a reader sees

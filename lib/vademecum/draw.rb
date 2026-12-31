@@ -5,9 +5,9 @@ module Vademecum
   # render inside Markdown: the pictures need no build step and are drawn again whenever the spec changes. What a
   # drawing shows is worked out once (scene_of, legs_of, life_of, chart_of, grid) and only then written as Mermaid;
   # sketch.rb writes the same as plain text. A name or a sentence of the spec goes into Mermaid only through ident (an
-  # id), inert or mermaid (a label), so that it stands in a picture as text and starts nothing there; into the Markdown
-  # around the pictures only through flat (a heading or a line), sentence (an item of a list), code (a name in a line)
-  # or cell (a table, also in a code span), so that it stays where it is put.
+  # id), inert, unmarked, unbroken or mermaid (a label), so that it stands in a picture as text and starts nothing
+  # there; into the Markdown around the pictures only through flat (a heading or a line), sentence (an item of a list),
+  # code (a name in a line) or cell (a table, also in a code span), so that it stays where it is put.
   class Book
     DRAWINGS = %i[scenario states map].freeze
     SHOWN    = 5   # effects listed under one step of a drawn scenario
@@ -30,6 +30,10 @@ module Vademecum
     # as a statement of the direction, in any case and wherever it stands: one letter of the word is written as its
     # code. The spaces are those of JavaScript's \s.
     DIRECTED = /(?<=directio)n(?=[\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+(?:TB|BT|RL|LR|TD))/i
+    # What Mermaid reads as Markdown in a label of a state diagram, and there alone: a star, an underscore that does not
+    # stand inside a word, and a backslash, which goes when a mark follows it. In a scenario these are text, and a code
+    # there would only make the box of a note wider.
+    EMPHASIS = /[*\\]|(?<![[:alnum:]])_|_(?![[:alnum:]])/
 
     # A scenario: the actors who take a step (the hero last, next to the system), the system, the outside services
     # it calls, and its steps.
@@ -215,11 +219,11 @@ module Vademecum
       def life(entity)
         return stateless(entity) unless (life = life_of(entity))
 
-        ["stateDiagram-v2", *life.states.map { %(  state "#{inert(it)}" as s_#{ident(it)}) },
+        ["stateDiagram-v2", *life.states.map { %(  state "#{unmarked(it)}" as s_#{ident(it)}) },
          *(%(  state "any state" as any) if life.moves.any? { it[0].nil? }),
          *life.starts.map { "  [*] --> s_#{ident(it)}" },
          *life.moves.map do |from, to, label|
-           "  #{from ? "s_#{ident(from)}" : "any"} --> s_#{ident(to)}: #{inert(label)}"
+           "  #{from ? "s_#{ident(from)}" : "any"} --> s_#{ident(to)}: #{unmarked(label)}"
          end,
          *life.lost.map { "  note right of s_#{ident(it)}: nothing leads here" }].join("\n")
       end
@@ -328,6 +332,9 @@ module Vademecum
       # to start a line of its own, then nothing Mermaid reads as more than text (MERMAID_MARKS, DIRECTED), each
       # written as Mermaid's entity code.
       def inert(text) = text.to_s.gsub(/\R/, " ").gsub(MERMAID_MARKS, MERMAID_CODES).gsub(DIRECTED) { "##{it.ord};" }
+
+      # A name in the picture of a life, inert, and nothing in it Markdown, as Mermaid's entity codes too.
+      def unmarked(text) = inert(text).gsub(EMPHASIS) { "##{it.ord};" }
 
       # A name in a node of the map, inert, each space a no-break one: Mermaid wraps a long label at its spaces, and
       # the end of a name would stand on a row of its own, as a mark does.

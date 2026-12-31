@@ -84,6 +84,18 @@ class PageTest < Minitest::Test
     end
     journey :visit, :buyer, "to come and buy", through: [:browse, :checkout]
   RUBY
+  # A spec of names in the marks of Markdown, which Mermaid reads in the picture of a life.
+  MARKED  = <<~'RUBY'
+    product :shop, "a shop"
+    actor :buyer, "somebody who buys"
+    define :order, "what was bought" do
+      states :"**open**", :"_paid_<b>"
+    end
+    action :"*pay*</div>", "to pay", changes: :order, from: :"**open**", to: :"_paid_<b>", by: :buyer
+    scenario :checkout, :buyer, "to buy" do
+      step :buyer, :"*pay*</div>"
+    end
+  RUBY
 
   # The elements of every page, and nothing else.
   TEMPLATE = %w[html head meta title style body header h1 h2 h3 h4 p nav a main section article figure div pre ul li
@@ -112,7 +124,7 @@ class PageTest < Minitest::Test
   BOOKS = { campfire: Vademecum.load(File.join(ROOT, "examples", "campfire")),
             accounting: Vademecum.load(File.join(ROOT, "examples", "accounting")),
             choir: spec("main.rb" => CHOIR), hostile: spec("main.rb" => HOSTILE, "zone.rb" => ZONE),
-            inject: spec("main.rb" => INJECT) }.freeze
+            inject: spec("main.rb" => INJECT), marked: spec("main.rb" => MARKED) }.freeze
   # Every page is made here, before any test runs, so that the last test can tell what making them loaded.
   WHOLE = BOOKS.transform_values { it.page(written: WRITTEN) }.freeze
   ONE   = { accounting: %i[get_paid invoice company book draft], campfire: %i[an_ordinary_day rooms room user],
@@ -236,6 +248,9 @@ class PageTest < Minitest::Test
     end
     injected = elements(WHOLE.fetch(:inject)).select { it.attrs["class"] == "mermaid" }.map(&:text).join("\n")
                                              .tr("\u00a0", " ")   # a name on the map has no-break spaces
+    marked = elements(WHOLE.fetch(:marked)).select { it.attrs["class"] == "mermaid" }.map(&:text).join("\n")
+    ['state "#42;#42;open#42;#42;" as ', 'state "#95;paid#95;#lt;b#gt;" as ', ": #42;pay#42;#lt;/div#gt;"]
+      .each { assert_includes marked, it, "the marks of Markdown stand as text" }
     assert_includes injected, "#lt;a<br/>href=https://e.x/look#gt;look#lt;/a#gt;", "a tag stands as text"
     assert_includes injected, "#37;%{init:", "a directive stands as text"
     assert_includes injected, %(["#96;bold#96; a directio#110; LR b"]), "a Markdown string and a direction as text"

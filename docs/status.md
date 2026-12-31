@@ -63,13 +63,14 @@ This is an early version. The vocabulary has gone through four rounds and may st
   row of a label, a link, markup, a Markdown string, math, an icon, a choice of states, a directive or a direction of
   its own. `draw` writes a line break (a carriage return alone too) as a space; `<`, `>`, `#`, `;`, `"`, a backtick
   and the first of `%%` or `[[` as Mermaid's entity codes; one letter of `direction` before a way (`direction LR`) as
-  its code; a word joiner (U+2060, which shows as nothing) after the first `$` of `$$`, after the colon of
-  `fa:fa-NAME`, after the backslash (itself a code) of a literal `\n`, which Mermaid takes for a line break, and after
-  the `ﬂ` of `ﬂ°…¶ß`, Mermaid's internal spelling of a code, since Mermaid looks for these after it has decoded its
-  codes in a label that holds a line break; the spaces inside a name in a node of the map, also inside a mark, as
-  no-break ones, so that a long name does not wrap into a row that reads as a mark; and a name that is not a plain
-  word (letters, digits and `_`) as an id of its own. A test checks every line of every drawing against what `draw`
-  writes, on both examples and on specs that try. That Mermaid then shows the text as text was seen in headless
+  its code; in the life of a thing, whose labels Mermaid reads as Markdown, `*`, `\` and an `_` that does not stand
+  inside a word as their codes; a word joiner (U+2060, which shows as nothing) after the first `$` of `$$`, after the
+  colon of `fa:fa-NAME`, after the backslash (itself a code) of a literal `\n`, which Mermaid takes for a line break,
+  and after the `ﬂ` of `ﬂ°…¶ß`, Mermaid's internal spelling of a code, since Mermaid looks for these after it has
+  decoded its codes in a label that holds a line break; the spaces inside a name in a node of the map, also inside a
+  mark, as no-break ones, so that a long name does not wrap into a row that reads as a mark; and a name that is not a
+  plain word (letters, digits and `_`) as an id of its own. A test checks every line of every drawing against what
+  `draw` writes, on both examples and on specs that try. That Mermaid then shows the text as text was seen in headless
   Chromium, on such specs.
 - **The names read from the tests** (`vademecum covered` without names): the answer is tested from values handed in,
   the walk on trees written in a temporary directory (links, pipes, files it cannot read, other projects inside,
