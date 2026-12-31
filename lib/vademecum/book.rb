@@ -63,14 +63,10 @@ module Vademecum
     # How far the scenarios whose steps use an action have come: :done when one of them has no status:, else
     # :in_progress when one is in progress, else :draft; :none when no step uses it (an action outside the scenarios).
     def standing(action)
-      marks = steps(action).map { it.within.opts[:status] }
-      case
-      when marks.empty?                 then :none
-      when marks.include?(nil)          then :done
-      when marks.include?(:in_progress) then :in_progress
-      else                                   :draft
-      end
+      marks = steps(action).map { standing_of(it.within) }
+      %i[done in_progress draft].find { marks.include?(it) } || :none
     end
+    def standing_of(scenario) = scenario.opts[:status] || :done   # its mark; one without a mark is done
     # The actions the steps of a scenario or a journey use, each once, in the order the steps first use them.
     def doings_of(story)
       parts_of(story).flat_map { inner(it, :step) }.map { it.args[1] }.grep(Symbol).uniq.map { intro(it) }
@@ -234,7 +230,7 @@ module Vademecum
             values = line.args.drop(named ? 2 : 0).map { [it, named ? :value : :state] }
             named ? [[line.args[0], :feature], *values] : values
           when :flag then [[line.name, :flag]]
-          when :one, :many then line.text ? [[line.name, line.opts[:is] ? :link : :info]] : []
+          when :one, :many then line.text ? [[line.name, link_sort(line)]] : []
           else []
           end
         found.select { |name, _| name.is_a?(Symbol) }

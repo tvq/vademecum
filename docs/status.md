@@ -146,7 +146,8 @@ This is an early version. The vocabulary has gone through four rounds and may st
 
 ## Not built yet
 
-Generators for issues and end-to-end tests, the marks in the answers of `who`, `may` and `about` an action and in the drawings, a strict form of `covered` for CI, names given on standard input, and,
-from names given (`covered NAME…`), the same answer as from the tests, with cases. For the page: an option that opens
-it in a browser, a list of the scenarios as an answer of `scenario`, a mark that says which state of the spec a page
-shows (and whether it is still current), and pictures drawn by the tool itself rather than by Mermaid.
+Generators for issues and end-to-end tests, the marks in the answers of `who`, `may` and `about` an action and in the
+drawings, a strict form of `covered` for CI, names given on standard input, and, from names given (`covered NAME…`),
+the same answer as from the tests, with cases. For the page: an option that opens it in a browser, a list of the
+scenarios as an answer of `scenario`, a mark that says which state of the spec a page shows (and whether it is still
+current), and pictures drawn by the tool itself rather than by Mermaid.

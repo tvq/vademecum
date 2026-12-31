@@ -175,7 +175,7 @@ module Vademecum
       def link(line)
         target = @book.target(line)
         named(line, word: Plain.name(line.word), is: Plain.name(line.opts[:is]), target: Plain.name(target),
-                    optional: line.opts[:optional] == true, sort: target ? "link" : "info")
+                    optional: line.opts[:optional] == true, sort: Plain.name(@book.link_sort(line)))
       end
 
       # The values of a life or of a feature; initial is the one it starts as when no condition says otherwise.
@@ -204,7 +204,7 @@ module Vademecum
                     **way(line))
       end
 
-      def mark(scenario) = Plain.name(scenario.opts.fetch(:status, :done))
+      def mark(scenario) = Plain.name(@book.standing_of(scenario))
 
       # Where a scenario or a journey goes, and what stands along it.
       def way(line)
@@ -263,8 +263,8 @@ module Vademecum
       # verb and entity are nil when the effect names no thing that it touches. Its conditions are about the thing of the
       # action or event it follows.
       def effect(line, thing)
-        verb, entity = line.opts.slice(*CRUD).first
-        record(line, text: Plain.text(line.text), verb: Plain.name(verb), entity: Plain.name(entity),
+        record(line, text: Plain.text(line.text), verb: Plain.name(@book.crud_of(line)),
+                     entity: Plain.name(@book.thing_of(line)),
                      **%i[to sets clears].to_h { [it, Plain.names(line.opts[it])] }, via: Plain.name(line.opts[:via]),
                      **conditions(line, thing), only: Plain.names(line.opts[:only]))
       end
