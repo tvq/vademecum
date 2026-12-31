@@ -367,8 +367,7 @@ module Vademecum
 
         parts = own_conditions(permit, doing)
         if (place = gate_of(permit, doing))
-          parts << (permit.also_outside ? "also if they do not belong to :#{place}" :
-                                          "only if they belong to :#{place}: #{door_text(place)}")
+          parts << (past_gate(permit, doing) || "only if they belong to :#{place}: #{door_text(place)}")
         end
         parts.join("; ")
       end
@@ -377,6 +376,12 @@ module Vademecum
       def own_conditions(permit, doing)
         said = ->(condition) { condition_text(condition, doing) }
         permit.ifs.map(&said) + except(permit.unlesses, &said)
+      end
+
+      # That it holds also from outside the place whose gate the action has; nil when it does not say so.
+      def past_gate(permit, doing)
+        place = gate_of(permit, doing) if permit.also_outside
+        "also if they do not belong to :#{place}" if place
       end
 
       def door_text(place)
@@ -421,7 +426,7 @@ module Vademecum
         return "effect of :#{doing_of(line).name}: “#{line.text}”" if line.word == :effect
 
         who = permits(line).map do |permit|
-          said = own_conditions(permit, line)
+          said = [*own_conditions(permit, line), *past_gate(permit, line)]
           [*permit.who.map { ":#{it}" }, *(said.join("; ") if said.any?)].join(" ")
         end
         ":#{line.name} (#{who.join(" | ")})"

@@ -343,6 +343,34 @@ class AnswersTest < Minitest::Test
     refute_includes wrapped.about(:receipt), "only if they belong"
   end
 
+  # also_outside: takes a possibility out of the gate, which about says on a line of its own (Access:): the possibility
+  # says so, in the words of who.
+  def test_about_says_which_possibility_goes_past_the_gate
+    spec = alone(<<~RUBY)
+      product :hotel, "a hotel"
+      actor :guest, "a guest"
+      actor :porter, "a porter"
+      place :hall, "a hall" do
+        accessed_by :porter
+        flag :shut, "shut"
+      end
+      define :bag, "a bag", in: :hall
+      action :lift, "to lift", changes: :bag do
+        allow :porter
+        allow :guest, if: "they paid", also_outside: true
+      end
+      action :see, "to see", reads: :bag, by: :guest, also_outside: true
+      action :clean, "to clean", changes: :hall, by: :porter, unless: :shut
+    RUBY
+    outside = "also if they do not belong to :hall"
+    assert_includes spec.who(:lift), "  if they paid; #{outside}   ("
+    about = spec.about(:bag)
+    assert_includes about, "Who changes it: :lift (:porter | :guest if they paid; #{outside})\n"
+    assert_includes about, "Who reads it: :see (:guest #{outside})\n"
+    assert_includes about, "Access: only those who belong to :hall"
+    refute_includes spec.about(:hall), outside
+  end
+
   # A condition on other things ({ till: :running, shelf: :free }) is one condition whose parts hold together: under
   # unless: it is one exception. allow, never and effect lines say it the same way.
   def test_a_condition_on_several_other_things_is_one_condition
