@@ -19,7 +19,9 @@ class DrawTest < Minitest::Test
   STATEMENT = /\A\ {2,}(?:actor\ p_\w+\ as\ |participant\ p_\w+\ as\ |p_\w+->>p_\w+:\ |
                         Note\ (?:over|right\ of)\ p_\w+:\ |(?:s_\w+|any)\ -->\ s_\w+:\ |note\ right\ of\ s_\w+:\ ).*\z |
                \A\ {2,}(?:subgraph\ (?:a|g\d*)_\w+\["[^"]*"\]|direction\ TB|end|
-                        (?:g\d*_\w+\ -->\ g|j\d*_\w+\ -->\ j)\d*_\w+|(?:n|j\d*)_\w+(?:\["[^"]*"\]|\(\["[^"]*"\]\))|n_\w+\ (?:--\ "[^"]*"\ -->|-\.\ "[^"]*"\ \.->)\ n_\w+|
+                        (?:g\d*_\w+\ -->\ g|j\d*_\w+\ -->\ j)\d*_\w+|
+                        (?:n|j\d*)_\w+(?:\["[^"]*"\]|\(\["[^"]*"\]\))|
+                        n_\w+\ (?:--\ "[^"]*"\ -->|-\.\ "[^"]*"\ \.->)\ n_\w+|
                         state\ "[^"]*"\ as\ (?:s_\w+|any)|\[\*\]\ -->\ s_\w+)\z/x
   # The line of settings at the top of every drawing of a scenario, between the two that mark it: draw's own, and the
   # same in all of them. The margins and the boxes of the participants are narrower than Mermaid's own, and the font is
@@ -140,9 +142,10 @@ class DrawTest < Minitest::Test
     end
   end
 
-  # The settings stand once, at the top of a scenario and of a journey, each its own, and of no other drawing, and whatever a spec says, they are the
-  # same: a name or a sentence neither changes them nor adds one of its own. They are no directive (%%{init: …}%%): on a
-  # page whose first drawing has one, Mermaid looks for the kind of the drawing before it knows any and draws nothing.
+  # The settings stand once, at the top of a scenario and of a journey, each its own, and of no other drawing, and
+  # whatever a spec says, they are the same: a name or a sentence neither changes them nor adds one of its own. They are
+  # no directive (%%{init: …}%%): on a page whose first drawing has one, Mermaid looks for the kind of the drawing
+  # before it knows any and draws nothing.
   def test_every_scenario_and_every_journey_starts_with_the_same_settings
     [*BOOKS, tiny(*INJECT.values_at("main.rb", "zone.rb")), tiny(SYNTAX)].each do |book|
       scenarios = book.names(:scenario).map { book.draw(:scenario, it) }
@@ -274,7 +277,8 @@ class DrawTest < Minitest::Test
   def test_a_scenario_names_everybody_who_takes_part
     drawn = CAMPFIRE.draw(:scenario, :ask_bot)
     %w[p_member p_bot p_campfire p_push_service].each { assert_includes drawn, " #{it} as ", it }
-    assert_operator drawn.index("actor p_member"), :<, drawn.index("participant p_campfire"), "the hero stands by the system"
+    assert_operator drawn.index("actor p_member"), :<, drawn.index("participant p_campfire"),
+                    "the hero stands by the system"
     assert_includes drawn, "p_member->>p_campfire: post:"
     assert_includes drawn, "Note over p_bot:"
   end
@@ -1048,7 +1052,8 @@ class DrawTest < Minitest::Test
      "directio#110; TB, and", "DIRECTIO#78; BT", "to look, directio#110; RL",
      '["box<br/>in #96;bold#96;<br/>of directio#110; TB"]',
      '["bin<br/>in $#8288;$\color{red}{\Huge X}$#8288;$<br/>of directio#110; TB"]',
-     '["van<br/>in fa:#8288;fa-car<br/>of directio#110; TB"]', '["way<br/>in a directio#110; LR b<br/>of directio#110; TB"]']
+     '["van<br/>in fa:#8288;fa-car<br/>of directio#110; TB"]',
+     '["way<br/>in a directio#110; LR b<br/>of directio#110; TB"]']
       .each { assert_includes all, it, "a name or a sentence stands as text" }
   end
 
@@ -1093,8 +1098,9 @@ class DrawTest < Minitest::Test
   # Mermaid writes the start of a code as U+FB02 and one or two degree signs, and its end as a pilcrow and a sharp s,
   # while it reads a text, and turns both back when it is done, wherever they came from: "law¶ß2" showed as "law;2".
   def test_mermaids_own_spelling_of_a_code_stands_as_written
-    ["law\u00b6\u00df2", "\u00b6\u00df", "\u00b6\u00b6\u00df\u00df", "a\u00b6\u00df\u00b6\u00df", "\ufb02\u00b0x\u00b6\u00df",
-     "\ufb02\u00b0\u00b035\u00b6\u00df", "#\u00b6\u00df;", "\ufb02#\u00b0;\u00b6\u00df", "\ufb02\ufb02\u00b0lt\u00b6\u00df b"].each do |said|
+    ["law\u00b6\u00df2", "\u00b6\u00df", "\u00b6\u00b6\u00df\u00df", "a\u00b6\u00df\u00b6\u00df",
+     "\ufb02\u00b0x\u00b6\u00df", "\ufb02\u00b0\u00b035\u00b6\u00df", "#\u00b6\u00df;", "\ufb02#\u00b0;\u00b6\u00df",
+     "\ufb02\ufb02\u00b0lt\u00b6\u00df b"].each do |said|
       drawn = every_drawing(tiny(<<~SPEC, <<~AREA))
         product :"#{said} p", "a shop"
         actor :"#{said} u", "somebody who buys" do
@@ -1225,9 +1231,9 @@ class DrawTest < Minitest::Test
     assert_includes drawn, "• wrap: a ribbon is added"
   end
 
-  # Mermaid takes a line that holds style or classDef and then a colon, a code and a semicolon for a style, and takes its
-  # last semicolon away: the code before it breaks, and in a scenario the rest of the line is gone. The word may stand
-  # far from the colon, and in the id of a name too.
+  # Mermaid takes a line that holds style or classDef and then a colon, a code and a semicolon for a style, and takes
+  # its last semicolon away: the code before it breaks, and in a scenario the rest of the line is gone. The word may
+  # stand far from the colon, and in the id of a name too.
   def test_a_line_that_reads_as_a_style_loses_nothing
     book = tiny(<<~'SPEC')
       product :shop, "a shop"

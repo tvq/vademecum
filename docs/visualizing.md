@@ -46,9 +46,9 @@ under the arrow. An outside service is drawn only when a step of this scenario c
 said for another kind or state than the step is taken for is not there.
 
 The label of a call and each line of a note say an effect in the words of the story, the `then:` line of `vademecum
-scenario NAME`: what follows, in which of several states (`to:` with a list), under which condition, why (`because:`) and about what
-(`about:`). An action that itself
-goes through a service (`via:` on the action) has an arrow labelled with the name of the service.
+scenario NAME`: what follows, in which of several states (`to:` with a list), under which condition, why (`because:`)
+and about what (`about:`). An action that itself goes through a service (`via:` on the action) has an arrow labelled
+with the name of the service.
 
 An action can have many effects, and a picture with twenty notes is not a picture any more. So a note lists at
 most five effects, those written by the scenario's own area first, and says how many it left out. In the drawn
