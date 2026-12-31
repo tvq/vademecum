@@ -7,7 +7,7 @@ This is an early version. The vocabulary has gone through four rounds and may st
 
 ## What has been tested
 
-- **The loader:** 131 deliberate mistakes that cover every word and option; each stops loading at the right line
+- **The loader:** 134 deliberate mistakes that cover every word and option; each stops loading at the right line
   with a message that says what is wrong. A Ruby file that is not a spec file, next to the spec or in place of it,
   stops loading before any file runs; a file that cannot be read is named in one line.
 - **The command line:** the launcher is tested with stand-ins for mise and Ruby on an otherwise empty path: which

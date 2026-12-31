@@ -801,16 +801,14 @@ class DataTest < Minitest::Test
       .each { assert_includes prose, it }
   end
 
-  # The loader does not read if: on a step outside the system. What stands there is said as it is: a name that nobody
-  # introduced is no role, and what is no condition at all is a free value.
-  def test_a_step_outside_the_system_may_be_taken_for_anything
-    given = { ":foo" => { "name" => "foo", "sort" => nil, "entity" => nil }, "5" => { "value" => 5 },
-              "nil.to_a << nil" => { "value" => nil },
-              "{ till: [:foo] }" => { "entity" => "till", "values" => [{ "name" => "foo", "sort" => nil }] } }
-    given.each do |written, term|
-      assert_equal [term], waits_if(written), written
+  # The loader refuses if: on a step outside the system, whatever stands there, so if in its record is always empty.
+  def test_a_step_outside_the_system_is_taken_for_nothing
+    idle = "scenario :idle, :clerk, \"to wait\" do\n  step :clerk, \"waits\"%s\nend\n"
+    assert_equal [], shop(format(idle, ""))["scenarios"][0]["steps"][0]["if"]
+    [":open", ":foo", "5", "nil", "\"it rains\"", "{ till: [:foo] }", "[:open, 5]"].each do |written|
+      error = assert_raises(Vademecum::Error, written) { shop(format(idle, ", if: #{written}")) }
+      assert_includes error.message, "if: means nothing on a step outside the system", written
     end
-    assert_equal [["value"], ["value"], ["text"]], waits_if('[{ till: 5 }, [:a], "it rains"]').map(&:keys)
   end
 
   # Whatever a spec that loads may say, the document is made and is JSON: a parser with the usual limit of depth
@@ -928,11 +926,6 @@ class DataTest < Minitest::Test
       book.who(action)[/^Who may:\n(.*?)^(?:Never|Nobody else)/m, 1].scan(/^  :.*?  (\S.*?)   \(\w+\.rb:/).flatten
     end
 
-    # The terms of a step outside the system that is taken for this.
-    def waits_if(written)
-      data = shop("scenario :idle, :clerk, \"to wait\" do\n  step :clerk, \"waits\", if: #{written}\nend\n")
-      data["scenarios"][0]["steps"][0]["if"]
-    end
     def syms(names) = names.map { ":#{it}" }.join(", ")
 
     def term(name, sort, entity = nil) = { "name" => name, "sort" => sort, "entity" => entity }
