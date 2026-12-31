@@ -599,8 +599,33 @@ module Vademecum
           given = line.opts[option]
           next [formless(line, option, given)] if Vademecum.nothing?(given)
 
-          Vademecum.list(given).flat_map { condition(line, option, it, entity) }
+          Vademecum.list(given).flat_map { condition(line, option, it, entity) } +
+            never_at_once(line, option, entity)
+        end + undone(line)
+      end
+
+      # Names under an option of which a thing has only one at a time: two of its kinds, two states of its life, two
+      # values of one feature. A line that is refused, or a name said twice, does not tell what goes with what.
+      def never_at_once(line, option, entity)
+        found = Vademecum.list(line.opts[option]).grep(Symbol).filter_map do |name|
+          said = locals(name).select { it.owner == entity }
+          said.first if said.one? && %i[kind state value].include?(said.first.sort) && feature(said.first.line).empty?
         end
+        found.group_by(&:line).select { |_, them| them.size > 1 }.map do |list, them|
+          one = { kind: "is of one of its kinds", state: "is in one of its states",
+                  value: "has one value of :#{list.name}" }.fetch(them.first.sort)
+          "#{line.at}: #{option}: #{together(them.map { ":#{it.name}" })} can never hold at once: :#{entity} #{one} " \
+            "at a time"
+        end
+      end
+
+      # unless: holds when all its conditions do; where if: asks for all of them, it takes away every case.
+      def undone(line)
+        ifs, unlesses = line.opts.values_at(:if, :unless).map { Vademecum.list(it) }
+        return [] if unlesses.empty? || (unlesses - ifs).any?
+
+        ["#{line.at}: if: and unless: both say #{together(unlesses.map { Vademecum.literal(it) })}, so this can " \
+         "never hold"]
       end
 
       # What is none of the forms of a condition: nobody could check the names in it, nor say it in an answer.
@@ -702,7 +727,8 @@ module Vademecum
         return found << "#{line.at}: if: #{Vademecum.literal(line.opts[:if])} is no condition. if: on a step takes " \
                         "#{Vademecum.either(VALUES.map { LOCAL.fetch(it) })} of the thing of its action" if
           line.opts.key?(:if) && Vademecum.nothing?(line.opts[:if])
-        found + value(line, line.opts[:if], thing_of(intro(action)), VALUES)
+        thing = thing_of(intro(action))
+        found + value(line, line.opts[:if], thing, VALUES) + never_at_once(line, :if, thing)
       end
 
       # Does an action say who may, and does whoever takes a step hold as a role? Where not, that is said at its line.

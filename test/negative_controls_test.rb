@@ -1054,6 +1054,52 @@ class NegativeControlsTest < Minitest::Test
     end
   end
 
+  # A list of conditions means all of them at once, and a thing is of one kind, in one state of its life and has one
+  # value of a feature at a time; and what unless: takes away whenever if: holds is never there.
+  def test_a_condition_that_can_never_hold_is_refused
+    box = <<~'SPEC'
+      define :box, "a box", of: :clerk do
+        kinds :small, :big
+        states :shut, :open, :gone
+        states :look, "its look", :plain, :gilt
+        states :use, "its use", :own_use, :gift
+        flag :late, "late"
+        flag :full, "full"
+      end
+      setting :rainy, "it rains"
+    SPEC
+    state, kind = ":box is in one of its states at a time", ":box is of one of its kinds at a time"
+    both = ->(what) { "if: and unless: both say #{what}, so this can never hold" }
+    never = { "if: [:open, :shut]" => "if: :open and :shut can never hold at once: #{state}",
+              "if: [:late, :big, \"x\", :small]" => "if: :big and :small can never hold at once: #{kind}",
+              "if: [:plain, :gilt]" => "if: :plain and :gilt can never hold at once: :box has one value of :look at a time",
+              "if: [:open, :shut, :gone]" => "if: :open, :shut and :gone can never hold at once: #{state}",
+              "unless: [:open, :shut]" => "unless: :open and :shut can never hold at once: #{state}",
+              "if: :late, unless: :late" => both.(":late"), "if: [:late, :open], unless: :open" => both.(":open"),
+              "if: [:late, :open], unless: [:open, :late]" => both.(":open and :late"),
+              "if: :rainy, unless: :rainy" => both.(":rainy"), "if: \"x\", unless: \"x\"" => both.('"x"'),
+              "if: :own, unless: :own" => both.(":own"),
+              "if: { sale: :open }, unless: { sale: :open }" => both.("{sale: :open}") }
+    fine  = ["if: [:open, :big, :gilt, :gift, :late, :full, :rainy, :own]", "if: [:open, { box: :shut }]",
+             "if: { box: [:open, :shut] }", "if: [{ sale: :open }, :shut]", "if: :late, unless: [:late, :full]",
+             "if: :open, unless: :big", "if: :open, unless: { sale: :open }", "if: :open, unless: { box: :open }",
+             "if: [:late, :full]"]
+    lines = { 'action :x, "x", on: :box, by: :clerk, %s' => 20, "action :x, \"x\", on: :box do\n  allow :clerk, %s\nend" => 21,
+              "action :x, \"x\", on: :box, by: :clerk do\n  never %s\nend" => 21,
+              "action :x, \"x\", on: :box, by: :clerk do\n  effect \"y\", %s\nend" => 21 }
+    lines.each do |statement, at|
+      never.each { |held, said| assert_equal ["s.rb:#{at}: #{said}"], mistakes("#{SHOP}#{box}#{format(statement, held)}\n"), held }
+      fine.each { |held| assert loads("#{SHOP}#{box}#{format(statement, held)}\n"), held }
+    end
+    step = "action :x, \"x\", on: :box, by: :clerk\nscenario :y, :clerk, \"y\" do\n  step :clerk, :x, if: [:open, :shut]\nend\n"
+    assert_equal ["s.rb:22: #{never["if: [:open, :shut]"]}"], mistakes(SHOP + box + step)
+    start = box.sub("  flag :late", "  starts_as :gilt, if: [:open, :shut]\n  flag :late")
+    assert_equal ["s.rb:16: #{never["if: [:open, :shut]"]}"], mistakes(SHOP + start)
+    # The line that lists the values is itself refused: nobody can tell which of them go together.
+    broken = "define :jar, \"a jar\" do\n  states :look, 5, :plain, :gilt\nend\naction :x, \"x\", on: :jar, by: :clerk, if: [:look, :plain]\n"
+    assert_equal 1, mistakes(SHOP + broken).size
+  end
+
   # A word that takes any number of values by position would drop one that is extra or in the wrong place.
   def test_no_value_given_by_position_is_dropped
     step = "scenario :x, :clerk, \"x\" do\n  step %s\nend\n"
