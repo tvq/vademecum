@@ -120,6 +120,23 @@ class DrawTest < Minitest::Test
     assert_match(/and \d+ more: about post/, note)
   end
 
+  # The calls, the effects in the note and those left out of it are the `then:` lines of the story, step by step.
+  def test_what_a_drawn_step_holds_and_leaves_out_is_what_its_story_says_follows
+    BOOKS.each do |book|
+      book.names(:scenario).each do |name|
+        story = book.scenario(name)[/^Steps:\n(.*?)^Events along the way/m, 1].split(/^(?=\d+\. )/)
+        steps = book.send(:scene_of, book.intro(name)).steps
+        assert_equal story.size, steps.size, name
+        story.zip(steps).each.with_index(1) do |(told, step), i|
+          follows = told.scan(/^     then: (.*)$/).flatten
+          assert_equal follows.size, step.calls.size + step.said.size + step.rest.size, "#{name}, step #{i}"
+          assert_empty step.rest - follows, "#{name}, step #{i}: each in the words of the story"
+          assert_equal step.rest.size, step.more, "#{name}, step #{i}"
+        end
+      end
+    end
+  end
+
   def test_the_life_of_an_entity
     drawn = BOOKS.last.draw(:states, :invoice)
     assert_match(/\AstateDiagram-v2\n/, drawn)

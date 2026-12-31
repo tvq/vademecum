@@ -480,11 +480,14 @@ module Vademecum
              .map { "     when: #{conditions_and_reasons(it, doing)}" },
            *nevers(doing).reject { beside?(it.ifs, it.unlesses, step, doing) }
              .map { "     never: #{conditions_and_reasons(it, doing)}" },
-           *effects(doing).reject { beside?(it.opts[:if], it.opts[:unless], step, doing) }.map { then_line(it, doing) }]
+           *follows(step).map { then_line(it, doing) }]
         end
       end
 
-      def then_line(effect, doing) = "     then: #{effect.text}#{when_text(effect, doing)}#{reasons(effect)}"
+      def then_line(effect, doing) = "     then: #{outcome(effect, doing)}"
+
+      # One effect in words: what follows, under which conditions, why and what it is about.
+      def outcome(effect, doing) = "#{effect.text}#{when_text(effect, doing)}#{reasons(effect)}"
 
       # A scenario is its own one part; a journey's parts are its scenarios, in order.
       def parts_of(line) = line.word == :scenario ? [line] : Vademecum.list(line.opts[:through]).map { intro(it) }

@@ -31,8 +31,10 @@ module Vademecum
     Scene = Data.define(:people, :system, :outside, :steps)
     # One step: who takes it; the action, nil for a step outside the system; what the arrow says, or the step's own
     # words; the outside service the action goes through; the calls to outside services, [service, what it is told];
-    # the first SHOWN of the other effects; how many more there are.
-    Exchange = Data.define(:who, :action, :text, :via, :calls, :said, :more)
+    # the first SHOWN of the other effects; the rest of them, in the same order and in the words of the story.
+    Exchange = Data.define(:who, :action, :text, :via, :calls, :said, :rest) do
+      def more = rest.size
+    end
     # The life of an entity: its states, where it starts (the initial state first), the moves [from, to, label] with
     # from nil for any state, and the states nothing leads to.
     Life = Data.define(:states, :starts, :moves, :lost)
@@ -76,18 +78,17 @@ module Vademecum
       def exchange(step, scenario)
         who, action = step.args
         unless action.is_a?(Symbol)
-          return Exchange.new(who:, action: nil, text: step.text, via: nil, calls: [], said: [], more: 0)
+          return Exchange.new(who:, action: nil, text: step.text, via: nil, calls: [], said: [], rest: [])
         end
 
         doing = intro(action)
         kind  = step.opts[:if] && " (#{Vademecum.list(step.opts[:if]).join(", ")})"
         told  = ->(effect) { "#{effect.text}#{when_text(effect, doing)}" }
-        after = effects(doing).reject { beside?(it.opts[:if], it.opts[:unless], step, doing) }
-        calls, said = after.partition { it.opts[:via] }
+        calls, said = follows(step).partition { it.opts[:via] }
         said  = said.sort_by.with_index { |effect, i| [effect.area == scenario.area && !effect.within ? 0 : 1, i] }
         Exchange.new(who:, action:, text: "#{action}#{kind}: #{doing.text}#{" — #{step.text}" if step.text}",
                      via: doing.opts[:via], calls: calls.map { [it.opts[:via], told.(it)] },
-                     said: said.first(SHOWN).map(&told), more: [said.size - SHOWN, 0].max)
+                     said: said.first(SHOWN).map(&told), rest: said.drop(SHOWN).map { outcome(it, doing) })
       end
 
       # A journey: its scenarios in order, each with its steps as [who, what, action or nil outside the system].
