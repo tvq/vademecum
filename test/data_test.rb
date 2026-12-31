@@ -151,7 +151,7 @@ class DataTest < Minitest::Test
     assert_operator effects.size, :>, Vademecum::Book::SHOWN + 1
     assert_equal effects.map(&:text), post["effects"].map { it["text"] }
     preview = post["effects"].find { it["via"] }
-    assert_equal ["web_page", nil, nil, "conversation"], preview.values_at("via", "verb", "entity", "area")
+    assert_equal ["web_page", nil, nil, "conversation"], preview.values_at("via", "touches", "entity", "area")
     assert_includes post["effects"].map { it["at"]["file"] }, "bots.rb", "an effect said in another area"
   end
 
@@ -193,13 +193,13 @@ class DataTest < Minitest::Test
                    "because" => "it is polite", "about" => [], "area" => nil,
                    "at" => { "file" => "main.rb", "line" => 20, "last_line" => 20 } }, hello)
     marked, thrown = close["effects"]
-    assert_equal({ "text" => "the sale is marked", "verb" => "changes", "entity" => "sale", "to" => [],
+    assert_equal({ "text" => "the sale is marked", "touches" => "changes", "entity" => "sale", "to" => [],
                    "sets" => ["late"], "clears" => [], "via" => nil,
                    "if" => [{ "entity" => "sale", "values" => %w[open closed].map { { "name" => it, "sort" => "state" } } }],
                    "unless" => [{ "text" => "it is noon" }],
                    "only" => [], "because" => "the owner asks", "about" => ["till"], "area" => nil,
                    "at" => { "file" => "main.rb", "line" => 15, "last_line" => 16 } }, marked)
-    assert_equal ["deletes", "sale", ["open"]], thrown.values_at("verb", "entity", "only")
+    assert_equal ["deletes", "sale", ["open"]], thrown.values_at("touches", "entity", "only")
     question = serve["along"]["questions"].first
     assert_equal({ "text" => "Who counts the money?", "recommended" => nil, "assumed" => "the clerk",
                    "because" => "nobody said", "about" => ["sale"], "area" => nil,
@@ -267,7 +267,7 @@ class DataTest < Minitest::Test
         assert_equal book.lines(word).map { |line|
           verb, entity = line.opts.slice(*Vademecum::CRUD).first.map(&:to_s)
           [line.name.to_s, word.to_s, verb, entity, line.opts[:via]&.to_s, book.effects(line).map(&:text)]
-        }, data[key].map { [*it.values_at("name", "word", "verb", "entity", "via"), it["effects"].map { |e| e["text"] }] }
+        }, data[key].map { [*it.values_at("name", "word", "touches", "entity", "via"), it["effects"].map { |e| e["text"] }] }
       end
       assert_equal book.said.count { it.word == :effect },
                    data.values_at("actions", "events").flatten.sum { it["effects"].size }
@@ -312,7 +312,7 @@ class DataTest < Minitest::Test
   def test_the_moves_the_conditions_and_the_reasons_of_an_action
     issue = named(read(BOOKS[:accounting])["actions"], "issue")
     assert_equal ["changes", "invoice", ["draft"], ["issued"], ["owner"], [], [], false, "company"],
-                 issue.values_at("verb", "entity", "from", "to", "by", "if", "unless", "also_outside", "gate")
+                 issue.values_at("touches", "entity", "from", "to", "by", "if", "unless", "also_outside", "gate")
     edit = named(read(BOOKS[:campfire])["actions"], "edit_room")
     assert_equal [[], "room"], edit.values_at("by", "gate")
     assert_equal [[["member"], ["administrator"], [term("creator", "fixed")], false], [["administrator"], [], [], false]],
@@ -379,8 +379,8 @@ class DataTest < Minitest::Test
 
   def test_an_event_has_no_word_on_who_may
     event = named(read(BOOKS[:campfire])["events"], "webhook_answers")
-    assert_equal %w[name text word verb entity from to via effects because about area at], event.keys
-    assert_equal ["creates", "message", 1], [*event.values_at("verb", "entity"), event["effects"].size]
+    assert_equal %w[name text word touches entity from to via effects because about area at], event.keys
+    assert_equal ["creates", "message", 1], [*event.values_at("touches", "entity"), event["effects"].size]
   end
 
   def test_every_place_and_thing_is_there_with_where_it_lives_and_whose_it_is
@@ -436,7 +436,7 @@ class DataTest < Minitest::Test
     assert_equal [["active", nil, true], ["deactivated", nil, false], ["banned", nil, false]],
                  user["states"].map { it.values_at("name", "text", "initial") }
     assert_equal [["deactivate", ["active"], ["deactivated"]], ["ban", ["active"], ["banned"]], ["unban", ["banned"], ["active"]]],
-                 user["transitions"].map { [it["through"]["name"], *it.values_at("from", "to")] }
+                 user["moves"].map { [it["moved_by"]["name"], *it.values_at("from", "to")] }
     assert_equal %w[ban change_credentials change_role deactivate edit_bot edit_profile reset_bot_key reset_password unban],
                  user["touching"]["changes"].map { it["name"] }.sort
   end
@@ -455,8 +455,8 @@ class DataTest < Minitest::Test
         drawn = book.draw(:states, entity["name"].to_sym).lines.filter_map do
           it.match(/\A  (?:s_)?(\w+) --> s_(\w+): (\w+)/)&.captures
         end
-        moves = entity["transitions"].flat_map do |move|
-          (move["from"].empty? ? ["any"] : move["from"]).product(move["to"]).map { [*it, move["through"]["name"]] }
+        moves = entity["moves"].flat_map do |move|
+          (move["from"].empty? ? ["any"] : move["from"]).product(move["to"]).map { [*it, move["moved_by"]["name"]] }
         end
         assert_equal drawn.sort, moves.uniq.sort, entity["name"]
       end
@@ -464,7 +464,7 @@ class DataTest < Minitest::Test
   end
 
   # What the drawing cannot say: which statement moves it, and its conditions.
-  def test_a_transition_carries_the_statement_that_says_it
+  def test_a_move_carries_the_statement_that_says_it
     data = shop(<<~'SPEC')
       define :sale, "what somebody bought", in: :till do
         states :open, :closed, :void
@@ -481,13 +481,13 @@ class DataTest < Minitest::Test
     SPEC
     sale = data["entities"].last
     assert_equal [["open", false], ["closed", true], ["void", false]], sale["states"].map { it.values_at("name", "initial") }
-    close, void, night = sale["transitions"]
-    assert_equal 3, sale["transitions"].size, "a value of a feature is no move of the life"
+    close, void, night = sale["moves"]
+    assert_equal 3, sale["moves"].size, "a value of a feature is no move of the life"
     assert_equal [["open"], ["closed"], { "word" => "action", "name" => "close" }, "action", [term("open", "state", "sale")],
-                  [{ "text" => "it is noon" }]], close.values_at("from", "to", "through", "said_by", "if", "unless")
+                  [{ "text" => "it is noon" }]], close.values_at("from", "to", "moved_by", "said_by", "if", "unless")
     assert_equal [%w[open closed], ["void"], { "word" => "action", "name" => "count" }, "effect", "it was wrong", 17],
-                 [*void.values_at("from", "to", "through", "said_by", "because"), void["at"]["line"]]
-    assert_equal [[], { "word" => "event", "name" => "night" }, "event"], night.values_at("from", "through", "said_by")
+                 [*void.values_at("from", "to", "moved_by", "said_by", "because"), void["at"]["line"]]
+    assert_equal [[], { "word" => "event", "name" => "night" }, "event"], night.values_at("from", "moved_by", "said_by")
     assert_equal [["action", "close", "action", 15], ["action", "count", "effect", 17], ["action", "count", "effect", 18],
                   ["event", "night", "event", 20]],
                  sale["touching"]["changes"].map { [*it.values_at("word", "name", "said_by"), it["at"]["line"]] }
@@ -648,14 +648,14 @@ class DataTest < Minitest::Test
     assert_equal [{ "value" => "closed", "action" => "sell", "at" => at }, { "value" => "bad", "action" => "sell", "at" => at }],
                  sale["created_as"]
     assert_includes book.about(:sale), ":closed (:sell may create it so); :bad (:sell may create it so)"
-    assert_equal [%w[define receipt]], sale["held"].map { it.values_at("word", "name") }
+    assert_equal [%w[define receipt]], sale["holds"].map { it.values_at("word", "name") }
     assert_equal [["receipt", "one", "origin"]], sale["linked"].map { it.values_at("entity", "word", "name") }
     assert_equal [["sale"], [%w[sale one clerk]]],
-                 [clerk["held"].map { it["name"] }, clerk["linked"].map { it.values_at("entity", "word", "name") }]
+                 [clerk["holds"].map { it["name"] }, clerk["linked"].map { it.values_at("entity", "word", "name") }]
     BOOKS.each_value do |book|
       read(book).values_at("actors", "entities").flatten.each do |entity|
         prose = book.about(entity["name"].to_sym)
-        assert_equal syms(entity["held"].map { it["name"] }), prose[/^These live in it or are its: (.*)$/, 1].to_s
+        assert_equal syms(entity["holds"].map { it["name"] }), prose[/^These live in it or are its: (.*)$/, 1].to_s
         links = entity["linked"].map { ":#{it["entity"]} (#{it["word"]} :#{it["name"]})" }
         assert_equal links.join(", "), prose[/^These point at it: (.*)$/, 1].to_s
       end
@@ -1022,20 +1022,20 @@ class DataTest < Minitest::Test
       in [_, "accessed_by"]
         statement(own("Entities: places and things", key))
       in [_, "kinds"]                                              then told(row("Entities: places and things", key))
-      in [_, "links" | "transitions" | "allow" | "effects" | "steps"] then statement(own(key))
+      in [_, "links" | "moves" | "allow" | "effects" | "steps"]       then statement(own(key))
       in [_, "never"]                                              then statement(row("An action", key))
       in [_, "starts_as"]                                          then statement(row(BEING, key))
       in [_, "features"]                                           then statement(own(BEING, "feature"))
       in [_, "flags"]                                              then statement([])
-      in [_, "states" | "values" | "created_as" | "held" | "linked"] then told(row(BEING, key))
+      in [_, "states" | "values" | "created_as" | "holds" | "linked"] then told(row(BEING, key))
       in [_, "touching"]                                           then told(row(BEING, key).first(5))
       in ["touching", _]                                           then told(row(BEING, "touching").drop(5))
-      in ["transitions", "through"]                                then told(row("transitions", key))
+      in ["moves", "moved_by"]                                     then told(row("moves", key))
       in [_, "along"]                                              then told(row("Scenarios and journeys", key))
       in ["document", "status"]                                    then told(table(WAITS).keys)
       in ["document", "gaps"]                                      then told(%w[kind label found])
       in [_, "found"]                                              then told(row("Gaps", key))
-      in ["document", "covered"]                                   then told(%w[looked read alone away passed scenarios
+      in ["document", "covered"]                                   then told(%w[looked read alone away not_read scenarios
                                                                                actions strangers nameless])
       in ["covered", "strangers"]                                  then told(%w[scenarios cases])
       in ["strangers", _]                                          then told(strangers_in_the_guide.fetch(key))

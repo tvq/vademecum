@@ -103,10 +103,10 @@ a tag, with exactly one key that says what the value is:
 A statement inside another has a range of its own, within that of the other. To find what a line says, take the
 innermost match: the statement with the smallest range that holds the line. Several statements may stand on one line.
 
-Some records point at a statement that has its record elsewhere (those of `touching` and `held`, for example), and
+Some records point at a statement that has its record elsewhere (those of `touching` and `holds`, for example), and
 repeat its `at`. An effect said in another area stands under its action, with the file and lines where it is said.
 
-Places in test files are different: `named_at` and `passed`, under `covered`, are relative to the current directory.
+Places in test files are different: `named_at` and `not_read`, under `covered`, are relative to the current directory.
 
 ## The document
 
@@ -172,9 +172,9 @@ An actor also holds every key under
 | `starts` | The states its life may start in, the initial one first: also those of a `starts_as` with a condition, and those an action creates it in. | computed |
 | `lost` | The states that nothing leads to and that it does not start in. | computed |
 | `created_as` | What the actions that create it say the new one is: `value`, `action`, `at`. It covers the values of features too. | computed |
-| `transitions` | What moves its life, in the keys below. | computed |
+| `moves` | What moves its life, in the keys below. | computed |
 | `touching` | What is done to it: an object with `creates`, `reads`, `changes`, `deletes` and `on`, each a list of `word`, `name`, `said_by` and `at`. | computed |
-| `held` | The places and things that live in it or are its (`in:`, `of:`): `word`, `name`, `at`. | computed |
+| `holds` | The places and things that live in it or are its (`in:`, `of:`): `word`, `name`, `at`. | computed |
 | `linked` | The lines of other entities that lead to it (one or many): `entity` (whose line it is), `word`, `name`, `at`. | computed |
 
 A record of `links`:
@@ -187,15 +187,15 @@ A record of `links`:
 | `optional` | `optional: true` is written. | written |
 | `sort` | `link` when it leads to an entity, `info` when it is information. | computed |
 
-A record of `transitions`, one for each statement that moves the life. It repeats what that statement says, `because`
-and `about` included, and its `at` is that of the statement:
+A record of `moves`, one for each statement that moves the life. It repeats what that statement says, `because` and
+`about` included, and its `at` is that of the statement:
 
 | Key | Meaning | From |
 |---|---|---|
 | `from` | The states it moves from: those of `from:`, else those that its `if:` names. `[]`: from any. | computed |
 | `to` | The states it moves to. | written |
-| `through` | The action or event that moves it, as `word` and `name`. | computed |
-| `said_by` | The word of the statement that says it: `action`, `event` or `effect`. With `effect`, `through` is the action or event that the effect belongs to. In `touching` it means the same, for `word` and `name`. | computed |
+| `moved_by` | The action or event that moves it, as `word` and `name`. | computed |
+| `said_by` | The word of the statement that says it: `action`, `event` or `effect`. With `effect`, `moved_by` is the action or event that the effect belongs to. In `touching` it means the same, for `word` and `name`. | computed |
 | `if`, `unless` | The conditions of that statement. | written |
 
 ## Actions and events
@@ -203,7 +203,7 @@ and `about` included, and its `at` is that of the statement:
 | Key | Meaning | From |
 |---|---|---|
 | `word` | `action` or `event`. | written |
-| `verb` | What it does to the thing: `creates`, `reads`, `changes`, `deletes` or `on`. | written |
+| `touches` | What it does to the thing: `creates`, `reads`, `changes`, `deletes` or `on`. | written |
 | `entity` | The thing it does it to. | written |
 | `from`, `to` | The names after `from:` and `to:`. | written |
 | `via` | The outside service, or `null`. | written |
@@ -236,7 +236,7 @@ A record of `effects`:
 
 | Key | Meaning | From |
 |---|---|---|
-| `verb`, `entity` | What the effect does to which thing, or `null` for both. | written |
+| `touches`, `entity` | What the effect does to which thing, or `null` for both. | written |
 | `to` | The states or values of a feature it sets. | written |
 | `sets`, `clears` | The flags it sets and clears. | written |
 | `via` | The outside service, or `null`. | written |
@@ -331,7 +331,7 @@ that a test passes. What is read, and how a test names a scenario or a case, is 
 | `given` | The spec as it was given on the command line. | computed |
 | `why` | Where the spec stands: it is the current directory `itself`; it lies `elsewhere`, outside it; it lies `below`, deeper in it; or it is a file `within` a directory that stands in it. | computed |
 | `instead` | In `away`: the directory to give, when `why` is `within`, else `null`. In a case that the spec does not have: the case with the other verdict, or `null` when the spec does not have that one either. | computed |
-| `passed` | What was found and not read, by why: `document` (a document or report in a test directory), `large`, `binary`, `unreadable`, `link`, `project` (another project). Each is a list of paths. | computed |
+| `not_read` | What was found and not read, by why: `document` (a document or report in a test directory), `large`, `binary`, `unreadable`, `link`, `project` (another project). Each is a list of paths. | computed |
 | `scenarios` | Every scenario: `name`, `status`, `usable`, `named_at`, `at`. | computed |
 | `usable` | The name can stand in the marker `scenario :NAME`: it has only letters, digits and `_`. | computed |
 | `named_at` | The places in test files that name it, each `file` and `line`. | computed |
@@ -361,8 +361,8 @@ may be a consequence of a change made elsewhere.
 
 - Everywhere: `at`, which moves when a line is added above; and in a condition the `sort`, and the `entity` of a term
   that has a `name`.
-- In an actor, a place and a thing: `place`, `place_area`, `initial`, `starts`, `lost`, `created_as`, `transitions`,
-  `touching`, `held` and `linked`; in a link, `target` and `sort`.
+- In an actor, a place and a thing: `place`, `place_area`, `initial`, `starts`, `lost`, `created_as`, `moves`,
+  `touching`, `holds` and `linked`; in a link, `target` and `sort`.
 - In an action: `gate`; in a row of `allow`, `heirs`, `bare` and `always`.
 - In a scenario and a journey: `areas` and `along`; in a step, `number`, `allow`, `never` and `effects`.
 - The whole of `format`, `vademecum`, `status`, `gaps` and `covered`.
