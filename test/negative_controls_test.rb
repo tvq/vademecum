@@ -887,6 +887,23 @@ class NegativeControlsTest < Minitest::Test
     end
   end
 
+  # A method that a value does take, called wrongly, is no statement with a word missing.
+  def test_a_method_called_wrongly_is_not_a_word_that_misses_a_name
+    { 'define :x, "a".center' => "center (wrong number of arguments (given 0, expected 1..2))",
+      'limit :x, "x", 5.round(1, 2, 3), :days' => "round (wrong number of arguments (given 3, expected 0..1))",
+      'limit :x, "x", Integer("many"), :days' => 'Integer (invalid value for Integer(): "many")' }.each do |statement, said|
+      method, why = said.split(" ", 2)
+      assert_equal ["s.rb:11: Ruby's #{method} cannot be called so #{why}; a statement is made of names, sentences and " \
+                    "numbers as they are"], mistakes("#{SHOP}#{statement}\n"), statement
+    end
+    assert_equal ["s.rb:11: this line cannot be read as a statement of a spec (ArgumentError: x)"],
+                 mistakes("#{SHOP}define :x, (raise ArgumentError, \"x\")\n")
+    missing = "a name, a sentence or a number is missing, or there is something extra (wrong number of arguments (given"
+    ["define :x", "define :x, \"x\", 5", "limit :x, \"x\", 5", "rule :x, \"x\" do\n  formula\nend"].each do |statement|
+      assert_match(/\As\.rb:1[12]: #{Regexp.escape(missing)}/, mistakes("#{SHOP}#{statement}\n").first, statement)
+    end
+  end
+
   # How much is a number from zero up; a period is one too.
   def test_a_limit_is_not_below_zero
     limit = ->(more) { "#{SHOP}limit :x, \"x\", #{more}\n" }

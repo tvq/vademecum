@@ -454,8 +454,7 @@ module Vademecum
               "made of names, sentences and numbers as they are"
           elsif error.is_a?(NameError) && !Vocabulary.method_defined?(error.name)
             no_word(error.name)
-          elsif error.is_a?(ArgumentError)
-            "a name, a sentence or a number is missing, or there is something extra (#{told(error)})"
+          elsif error.is_a?(ArgumentError) then misused(error)
           else told(error)
           end
         raise Error, "#{@below.fetch(file)}:#{line}: #{message}"
@@ -465,6 +464,19 @@ module Vademecum
         line = error.backtrace_locations&.find { it.path == file }&.lineno
         raise Error, "#{@below.fetch(file)}:#{line}: this line cannot be read as a statement of a spec " \
                      "(#{raised(error)})"
+      end
+
+      # What was given wrong arguments: a word, which is a method of this file, or a method of Ruby's own, as in
+      # "a".center. Anything else is Ruby of the spec's own that refuses.
+      def misused(error)
+        at = error.backtrace_locations&.first
+        if at&.path == __FILE__
+          "a name, a sentence or a number is missing, or there is something extra (#{told(error)})"
+        elsif at&.label&.match?(/[#.]/)
+          "Ruby's #{at.base_label} cannot be called so (#{told(error)}); a statement is made of names, sentences and " \
+            "numbers as they are"
+        else "this line cannot be read as a statement of a spec (#{raised(error)})"
+        end
       end
 
       # The value, in a list of one, that a method Ruby does not find was called on, as in "a".nope; nil for a word with
