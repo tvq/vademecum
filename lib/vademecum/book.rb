@@ -906,21 +906,30 @@ module Vademecum
         return ["#{example.at}: #{floats.join(", ")}: decimal fraction; write exact numbers, for example 0.23r"] if
           floats.any?
 
-        got, gives = line.args.first.call(**example.opts.except(:gives, *REASONS)), example.opts[:gives]
+        inputs, gives = example.opts.except(:gives, *REASONS), example.opts[:gives]
+        got = line.args.first.call(**inputs)
         return [] if got == gives
 
         ["#{example.at}: the formula of :#{rule.name} gives #{Vademecum.literal(got)}, but the example says " \
          "#{Vademecum.literal(gives)}"]
-      rescue ArgumentError => error
-        ["#{example.at}: the formula of :#{rule.name} does not take these inputs: #{Vademecum.told(error)}"]
       # A formula is code: whatever it raises is said at the example, also what would end the program. A signal is
       # whoever runs the tool, stopping it: no other example is tried after it.
       rescue Exception => error
+        return ["#{example.at}: the formula of :#{rule.name} does not take these inputs: #{Vademecum.told(error)}"] if
+          ArgumentError === error && !takes?(line.args.first, inputs.keys)
+
         said = "#{example.at}: the formula of :#{rule.name} could not calculate this example " \
                "(#{Vademecum.raised(error)})"
         raise Error, said if error.is_a?(SignalException)
 
         [said]
+      end
+
+      # Does a formula take inputs of these names, all that it needs among them? What it raises then is not about them.
+      def takes?(formula, given)
+        known = formula.parameters.group_by(&:first).transform_values { |all| all.map(&:last) }
+        (known.fetch(:keyreq, []) - given).empty? &&
+          (known.key?(:keyrest) || (given - known.values_at(:key, :keyreq).compact.flatten).empty?)
       end
   end
 end

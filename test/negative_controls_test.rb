@@ -993,7 +993,7 @@ class NegativeControlsTest < Minitest::Test
                    mistakes("#{SHOP}scenario :x, :clerk, \"x\" do\n  #{written}\nend\n"), written
     end
     silent = "raise Class.new(ArgumentError) { def message = raise }"
-    assert_equal ["s.rb:13: the formula of :x does not take these inputs: #<Class>"],
+    assert_equal ["s.rb:13: the formula of :x could not calculate this example (#<Class>)"],
                  mistakes("#{SHOP}rule :x, \"x\" do\n  formula ->(a:) { #{silent} }\n  example a: 1, gives: 1\nend\n")
     assert_match(/\As\.rb:12: .*#<Class>/, mistakes("#{SHOP}scenario :x, :clerk, \"x\" do\n  #{silent}\nend\n").first)
     two = lambda do |raised|
@@ -1001,6 +1001,25 @@ class NegativeControlsTest < Minitest::Test
                "  example a: 2, gives: 1\nend\n").size
     end
     assert_equal [2, 1], [two.("Exception"), two.("Interrupt")]
+  end
+
+  # That a formula does not take its inputs is said of the inputs alone: an error of the same class raised inside it is
+  # one of the calculation.
+  def test_only_inputs_a_formula_does_not_take_are_said_to_be_so
+    of = ->(formula, given) { mistakes("#{SHOP}rule :x, \"x\" do\n  formula #{formula}\n  example #{given}gives: 1\nend\n") }
+    { ["->(a:) { a }", "b: 1, "] => "missing keyword: :a", ["->(a:) { a }", "a: 1, b: 1, "] => "unknown keyword: :b",
+      ["->(a:) { a }", ""] => "missing keyword: :a", ["->(a: 1) { a }", "b: 1, "] => "unknown keyword: :b",
+      ["-> { 1 }", "a: 1, "] => "wrong number of arguments (given 1, expected 0)" }.each do |given, why|
+      assert_equal ["s.rb:13: the formula of :x does not take these inputs: #{why}"], of.(*given), given.inspect
+    end
+    { ["->(a:) { Integer(a) }", "a: \"b\", "] => 'ArgumentError: invalid value for Integer(): "b"',
+      ["->(a:) { a.round(1, 2, 3) }", "a: 1, "] => "ArgumentError: wrong number of arguments (given 3, expected 0..1)",
+      ["->(a:) { ->(b:) { b }.call }", "a: 1, "] => "ArgumentError: missing keyword: :b",
+      ["->(a:) { throw a }", "a: :b, "] => "UncaughtThrowError: uncaught throw :b",
+      ["->(**all) { raise ArgumentError, \"no\" }", "a: 1, "] => "ArgumentError: no",
+      ["->(a: Integer(\"b\")) { a }", ""] => 'ArgumentError: invalid value for Integer(): "b"' }.each do |given, why|
+      assert_equal ["s.rb:13: the formula of :x could not calculate this example (#{why})"], of.(*given), given.inspect
+    end
   end
 
   # Text that is not UTF-8 is refused where it is said, a free value included: a drawing would end on it with a backtrace.
