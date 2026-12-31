@@ -400,8 +400,9 @@ module Vademecum
       def unmarked(text) = spelled(text).gsub(LIFE_MARKS) { "##{it.ord};" }
 
       # A name in a node of the map, spelled, each space a no-break one: Mermaid wraps a long label at its spaces, and
-      # the end of a name would stand on a row of its own, as a mark does.
-      def unbroken(text) = spelled(text).gsub(/[[:space:]\u200b]/, "\u00a0")
+      # the end of a name would stand on a row of its own, as a mark does. The spaces come first: a zero-width one
+      # (U+200B) made into a space after the spelling would set a direction (DIRECTED) that nothing looks for any more.
+      def unbroken(text) = spelled(text.to_s.gsub(/[[:space:]\u200b]/, "\u00a0"))
 
       # A name as part of a Mermaid id. A word of letters, digits and _ that starts with a letter stays as written; any
       # other name is written as _ and its bytes in hex, which no such word can be, so that two names never share an id

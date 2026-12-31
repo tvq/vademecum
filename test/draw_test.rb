@@ -123,7 +123,14 @@ class DrawTest < Minitest::Test
     journey :visit, :buyer, "to come", through: %i[browse checkout]
   SPEC
   # What Mermaid takes for a statement of the direction, wherever it stands in a line of a flowchart or a state diagram.
-  DIRECTION = /direction[[:space:]]+(?:TB|BT|RL|LR|TD)/i
+  # Its spaces are those of JavaScript, where U+FEFF is one too.
+  DIRECTION = /direction[[:space:]\ufeff]+(?:TB|BT|RL|LR|TD)/i
+  # The characters that show as nothing or as a space, and the words and marks that draw looks for in a text.
+  UNSEEN  = ["\u00a0", "\u00ad", *"\u200b".."\u200d", "\u2060", "\ufeff", "\u180e", *"\u2000".."\u200a", "\u202f",
+             "\u205f", "\u3000"].freeze
+  LOOKED_FOR = ["direction LR", "style x:#a;", "classDef x:#a;", "linkStyle 0 x:#a;", "wrap: a", "nowrap: a",
+                "click a href", "subgraph x", "end", "fa:fa-car", "fas:fa-x", "%%{init: 1}%%", "$$x$$", "[[x]]",
+                '\nx', "&lt;", "\ufb02\u00b0lt\u00b6\u00df", "::", "*x*", "_x_", "`x`", "<b>x"].freeze
 
   def test_every_scenario_is_a_sequence_and_every_journey_a_strip
     BOOKS.each do |book|
@@ -1165,6 +1172,52 @@ class DrawTest < Minitest::Test
     BOOKS.each { refute_includes it.draw, "\u00a0", "no space of another kind where no name holds one" }
   end
 
+  # A character that shows as nothing or as a space, anywhere in a word that draw looks for or in place of its space:
+  # whatever draw writes for the character, the word does not become more than text by it. Every name of the map, the
+  # life, the scenario and the journey keeps its line, under its own words.
+  def test_no_unseen_character_makes_a_word_more_than_text
+    UNSEEN.each do |unseen|
+      texts = LOOKED_FOR.flat_map do |word|
+        [*(0..word.size).map { word.dup.insert(it, unseen) }, word.sub(" ", unseen)]
+      end.uniq
+      named = ->(kind) { texts.each_with_index.map { |text, i| :"#{text} #{kind}#{i}".inspect } }
+      thing, state, link, doing = %w[t s l a].map(&named)
+      book = tiny(<<~SPEC)
+        product :shop, "a shop"
+        actor :buyer, "somebody who buys"
+        define :order, "what was bought" do
+          states #{state.join(", ")}
+          #{link.map { "one #{it}, \"it\", is: :buyer" }.join("\n  ")}
+        end
+        #{thing.map { "define #{it}, \"a thing\"\ndefine #{it.sub(/"\z/, 'b"')}, \"a thing\", in: #{it}" }.join("\n")}
+        #{doing.zip(state, state.rotate, texts).map do |name, from, to, text|
+          "action #{name}, #{text.inspect}, changes: :order, from: #{from}, to: #{to}, by: :buyer do\n" \
+            "  effect #{text.inspect}\nend"
+        end.join("\n")}
+        scenario :look, :buyer, "to look" do
+          #{doing.zip(texts).map { |name, text| "step :buyer, #{name}\n  step :buyer, #{text.inspect}" }.join("\n  ")}
+        end
+        journey :visit, :buyer, "to come", through: [:look]
+      SPEC
+      seen = ->(text) { text.gsub(/[[:space:]#{UNSEEN.join}]/, "") }
+      map, look, visit, life = every_drawing(book).each { assert_inert it }
+      { map => { /^  n_\w+\["(.*)"\]$/ =>
+                   ["order", *texts.each_with_index.flat_map { |t, i| ["#{t}t#{i}", "#{t}t#{i}bin#{t}t#{i}"] }],
+                 / -- "(.*)" --> / => texts.each_with_index.map { |t, i| "one#{t}l#{i}" } },
+        life => { /^  state "(.*)" as s_/ => texts.each_with_index.map { |t, i| "#{t}s#{i}" },
+                  /^  s_\w+ --> s_\w+: (.*)$/ => texts.each_with_index.map { |t, i| "#{t}a#{i}" } },
+        look => { /^  p_buyer->>p_shop: (.*)$/ => texts.each_with_index.map { |t, i| "#{t}a#{i}:#{t}" },
+                  /^  Note right of p_shop: (.*)$/ => texts.map { "•#{it}" }, /^  Note over p_buyer: (.*)$/ => texts },
+        visit => { /^    j_\w+\(?\["(.*)"\]\)?$/ => texts.flat_map { ["buyer:#{it}"] * 2 } } }.each do |drawn, labels|
+        labels.each do |label, told|
+          found = drawn.scan(label).flatten.map { seen.(shown(it)) }
+          assert_equal told.size, found.size, "U+%04X" % unseen.ord
+          told.zip(found) { |text, drew| assert_equal seen.(text), drew, "U+%04X" % unseen.ord }
+        end
+      end
+    end
+  end
+
   # Why a line of states is there is no state of the life.
   def test_the_reason_of_the_states_is_no_state
     life = lambda do |said|
@@ -1202,10 +1255,10 @@ class DrawTest < Minitest::Test
         refute_match DIRECTION, line, "no direction of a name or a sentence"
       end
       refute_match(/[<>]/, text.gsub(%r{<br/>|->>|-->|\.->}, ""), "no markup")
-      refute_match(/%%|\$\$|\[\[|`|fa[bklrs]?:fa-|\r/, text, "no directive, math, choice, Markdown string or icon")
+      refute_match(/%%|\$\$|\[\[|`|fa[bklrs]?:fa-[\w-]|\r/, text, "no directive, math, choice, Markdown string or icon")
       refute_match(/[#;]/, text.gsub(/#(?:35|59|quot|lt|gt|\d+);/, ""), "no label ended early")
       decoded = text.gsub(/#(\d+);/) { $1.to_i.chr(Encoding::UTF_8) }
-      refute_match(/\$\$|fa[bklrs]?:fa-/, decoded, "no math and no icon once Mermaid has decoded its codes")
+      refute_match(/\$\$|fa[bklrs]?:fa-[\w-]/, decoded, "no math and no icon once Mermaid has decoded its codes")
       refute_match(/\\n|\ufb02\u00b0/, decoded, "no row of a label but draw's own, once decoded too")
       refute_match(/(?:style|classDef).*:\S*#.*;/, text, "no line that Mermaid takes for a style")
       if text.start_with?("sequenceDiagram")   # what is a setting at the start of a text there
