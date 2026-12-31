@@ -292,16 +292,16 @@ The full record, with every known weakness and what is not built yet: [`docs/sta
 
 ## Install
 
-The tool runs on Ruby 3.4 or newer and needs no gems. Its launcher, `bin/vademecum`, is POSIX `sh`: it takes the
-Ruby 4.0 that [mise](https://mise.jdx.dev) has installed, or else `ruby` on the path. It installs nothing, tells
-mise not to install anything, and leaves out the Ruby settings of the project around it (`RUBYOPT`, `RUBYLIB`,
-`GEM_HOME`, `GEM_PATH` and Bundler's). Without a new enough Ruby, `mise install ruby@4.0` adds one next to the
-Rubies you have and changes no default. When the tool cannot run, it exits with code 69 and the message says why;
-that is a setup step, not a mistake in the spec.
+The tool runs on Ruby 3.4 or newer and needs no gems beyond what comes with Ruby. Its launcher, `bin/vademecum`, is
+POSIX `sh`: it takes the Ruby 4.0 that [mise](https://mise.jdx.dev) has installed, or else `ruby` on the path. It
+installs nothing, tells mise not to install anything, and leaves out the Ruby settings of the project around it
+(`RUBYOPT`, `RUBYLIB`, `GEM_HOME`, `GEM_PATH` and Bundler's). Without a new enough Ruby, `mise install ruby@4.0` adds
+one next to the Rubies you have and changes no default. When the tool cannot run, it exits with code 69 and the
+message says why; that is a setup step, not a mistake in the spec.
 
 Without the plugin, the tool is `bin/vademecum` in a clone: `git clone https://github.com/tvq/vademecum`.
 
-This repository's CI runs the tests, and a check that the examples load, on Ubuntu with Ruby 3.4 and 4.0; that is
+This repository's CI runs the tests, and a check that the examples load, on Ubuntu with Ruby 3.4, 4.0 and 4.1; that is
 the only system it records the tool running on. Windows is untried and would need an environment with `sh`, such as
 WSL.
 

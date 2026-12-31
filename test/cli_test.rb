@@ -6,7 +6,7 @@
 # The launcher runs with a PATH that holds only stubs written here, so the real mise and ruby are never asked. The
 # program asked in this process gets a cache and a temporary directory of the test's own, so no page is written into
 # the user's.
-# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 44 child processes)
+# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 46 child processes)
 
 require "minitest/autorun"
 require "digest"
@@ -27,7 +27,7 @@ class CliTest < Minitest::Test
   PROGRAM  = File.join(ROOT, "lib", "vademecum", "cli.rb")
   EXAMPLE  = File.join(ROOT, "examples", "accounting")
   RUBY     = RbConfig.ruby   # the Ruby this test runs on: every stub hands over to it
-  NO_GEMS  = "--disable-gems"   # how the launcher starts Ruby: without RubyGems, so that no installed gem stands in
+  NO_GEMS  = "--disable-gems"   # how the launcher starts Ruby: without RubyGems, which only a Prism that is a gem needs
   UTF8     = %w[-E UTF-8]       # and with text taken as UTF-8, whatever the locale
   LOADS    = "The spec loads and is consistent"
   CANNOT   = "vademecum cannot run here"
@@ -681,6 +681,31 @@ class CliTest < Minitest::Test
       ["#{CANNOT}: Ruby #{RUBY_VERSION} at #{RUBY} cannot load Prism", "Ruby 3.4 or newer",
        "not a mistake in the spec"].each { assert_includes err, it }
     end
+  end
+
+  # Where Prism is a gem that comes with Ruby (4.1), only RubyGems finds it: a stand-in that does not load without it.
+  def test_a_prism_that_only_rubygems_finds_is_loaded
+    fake = File.join(@dir, "prism-as-a-gem")
+    FileUtils.mkdir_p(fake)
+    File.write(File.join(fake, "prism.rb"), <<~RUBY)
+      raise LoadError, "cannot load such file -- prism" unless defined?(Gem::Specification)
+      $LOAD_PATH.delete(__dir__)
+      require "prism"
+    RUBY
+    out, err, status = capture(RUBY, NO_GEMS, "-I", fake, PROGRAM, "check", EXAMPLE)
+    assert_equal [0, ""], [status.exitstatus, err]
+    assert_includes out, LOADS
+  end
+
+  # Where Prism loads without RubyGems (3.4 and 4.0), the start does not wait for it: a RubyGems that stops the program.
+  def test_rubygems_is_not_loaded_where_prism_loads_without_it
+    fake = File.join(@dir, "no-rubygems")
+    FileUtils.mkdir_p(fake)
+    File.write(File.join(fake, "rubygems.rb"), %(abort "RubyGems was loaded"\n))
+    prism = $LOAD_PATH.grep(/prism/).flat_map { ["-I", it] }   # where RubyGems found it for this test, if it did
+    out, err, status = capture(RUBY, NO_GEMS, "-I", fake, *prism, PROGRAM, "check", EXAMPLE)
+    assert_equal [0, ""], [status.exitstatus, err]
+    assert_includes out, LOADS
   end
 
   # A Ruby that cannot load the spelling checker, started as the launcher starts it: no hint, and nothing else changes.
