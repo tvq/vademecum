@@ -624,10 +624,10 @@ class CoveredTest < Minitest::Test
   def test_data_says_what_was_looked_at_and_what_was_passed_over
     passed = { document: %w[test/a.md], large: %w[test/big_test.rb], project: %w[lib/other/] }
     data = JSON.parse(shop.data(found(passed:, looked: 40, read: 9, alone: true)))["covered"]
-    assert_equal %w[looked read alone away passed scenarios actions strangers nameless], data.keys
+    assert_equal %w[looked read alone away not_read scenarios actions strangers nameless], data.keys
     assert_equal [40, 9, true, nil], data.values_at("looked", "read", "alone", "away")
     assert_equal({ "document" => %w[test/a.md], "large" => %w[test/big_test.rb], "binary" => [], "unreadable" => [],
-                   "link" => [], "project" => %w[lib/other/] }, data["passed"])
+                   "link" => [], "project" => %w[lib/other/] }, data["not_read"])
     away = JSON.parse(shop.data(Tests.away("../shop", :within, "./shop")))["covered"]
     assert_equal [0, 0, { "given" => "../shop", "why" => "within", "instead" => "./shop" }],
                  away.values_at("looked", "read", "away")

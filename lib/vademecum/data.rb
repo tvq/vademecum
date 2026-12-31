@@ -151,9 +151,9 @@ module Vademecum
           starts_as: inner(line, :starts_as).map { record(it, value: Plain.name(it.name), **conditions(it, line.name)) },
           features: features.map { named(it, values: listed(it)) }, flags: inner(line, :flag).map { named(it) },
           **life(line), created_as: @book.created_as(line).map { |value, maker| created(value, maker) },
-          transitions: @book.moves_of(line).map { transition(it) },
+          moves: @book.moves_of(line).map { moved(it) },
           touching: CRUD.to_h { |verb| [verb, @book.touching(verb, line.name).map { touch(it) }] },
-          held: @book.held_by(line.name).map { { word: Plain.name(it.word), name: Plain.name(it.name), at: position(it) } },
+          holds: @book.held_by(line.name).map { { word: Plain.name(it.word), name: Plain.name(it.name), at: position(it) } },
           linked: @book.linked_to(line.name).map { linked(it) } }
       end
 
@@ -186,10 +186,10 @@ module Vademecum
       # A value that a kinds or states line lists, with the sentence it has there or nil.
       def value(line, name, **own) = { name: Plain.name(name), text: Plain.text(line.opts[name]), **own }
 
-      def transition(move)
+      def moved(move)
         line, doing = move.line, @book.doing_of(move.line)
         record(line, from: Plain.names(move.from), to: Plain.names(move.to),
-                     through: { word: Plain.name(doing.word), name: Plain.name(doing.name) },
+                     moved_by: { word: Plain.name(doing.word), name: Plain.name(doing.name) },
                      said_by: Plain.name(line.word), **conditions(line, @book.thing_of(doing)))
       end
 
@@ -232,7 +232,7 @@ module Vademecum
 
       # What an action and an event both say. The effects are all of them, those said in other areas too.
       def doing(line, **own)
-        named(line, word: Plain.name(line.word), verb: Plain.name(@book.crud_of(line)),
+        named(line, word: Plain.name(line.word), touches: Plain.name(@book.crud_of(line)),
                     entity: Plain.name(@book.thing_of(line)), from: Plain.names(line.opts[:from]),
                     to: Plain.names(line.opts[:to]), via: Plain.name(line.opts[:via]), **own,
                     effects: @book.effects(line).map { effect(it, @book.thing_of(line)) })
@@ -260,10 +260,10 @@ module Vademecum
                             bare: permit.bare?, always: @book.always?(permit, action))
       end
 
-      # verb and entity are nil when the effect names no thing that it touches. Its conditions are about the thing of the
-      # action or event it follows.
+      # touches and entity are nil when the effect names no thing that it touches. Its conditions are about the thing of
+      # the action or event it follows.
       def effect(line, thing)
-        record(line, text: Plain.text(line.text), verb: Plain.name(@book.crud_of(line)),
+        record(line, text: Plain.text(line.text), touches: Plain.name(@book.crud_of(line)),
                      entity: Plain.name(@book.thing_of(line)),
                      **%i[to sets clears].to_h { [it, Plain.names(line.opts[it])] }, via: Plain.name(line.opts[:via]),
                      **conditions(line, thing), only: Plain.names(line.opts[:only]))
@@ -333,12 +333,13 @@ module Vademecum
         { kind: Plain.name(kind.kind), label: kind.label, found: }
       end
 
-      # What the test files name. Places here (named_at, passed) are below the current directory, not below the spec's.
+      # What the test files name. Places here (named_at, not_read) are below the current directory, not below that
+      # of the spec.
       def covered
         facts = @book.coverage(@found)
         away  = @found.away&.then { { given: it.given, why: Plain.name(it.why), instead: it.instead } }
         { looked: @found.looked, read: @found.read, alone: @found.alone, away:,
-          passed: [:document, *Book::UNREAD.keys].to_h { [it, @found.passed.fetch(it, [])] },
+          not_read: [:document, *Book::UNREAD.keys].to_h { [it, @found.passed.fetch(it, [])] },
           scenarios: facts.scenarios.map { sought(it) }, actions: facts.actions.map { tried(it) },
           strangers: { scenarios: facts.strangers.map { stranger(it) }, cases: facts.twisted.map { twisted(it) } },
           nameless: { readings: facts.readings, unusable: facts.unusable } }
