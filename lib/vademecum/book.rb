@@ -766,7 +766,7 @@ module Vademecum
 
         return ["#{example.at}: example needs gives:"] unless example.opts.key?(:gives)
 
-        floats = example.opts.select { _2.is_a?(Float) }.keys
+        floats = example.opts.select { |_, value| Vademecum.bounds(value).any?(Float) }.keys
         return ["#{example.at}: #{floats.join(", ")}: decimal fraction; write exact numbers, for example 0.23r"] if
           floats.any?
 

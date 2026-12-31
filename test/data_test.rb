@@ -859,7 +859,7 @@ class DataTest < Minitest::Test
     ['[].tap { it << it }', '{}.tap { it[:a] = it }', '4000.times.inject(1) { |all, _| [all] }',
      '4000.times.inject(1) { |all, _| { a: all } }', '"abc".dup.force_encoding("Emacs-Mule")', "Float::NAN"].each do |written|
       more = "setting :rate, \"what a day costs\", default: #{written}\n"
-      more += "rule :price, \"what it costs\", source: #{written} do\n  formula ->(a:) { 1 }\n  example a: [#{written}], " \
+      more += "rule :price, \"what it costs\", source: #{written} do\n  formula ->(a:) { 1 }\n  example a: [#{written.sub("Float::NAN", "1")}], " \
               "gives: 1\nend\n"
       made, rate, clerk = in_a_directory("main.rb" => SHOP + more) do |dir|
         book = Vademecum.load(dir)

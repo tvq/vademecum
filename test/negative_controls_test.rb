@@ -767,6 +767,17 @@ class NegativeControlsTest < Minitest::Test
     assert loads("#{SHOP}rule :x, \"x\" do\n  formula -> { 1 }\n  example gives: 1\nend\n")
   end
 
+  # A decimal fraction is not exact wherever it stands in an example: at the top, in a list, a hash or a range.
+  def test_a_decimal_fraction_deep_in_an_example_is_refused
+    ["0.5", "[1, 0.5]", "{ net: [0.5] }", "0.5..1", "{ 0.5 => 1 }"].each do |written|
+      assert_equal ["s.rb:13: a: decimal fraction; write exact numbers, for example 0.23r"],
+                   mistakes("#{SHOP}rule :x, \"x\" do\n  formula ->(a:) { 1 }\n  example a: #{written}, gives: 1\nend\n"), written
+    end
+    assert_equal ["s.rb:13: gives: decimal fraction; write exact numbers, for example 0.23r"],
+                 mistakes("#{SHOP}rule :x, \"x\" do\n  formula ->(a:) { [1] }\n  example a: 1, gives: [1.0]\nend\n")
+    assert loads("#{SHOP}rule :x, \"x\" do\n  formula ->(a:) { 1 }\n  example a: [0.5r, { net: 2 }].then { it << it }, gives: 1\nend\n")
+  end
+
   # How much is a number from zero up; a period is one too.
   def test_a_limit_is_not_below_zero
     limit = ->(more) { "#{SHOP}limit :x, \"x\", #{more}\n" }
