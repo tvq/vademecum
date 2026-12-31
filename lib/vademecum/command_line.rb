@@ -115,7 +115,7 @@ module Vademecum
           when SKETCH     then book.sketch(*names)
           when CASES      then book.cases(names.first)
           end
-        tell(out, text)
+        tell(out, command == "data" ? text : shown(text))   # the data keeps every value as it was written
         0
       rescue Vademecum::Unknown => error
         known = book.names(*{ "covered" => %i[scenario], CASES => %i[scenario journey action], PAGE => NAMING }
@@ -127,6 +127,10 @@ module Vademecum
         64
       end
     end
+
+    # An answer for a terminal, on which no text of the spec may move the cursor or turn a line round. A carriage return
+    # stands for a line break, and does not lead back over what the line says.
+    def self.shown(answer) = Vademecum.legible(answer).gsub(/\r\n?/, "\n")
 
     # [command, names as symbols, DIR or nil, the last argument when only the want of a slash made it a name], or nil
     # when the arguments fit no command. Where their number decides, it decides alone. Where it cannot (covered, cases

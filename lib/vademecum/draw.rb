@@ -33,12 +33,6 @@ module Vademecum
       ---
     TEXT
     TITLE_ROWS = 2
-    # The characters that embed, override or isolate a direction of writing: what follows one stands in another order
-    # than it was written ("pay", U+202E and "now" as "paywon"). The marks that a text written from right to left needs
-    # (U+200E, U+200F, U+061C) are none of them.
-    TURNS   = "\u202a-\u202e\u2066-\u2069"
-    # The control characters: a line feed and a carriage return, which end a line of an answer on the page, are none.
-    CONTROL = /[[:cntrl:]&&[^\n\r]]/
     # What Mermaid reads in a label as more than text, and how it is written: a hash, a semicolon or a quote ends the
     # label early; < and > are markup, a backtick a Markdown string; %% opens a directive, [[ a choice, a fork or
     # a join of states: each as its entity code, of a pair the first. $$ is math, fa:fa-NAME an icon and \n a line
@@ -346,13 +340,8 @@ module Vademecum
       # Whether the drawing of a scenario leaves effects out.
       def cut?(scenario) = scene_of(scenario).steps.any? { it.rest.any? }
 
-      # Text as it is shown, in a drawing, a sketch, the document and the page: in the order it was written, without
-      # the characters that set what follows them in another (TURNS), and each control character but a line break
-      # a space. Nothing that looks for something in a text may come before this.
-      def legible(text) = text.to_s.delete(TURNS).gsub(CONTROL, " ")
-
-      # The same on one line: each line break, with the space around it, as one space.
-      def flat(text) = legible(text.to_s.gsub(BREAK, " "))
+      # Text as it is shown (legible) on one line: each line break, with the space around it, as one space.
+      def flat(text) = Vademecum.legible(text.to_s.gsub(BREAK, " "))
 
       # A name or a sentence as Markdown text, on a line of its own, in a heading or in a cell of a table: flat, no
       # space at either end, a backslash before each character that Markdown reads. A plain word stays as written.

@@ -10,10 +10,13 @@ require "rbconfig"
 module Vademecum
   VERSION = "0.0.6"   # vademecum --version prints it; .claude-plugin/plugin.json carries the same, and a test checks it
 
-  Error       = Class.new(StandardError)
+  # What the tool says itself. It may quote what a spec or a person wrote, and shows it so that it cannot act on the
+  # terminal (harmless).
+  Said        = Class.new(StandardError) { def initialize(message = nil) = super(message && Vademecum.harmless(message)) }
+  Error       = Class.new(Said)
   Unknown     = Class.new(Error)           # a name the spec does not know: whoever asked must not guess
   Unavailable = Class.new(StandardError)   # this Ruby lacks what vademecum needs: no mistake in the spec
-  Misuse      = Class.new(StandardError)   # a known name that a command does not take: wrong usage, not the spec's
+  Misuse      = Class.new(Said)              # a known name that a command does not take: wrong usage, not the spec's
 
   WORDS   = %i[product area actor role external place accessed_by define one many kinds states starts_as flag action
                allow never effect event scenario step journey rule formula example limit setting question].freeze
@@ -43,6 +46,12 @@ module Vademecum
   SINGLE  = [*CRUD, :in, :is, :optional, :via, :through, :also_outside, :status, :per].freeze
   PLAIN   = [NilClass, TrueClass, FalseClass, Symbol, String, Integer, Float, Rational, Array, Hash].freeze
   BREAK   = /[[:space:]]*\R[[:space:]]*/   # a line break in a name or a sentence, and the space around it
+  # The characters that embed, override or isolate a direction of writing: what follows one stands in another order
+  # than it was written ("pay", U+202E and "now" as "paywon"). The marks that a text written from right to left needs
+  # (U+200E, U+200F, U+061C) are none of them.
+  TURNS   = "\u202a-\u202e\u2066-\u2069"
+  # The control characters: a line feed and a carriage return, which end a line of an answer on the page, are none.
+  CONTROL = /[[:cntrl:]&&[^\n\r]]/
   FIXED   = %i[creator own].freeze            # condition words that are not names of the spec
   GEMS    = %i[gem gem_original_require].freeze   # what RubyGems adds to Ruby's own, where it is loaded
   # The libraries of Ruby's own that the tool uses, Prism apart; digest/sha2 is loaded by digest, when it is needed.
@@ -208,6 +217,15 @@ module Vademecum
       else value
       end
     end
+
+    # Text as it is shown, in an answer, a drawing, a sketch, the document and the page: in the order it was written,
+    # without the characters that set what follows them in another (TURNS), and each control character but a line break
+    # a space. Nothing that looks for something in a text may come before this.
+    def legible(text) = text.to_s.delete(TURNS).gsub(CONTROL, " ")
+
+    # Text of an error, which quotes what was written: each of those characters, and a carriage return, as Ruby writes
+    # it (\u202E, \e), so that the reader finds it in the spec.
+    def harmless(text) = Plain.text(text.to_s).gsub(/[#{TURNS}]|#{CONTROL}|\r/o) { it.dump[1...-1] }
 
     # A likely meant name: a near spelling, or else a longer name it starts (:admin, :administrator). The spelling
     # checker is required here, where it is used: without RubyGems Ruby does not load it at the start. A Ruby that

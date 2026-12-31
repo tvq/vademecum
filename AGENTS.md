@@ -58,6 +58,9 @@ yes to the exact text, and with nothing from their project in it.
   closed by its reader (`| head -1`) ends the tool without a word.
   A check that reads one statement to judge another says nothing when the one it reads is itself refused, and
   whatever is written, loading never ends with a backtrace.
+- **A text of a spec cannot act on the terminal.** `Vademecum.legible` is the one place that says how such a text is
+  shown, in answers, drawings, sketches and the page; an error shows the characters it takes out as Ruby writes them
+  (`Vademecum.harmless`), and `data` keeps every value as written.
 - **The page is the only file the tool writes.** Every other command prints its answer and writes nothing. `page`
   writes one HTML file outside the project (the user's cache directory, else a directory of the user's own in the
   temporary one) and exits with 73 when no directory takes it; the page, when opened, loads one script from a CDN. The
