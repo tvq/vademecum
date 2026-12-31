@@ -53,6 +53,8 @@ yes to the exact text, and with nothing from their project in it.
 - **Errors name the file and the line**, say what is wrong and, where a name is near, which one was meant. A spec
   that does not load exits with 1; a name the spec does not know exits with 2 and tells the reader not to guess;
   vademecum that cannot run here exits with 69, says why, and is never worded as a mistake in the spec.
+  A check that reads one statement to judge another says nothing when the one it reads is itself refused, and
+  whatever is written, loading never ends with a backtrace.
 - **The page is the only file the tool writes.** Every other command prints its answer and writes nothing. `page`
   writes one HTML file outside the project (the user's cache directory, else a directory of the user's own in the
   temporary one) and exits with 73 when no directory takes it; the page, when opened, loads one script from a CDN. The

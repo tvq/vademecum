@@ -7,9 +7,12 @@ This is an early version. The vocabulary has gone through four rounds and may st
 
 ## What has been tested
 
-- **The loader:** 142 deliberate mistakes that cover every word and option; each stops loading at the right line
+- **The loader:** 159 deliberate mistakes that cover every word and option; each stops loading at the right line
   with a message that says what is wrong. A Ruby file that is not a spec file, next to the spec or in place of it,
-  stops loading before any file runs; a file that cannot be read is named in one line.
+  stops loading before any file runs; a file that cannot be read is named in one line. Lists that hold themselves,
+  lists too deep and objects of Ruby are tried in every option that is checked: each is one error at its line, never
+  a backtrace. Where a check reads one statement to judge another and the one it reads is itself refused, only the
+  refused one is said; this is tested on small specs, with the whole list of errors.
 - **The command line:** the launcher is tested with stand-ins for mise and Ruby on an otherwise empty path: which
   Ruby it takes, that it tells mise not to install, that the project's Ruby settings and `CDPATH` stay out, that it
   reaches the program through links, and that arguments and exit codes pass through. Whether a `ruby` on the path

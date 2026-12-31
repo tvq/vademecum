@@ -81,9 +81,9 @@ No term is a free value: a spec with anything else under `if:` or `unless:` does
 
 ### Free values
 
-An amount, a default, and the inputs and the result of an example may be any value of Ruby. `null`, `true`, `false`,
-whole numbers, decimal fractions, strings and lists are written as JSON has them. An object in a free value is always
-a tag, with exactly one key that says what the value is:
+A default, and the inputs and the result of an example, may be any value of Ruby; an amount is a number, written in the
+same way. `null`, `true`, `false`, whole numbers, decimal fractions, strings and lists are written as JSON has them.
+An object in a free value is always a tag, with exactly one key that says what the value is:
 
 - `{"rational": [23, 100]}`: the exact number `0.23r`, as numerator and denominator.
 - `{"name": "days"}`: a symbol.
