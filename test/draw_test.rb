@@ -1175,6 +1175,39 @@ class DrawTest < Minitest::Test
                  drawn.scan(/^  s_\w+ --> s_\w+: (.*)$/).flatten
   end
 
+  # What follows a step, in the note and in the list of what it leaves out: first what the files of the scenario's own
+  # area add outside the action, then what stands in the action, then what other areas add, each in the order of the
+  # spec. Without an area the files that name none are its own.
+  def test_effects_added_outside_an_action_stand_first_only_from_the_area_of_the_scenario
+    pay = <<~SPEC
+      action :pay, "to pay", reads: :order, by: :buyer do
+        effect "in one"
+        effect "in two"
+      end
+    SPEC
+    adds = ->(area, name) { "#{"area :#{area}, \"it\"\n" if area}effect :pay, \"#{name} one\"\neffect :pay, \"#{name} two\"\n" }
+    trip = "scenario :checkout, :buyer, \"to buy\" do\n  step :buyer, :pay\nend\n"
+    shop = "product :shop, \"a shop\"\nactor :buyer, \"who buys\"\ndefine :order, \"what was bought\"\n"
+    told = lambda do |book|
+      text = book.draw
+      [text[/Note right of p_shop: (.*)$/, 1].split("<br/>"), text.lines(chomp: true).grep(/\A- /)]
+    end
+    near = tiny(shop + pay, "#{adds.(:post, "post")}#{trip}", { "ads.rb" => adds.(:ads, "ads") })
+    assert_equal [["• post one", "• post two", "• in one", "• in two", "• ads one", "… and 1 more: about pay"], ["- ads two"]],
+                 told.(near)
+    bare = tiny(shop + pay + trip, adds.(nil, "zone"), { "ads.rb" => adds.(:ads, "ads") })
+    assert_equal [["• zone one", "• zone two", "• in one", "• in two", "• ads one", "… and 1 more: about pay"], ["- ads two"]],
+                 told.(bare)
+  end
+
+  # A spec in which nothing has states has no heading for them, as it has none for journeys that it lacks.
+  def test_the_document_has_a_heading_only_for_what_is_there
+    shop = "product :shop, \"a shop\"\nactor :buyer, \"who buys\"\naction :look, \"to look\", reads: :order, by: :buyer\n"
+    heads = ->(order) { tiny("#{shop}define :order, \"what was bought\"#{order}\n").draw.lines(chomp: true).grep(/\A## /) }
+    assert_equal ["## Map", "## Who may do what", "## Scenarios"], heads.("")
+    assert_equal ["## Map", "## Who may do what", "## States", "## Scenarios"], heads.(" do\n  states :open, :paid\nend")
+  end
+
   # Mermaid puts the labels of a map, a life and a journey into the picture as HTML, where &lt; is one character, and so
   # is &copy without its semicolon. The & is a code there, with a word joiner after it, so that it starts no reference
   # however often the text is decoded. In a scenario a label is text, and the & stays as it is.
@@ -1196,6 +1229,8 @@ class DrawTest < Minitest::Test
       journey :visit, :buyer, "to come", through: [:look]
     SPEC
     every_drawing(book).each { assert_inert it }
+    assert_includes tiny("product :shop, \"a shop\"\n", "area :\"&lt;in&gt;\", \"a yard\"\ndefine :jar, \"a jar\"\n").draw(:map),
+                    '["#38;#8288;lt#59;in#38;#8288;gt#59;"]', "the box of an area too"
     { book.draw(:map) => ['["a~amp#59;b"]', '["jar<br/>in a~amp#59;b"]', '-- "one ~copy" -->', '["q&"]'],
       book.draw(:states, :"a&amp;b") => ['"~lt#59;b~gt#59;" as ', '"~#35;38#59;" as ', ": R~D"],
       book.draw(:scenario, :visit) => ["1. look: to see a~amp#59;b", "buyer: to look ~lt#59;i~gt#59;"],
@@ -1459,10 +1494,11 @@ class DrawTest < Minitest::Test
          .to_h { |area, body| [area, body.scan(/^    n_(\w+)/).flatten] }
     end
 
-    def tiny(source, area = nil)
+    def tiny(source, area = nil, more = {})
       Dir.mktmpdir("vademecum-draw") do |dir|
         File.write(File.join(dir, "main.rb"), source)
         File.write(File.join(dir, "zone.rb"), area) if area
+        more.each { |name, text| File.write(File.join(dir, name), text) }
         Vademecum.load(dir)
       end
     end
