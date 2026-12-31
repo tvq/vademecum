@@ -958,6 +958,19 @@ class DataTest < Minitest::Test
     assert_match(/\A#<Proc/, Plain.value(-> { 1 })[:ruby])
   end
 
+  # A break in a name is a space where the statement names something; a free value is nobody's name, and stays.
+  def test_a_line_break_in_a_name_stays_only_in_a_free_value
+    rules = %(rule :"b\\nc", "r" do\n  formula ->(a:) { a }\n  example a: :"d\\ne", gives: :"d\\ne"\nend\n)
+    more = %(setting :"a\\nb", "s", default: [:"d\\ne", { "f\\ng": 1 }]\n#{rules})
+    document = in_a_directory("main.rb" => SHOP + more) { JSON.parse(Vademecum.load(it).data) }
+    setting, rule = document["settings"].last, document["rules"].last
+    assert_equal ["a b", "b c"], [setting["name"], rule["name"]]
+    assert_equal [{ "name" => "d\ne" }, { "hash" => [[{ "name" => "f\ng" }, 1]] }], setting["default"]
+    assert_equal [{ "name" => "d\ne" }] * 2, rule["examples"].first.then { [it["inputs"]["a"], it["gives"]] }
+    guide = File.read(File.join(__dir__, "..", "docs", "data.md"), encoding: Encoding::UTF_8).split.join(" ")
+    assert_includes guide, "A line break in a name is a space, but in a [free value](#free-values) a name stays exactly as written."
+  end
+
   def test_a_position_is_the_file_below_the_spec_and_its_lines
     book = BOOKS[:campfire]
     assert_equal({ file: "rooms.rb", line: 3, last_line: 8 }, Vademecum::Records.new(book).position(book.intro(:room)))
