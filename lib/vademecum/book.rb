@@ -622,7 +622,8 @@ module Vademecum
          "#{Vademecum.literal(gives)}"]
       rescue ArgumentError => error
         ["#{example.at}: the formula of :#{rule.name} does not take these inputs: #{error.message}"]
-      rescue StandardError => error   # a formula is code: whatever it raises is said at the example
+      # A formula is code: whatever it raises is said at the example, also what would end the program.
+      rescue StandardError, ScriptError, SystemStackError, SystemExit => error
         ["#{example.at}: the formula of :#{rule.name} could not calculate this example " \
          "(#{error.class}: #{error.message.lines.first&.strip})"]
       end

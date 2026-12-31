@@ -37,6 +37,7 @@ module Vademecum
   MARKS   = { draft: "not agreed with the owner yet; the system does not do it",
               in_progress: "agreed, the owner said to build it; the system does not do it yet" }.freeze
   FREE    = %i[kinds states example].freeze   # their other keywords are values or inputs, not options
+  LOOSE   = { setting: %i[default], rule: %i[source] }.freeze   # options whose value may be anything Ruby has
   FIXED   = %i[creator own].freeze            # condition words that are not names of the spec
   GEMS    = %i[gem gem_original_require].freeze   # what RubyGems adds to Ruby's own, where it is loaded
   # The libraries of Ruby's own that the tool uses, Prism apart; digest/sha2 is loaded by digest, when it is needed.
@@ -145,7 +146,19 @@ module Vademecum
     end
 
     def list(value)  = value.nil? ? [] : (value.is_a?(Array) ? value : [value])
-    def atoms(value) = [value].flatten.flat_map { it.is_a?(Hash) ? atoms(it.to_a) : [it] }
+
+    # What stands in a value that is no list and no hash, however deep, in order. One that holds itself is entered once.
+    def atoms(value)
+      left, entered, found = [value], {}.compare_by_identity, []
+      until left.empty?
+        case (given = left.shift)
+        when Array, Hash then (entered[given] = true) && left.unshift(*given.to_a) unless entered.key?(given)
+        else found << given
+        end
+      end
+      found
+    end
+
     def either(them) = [*them[..-3], them.last(2).join(" or ")].join(", ")   # "a, b or c"
 
     # A likely meant name: a near spelling, or else a longer name it starts (:admin, :administrator). The spelling
@@ -157,7 +170,7 @@ module Vademecum
       words, word = among.map(&:to_s).uniq, word.to_s
       DidYouMean::SpellChecker.new(dictionary: words).correct(word).first ||
         (words.find { it.start_with?(word) } if word.size >= 3)
-    rescue LoadError
+    rescue LoadError, ArgumentError, EncodingError   # the last two: a text that is not valid is near to no name
       nil
     end
 
@@ -166,12 +179,17 @@ module Vademecum
                   "The spec does not know it. Do not guess and do not add it yourself: ask the owner of the spec.")
     end
 
-    def literal(value)
+    # A value as it reads in a spec. around are the lists it stands in: one that stands in itself, or too deep, is cut.
+    def literal(value, around = [])
       case value
       when Rational then "#{value.denominator == 1 ? value.numerator : value.to_f}r"
       when Proc     then "->(…) { … }"
-      when Array    then "[#{value.map { literal(it) }.join(", ")}]"   # per: [1r, :days], not [(1/1), :days]
-      else value.inspect
+      when Array    # per: [1r, :days], not [(1/1), :days]
+        return "[...]" if around.size == Plain::DEPTH || around.any? { it.equal?(value) }
+
+        "[#{value.map { literal(it, [*around, value]) }.join(", ")}]"
+      when String, Symbol then value.inspect
+      else Plain.shown(value) { Plain.faceless?(value) ? Plain.kind(value) : value.inspect }
       end
     end
 
@@ -338,6 +356,7 @@ module Vademecum
           allowed.include?(word)
         raise Error, "#{here}: area stands once, as the first statement of the file" if word == :area && !@first
 
+        plain!(word, args, opts, here)
         named = %i[scenario journey].include?(word) ? [args[0], args[1]] : [args[0]]
         sentence = %i[scenario journey].include?(word) ? args[2] : args[1]
         if NAMING.include?(word) && !(named.all?(Symbol) && sentence.is_a?(String) && !sentence.empty?)
@@ -354,6 +373,34 @@ module Vademecum
                        "It takes: #{known.map { "#{it}:" }.join(", ")}"
         end
         answered!(word, opts, here)
+      end
+
+      # An argument is any expression of Ruby. What a statement says is made of names, sentences, numbers, and lists and
+      # { … } of them; anything else, and a list without an end, stops here, before a check reads or shows it. The
+      # values that are free (LOOSE, the inputs of an example) may be anything.
+      def plain!(word, args, opts, here)
+        checked = word == :example ? {} : opts.except(*LOOSE.fetch(word, []))
+        [[word, args], *checked].each do |said, value|
+          wrong = odd(value, code: word == :formula) or next
+          raise Error, "#{here}: #{said}: holds #{wrong}"
+        end
+      end
+
+      # What in a value is none of these, in words, or nil. around are the lists and hashes it stands in.
+      def odd(value, around = [], code: false)
+        case value
+        when nil, true, false, Symbol, String, Numeric then nil
+        when Array, Hash
+          return "a #{value.is_a?(Hash) ? "{ … }" : "list"} that holds itself, so it has no end" if
+            around.any? { it.equal?(value) }
+          return "lists too deep in one another (more than #{Plain::DEPTH})" if around.size == Plain::DEPTH
+
+          value.to_a.each { |held| odd(held, [*around, value], code:)&.then { return it } }
+          nil
+        when ->(given) { code && Proc === given } then nil
+        else "#{literal(value)}, an object of Ruby; a statement is made of names, sentences, numbers and " \
+             "lists of them"
+        end
       end
 
       # The answers a question may carry, neither of them a statement: recommended:, the answer the agent would choose,

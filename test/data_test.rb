@@ -868,8 +868,13 @@ class DataTest < Minitest::Test
       more = "setting :rate, \"what a day costs\", default: #{written}\n"
       more += "rule :price, \"what it costs\", source: #{written} do\n  formula ->(a:) { 1 }\n  example a: #{written}, " \
               "gives: 1, because: #{written}\nend\n" unless written.include?("Class.new")
-      made = in_a_directory("main.rb" => SHOP + more) { Vademecum.load(it).data }
+      made, rate, clerk = in_a_directory("main.rb" => SHOP + more) do |dir|
+        book = Vademecum.load(dir)
+        [book.data, book.about(:rate), book.about(:clerk)]
+      end
       assert JSON.parse(made)["settings"], written
+      assert_includes rate, "default: ", "#{written}: the answers in prose have the same free values"
+      assert_includes clerk, ":clerk — actor", "#{written}: also those that look for a name in them"
     end
     Encoding.list.each { |encoding| assert_equal Encoding::UTF_8, Plain.text("abc".dup.force_encoding(encoding)).encoding }
     assert_equal ["abc", "a\u{FFFD}", "\u{FFFD}b"],

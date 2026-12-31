@@ -18,6 +18,53 @@ class NegativeControlsTest < Minitest::Test
             "run. Every .rb file under the directory given must be a spec file: take this file out, or give the " \
             "directory of the spec (usually vademecum/)"   # the message about a whole file, after its name and line
 
+  # A small spec for what the examples do not say; the tests add statements to it.
+  SHOP = <<~'SPEC'
+    product :shop, "a shop"
+    external :bank, "a bank"
+    actor :clerk, "somebody who sells"
+    place :till, "where the money is" do
+      accessed_by :clerk
+    end
+    define :sale, "what somebody bought", in: :till, of: :clerk do
+      states :open, :closed
+    end
+    action :sell, "to sell", creates: :sale, by: :clerk
+  SPEC
+
+  # Every option whose value is no free one, and every word that takes names by position: a statement with a value to
+  # put in, and the line of it that says the value.
+  PLACES = {
+    "in"          => ['define :x, "x", in: %s', 1], "of" => ['define :x, "x", of: %s', 1],
+    "accessed_by" => ["place :x, \"x\" do\n  accessed_by :clerk, (%s)\nend", 2],
+    "through"     => ["place :x, \"x\" do\n  accessed_by :clerk, through: %s\nend", 2],
+    "is"          => ["actor :x, \"x\" do\n  role :y, \"y\", is: %s\nend", 2],
+    "optional"    => ["define :x, \"x\" do\n  one :y, \"y\", optional: %s\nend", 2],
+    "kinds"       => ["define :x, \"x\" do\n  kinds :a, (%s)\nend", 2],
+    "b"           => ["define :x, \"x\" do\n  states :a, b: %s\nend", 2],
+    "starts_as"   => ["define :x, \"x\" do\n  states :a, :b\n  starts_as(%s)\nend", 3],
+    "changes"     => ['action :x, "x", changes: %s, by: :clerk', 1], "on" => ['action :x, "x", on: %s, by: :clerk', 1],
+    "creates"     => ['action :x, "x", creates: %s, by: :clerk', 1],
+    "from"        => ['action :x, "x", changes: :sale, from: %s, by: :clerk', 1],
+    "to"          => ['action :x, "x", changes: :sale, to: %s, by: :clerk', 1],
+    "by"          => ['action :x, "x", on: :sale, by: %s', 1], "via" => ['action :x, "x", on: :sale, by: :clerk, via: %s', 1],
+    "if"          => ['action :x, "x", on: :sale, by: :clerk, if: %s', 1],
+    "unless"      => ['action :x, "x", on: :sale, by: :clerk, unless: %s', 1],
+    "also_outside" => ['action :x, "x", on: :sale, by: :clerk, also_outside: %s', 1],
+    "allow"       => ["action :x, \"x\", on: :sale do\n  allow :clerk, (%s)\nend", 2],
+    "effect"      => ["action :x, \"x\", on: :sale, by: :clerk do\n  effect \"y\", (%s)\nend", 2],
+    "sets"        => ["action :x, \"x\", on: :sale, by: :clerk do\n  effect \"y\", changes: :sale, sets: %s\nend", 2],
+    "clears"      => ["action :x, \"x\", on: :sale, by: :clerk do\n  effect \"y\", changes: :sale, clears: %s\nend", 2],
+    "only"        => ["action :x, \"x\", on: :sale, by: :clerk do\n  effect \"y\", only: %s\nend", 2],
+    "step"        => ["scenario :x, :clerk, \"x\" do\n  step :clerk, :sell, (%s)\nend", 2],
+    "status"      => ["scenario :x, :clerk, \"x\", status: %s do\n  step :clerk, :sell\nend", 1],
+    "journey"     => ['journey :x, (%s), "x", through: [:y]', 1],
+    "define"      => ['define((%s), "x")', 1], "about" => ['rule :x, "x", about: %s', 1],
+    "because"     => ['rule :x, "x", because: %s', 1], "formula" => ["rule :x, \"x\" do\n  formula(%s)\nend", 2],
+    "limit"       => ['limit :x, "x", (%s), :days', 1], "per" => ['limit :x, "x", 1, :attempts, per: %s', 1],
+    "question"    => ["question(%s)", 1], "assumed" => ['question "x?", assumed: %s', 1]
+  }.freeze
+
   # [what, spec, file, text, replacement, fragments of the message, line of the error when not the changed one]
   CONTROLS = [
     # product, area, actor, role, external
@@ -277,6 +324,8 @@ class NegativeControlsTest < Minitest::Test
      ["because: takes a quoted sentence that is not empty"], 87],
     ["if: an empty sentence", :campfire, "rooms.rb", "if: \"they come in from a link to a specific message\"", "if: \"\"",
      ["a condition is a name or a sentence that is not empty"]],
+    ["if: a list that holds itself", :accounting, "accounting.rb", "by: :accountant, if: :issued",
+     "by: :accountant, if: [:issued].tap { it << it }", ["if: holds a list that holds itself, so it has no end"]],
     ["in: at itself", :campfire, "conversation.rb", "or an emoji\", in: :message", "or an emoji\", in: :boost",
      [":boost does not live in itself (in:)"]],
     ["formula outside a rule", :accounting, "accounting.rb", "question \"May", "formula ->(a:) { a }\nquestion \"May",
@@ -511,6 +560,43 @@ class NegativeControlsTest < Minitest::Test
                  mistakes(%(#{start}define :pass, "a pass", of: :buyer\n))
     assert_equal ["s.rb:7: also_outside: means nothing: :jar does not live in any place"],
                  mistakes(%(#{start}#{pass}#{take}define :jar, "a jar"\n))
+  end
+
+  # An argument is any expression of Ruby, so a list that holds itself can be written. Whatever is written, loading ends
+  # with one error at its line, never with a backtrace; what the free values of a spec may hold is in data_test.rb.
+  def test_no_value_ends_loading_with_a_backtrace
+    odd = { "[:sale].tap { it << it }" => "a list that holds itself", "{}.tap { it[:sale] = it }" => "a { … } that holds itself",
+            "[{}].tap { it[0][:sale] = it }" => "a list that holds itself", "{}.tap { it[it] = :open }" => "a { … } that holds itself",
+            "4000.times.inject(:open) { |all, _| [all] }" => "lists too deep in one another",
+            "BasicObject.new" => "#<BasicObject>, an object of Ruby", "Class.new { def inspect = raise }.new" => "an object of Ruby",
+            "Class.new { def hash = raise }.new" => "an object of Ruby" }
+    PLACES.each do |option, (statement, line)|
+      odd.each do |written, said|
+        found = mistakes("#{SHOP}#{format(statement, written)}\n")
+        assert_equal 1, found.size, "#{statement} with #{written}: #{found}"
+        assert_match(/\As\.rb:#{SHOP.lines.size + line}: #{option}: holds .*#{Regexp.escape(said)}/, found.first, written)
+      end
+    end
+  end
+
+  # An input of an example and what it gives are free, so such a value may stand there; the one mistake is a result
+  # that differs, or that the formula cannot give.
+  def test_an_example_that_holds_itself_is_compared_like_any_other
+    rule = "rule :same, \"it is what it was\" do\n  formula ->(a:) { %s }\n  example a: %s, gives: %s\nend\n"
+    at   = "s.rb:#{SHOP.lines.size + 3}: the formula of :same"
+    { ["a", "[1].tap { it << it }", "1"] => "gives [1, [...]], but the example says 1",
+      ["1", "1", "[1].tap { it << it }"] => "gives 1, but the example says [1, [...]]",
+      ["1", "1", "Class.new { def inspect = raise }.new"] => "gives 1, but the example says #<#<Class>>",
+      ["exit", "1", "1"] => "could not calculate this example (SystemExit: exit)",
+      ["raise(NotImplementedError)", "1", "1"] => "could not calculate this example (NotImplementedError: NotImplementedError)",
+      ["b = ->(c) { b.(c) + 1 }; b.(1)", "1", "1"] => "could not calculate this example (SystemStackError: stack level too deep)"
+    }.each { |written, said| assert_equal ["#{at} #{said}"], mistakes(SHOP + format(rule, *written)), written }
+  end
+
+  # A text that is not UTF-8 has no near name, and is refused like any other text where a name goes.
+  def test_a_text_that_is_no_text_is_refused_where_a_name_goes
+    spec = "#{SHOP}action :close, \"to close\", changes: :sale, to: \"\\xFF\", by: :clerk\n"
+    assert_equal ["s.rb:#{SHOP.lines.size + 1}: \"\\xFF\" is not a state in :sale."], mistakes(spec)
   end
 
   def test_one_control_for_every_word_and_every_option
