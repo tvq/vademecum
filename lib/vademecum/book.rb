@@ -641,8 +641,21 @@ module Vademecum
       # values of one feature.
       def never_at_once(line, option, entity)
         families(entity, Vademecum.list(line.opts[option])).select { |_, them| them.size > 1 }.map do |list, them|
-          exclusive(line, option, them.map { ":#{it.name}" }, entity, list)
+          "#{exclusive(line, option, them.map { ":#{it.name}" }, entity, list)}#{one_or_other(line, option)}"
         end
+      end
+
+      # How such a list is written when one or the other is meant: a line of the same word for each, each with one of
+      # them. Under unless: two lines would each let in what the other keeps out, so there only the header of an action
+      # has a way, as its never lines stand for all that by: names. A step has none: it is taken in one situation.
+      def one_or_other(line, option)
+        said = case [line.word, option]
+               in [:action, :if] then "allow for each in the block, in place of by:"
+               in [:action, :unless] then "never if: for each in the block"
+               in [:allow | :never | :effect | :starts_as => word, :if] then "#{word} for each"
+               else return
+               end
+        "; if one of them is enough, write one #{said}"
       end
 
       # The same of conditions on another thing, each of which names one value or a choice of them: all of one line of
@@ -657,7 +670,8 @@ module Vademecum
             next if given.reduce(:&).any?
 
             said = given.map { Vademecum.literal({ other => it.one? ? it.first : it }) }
-            exclusive(line, option, said, other, list)
+            "#{exclusive(line, option, said, other, list)}; if one of them is enough, write " \
+              "#{Vademecum.literal({ other => given.flatten.uniq })}"
           end
         end
       end
