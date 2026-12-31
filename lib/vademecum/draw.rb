@@ -379,10 +379,10 @@ module Vademecum
       def picture(lines) = lines.map { it.match?(STYLED) ? it.gsub(STYLE_WORD) { "##{it.ord};" } : it }.join("\n")
 
       # A label broken between words into rows of at most so many characters, as many as they show: a code is the one
-      # it stands for, and a word joiner is none.
+      # it stands for, and a word joiner is none. A bullet at the start stands with the first word, however long.
       def rows(label, most)
         label.split.each_with_object([+""]) do |word, rows|
-          fits = rows.last.empty? || seen(rows.last) + seen(word) < most
+          fits = rows.last.empty? || rows == ["•"] || seen(rows.last) + seen(word) < most
           fits ? rows.last << (rows.last.empty? ? "" : " ") << word : rows << +word
         end.join("<br/>")
       end

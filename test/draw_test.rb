@@ -194,6 +194,27 @@ class DrawTest < Minitest::Test
                  trip[/^    j_look_0\(\["(.*)"\]\)$/, 1].split("<br/>").map { shown(it) }
   end
 
+  # The bullet of an effect stands with its first word, however long that word is: alone on a row it would read as an
+  # effect of its own, with nothing in it.
+  def test_a_bullet_stands_with_its_first_word
+    drawn = tiny(<<~SPEC).draw(:scenario, :gift)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      define :order, "what was bought"
+      action :wrap, "to pack", changes: :order, by: :buyer do
+        effect "#{"a" * 27} b"
+        effect "#{"c" * 28} d"
+        effect "#{"e" * 29} f"
+        effect "#{"g" * 40} h • i"
+      end
+      scenario :gift, :buyer, "to give" do
+        step :buyer, :wrap
+      end
+    SPEC
+    assert_equal ["• #{"a" * 27}", "b", "• #{"c" * 28}", "d", "• #{"e" * 29}", "f", "• #{"g" * 40}", "h • i"],
+                 drawn[/^  Note right of p_shop: (.*)$/, 1].split("<br/>")
+  end
+
   # The settings of a journey make room for two rows of a title and no more, so a title has at most two: a long one has
   # longer rows, and its box is wider. Every word of the name and the goal is there.
   def test_a_title_in_a_journey_has_at_most_two_rows_and_all_its_words
