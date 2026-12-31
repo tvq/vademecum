@@ -901,11 +901,13 @@ class NegativeControlsTest < Minitest::Test
   # its line. A signal ends the loading there: whoever stops the tool does not wait for the next example.
   def test_whatever_ruby_raises_is_one_error_at_its_line
     odd = "Class.new(Exception) { def message = raise(Exception, \"no\") }"
-    { 'raise Exception, "x"' => "Exception: x", "raise Class.new(Exception), \"x\\ny\"" => "#<Class>: x", "raise #{odd}" => "#<Class>",
+    { 'raise Exception, "x"' => "Exception: x", "raise Class.new(Exception), \"x\\ny\"" => "#<Class>: x",
+      "raise #{odd}" => "#<Class>",
       "raise NoMemoryError" => "NoMemoryError", "raise SecurityError, \"a\\xFF\"" => "SecurityError: a\u{FFFD}",
       "raise Interrupt, \"\"" => "Interrupt", "raise SignalException, \"TERM\"" => "SignalException: SIGTERM" }.each do |written, said|
       rule = "rule :x, \"x\" do\n  formula ->(a:) { #{written} }\n  example a: 1, gives: 1\nend\n"
-      assert_equal ["s.rb:13: the formula of :x could not calculate this example (#{said})"], mistakes(SHOP + rule), written
+      assert_equal ["s.rb:13: the formula of :x could not calculate this example (#{said})"], mistakes(SHOP + rule),
+                   written
       assert_equal ["s.rb:12: this line cannot be read as a statement of a spec (#{said})"],
                    mistakes("#{SHOP}scenario :x, :clerk, \"x\" do\n  #{written}\nend\n"), written
     end
@@ -913,7 +915,10 @@ class NegativeControlsTest < Minitest::Test
     assert_equal ["s.rb:13: the formula of :x does not take these inputs: #<Class>"],
                  mistakes("#{SHOP}rule :x, \"x\" do\n  formula ->(a:) { #{silent} }\n  example a: 1, gives: 1\nend\n")
     assert_match(/\As\.rb:12: .*#<Class>/, mistakes("#{SHOP}scenario :x, :clerk, \"x\" do\n  #{silent}\nend\n").first)
-    two = ->(raised) { mistakes("#{SHOP}rule :x, \"x\" do\n  formula ->(a:) { raise #{raised}, \"x\" }\n  example a: 1, gives: 1\n  example a: 2, gives: 1\nend\n").size }
+    two = lambda do |raised|
+      mistakes("#{SHOP}rule :x, \"x\" do\n  formula ->(a:) { raise #{raised}, \"x\" }\n  example a: 1, gives: 1\n" \
+               "  example a: 2, gives: 1\nend\n").size
+    end
     assert_equal [2, 1], [two.("Exception"), two.("Interrupt")]
   end
 
