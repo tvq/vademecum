@@ -284,9 +284,6 @@ class NegativeControlsTest < Minitest::Test
     ["sets: and clears: the same flag", :campfire, "notifications.rb", "changes: :membership, clears: :unread",
      "changes: :membership, sets: :unread, clears: :unread",
      ["sets: and clears: both name :unread; one effect either sets a flag or clears it"]],
-    ["to: a list in an effect", :campfire, "notifications.rb", "changes: :membership, clears: :unread",
-     "changes: :membership, to: [:everything, :nothing]",
-     ["to: takes one name, not a list; write one effect for each state or value"]],
     ["only: an unknown value", :campfire, "rooms.rb", "only: [:everything, :nothing]", "only: [:everything, :nothng]",
      [":nothng is not a kind, a state or a value of a feature in :membership", "Did you mean :nothing?"]],
     ["via: not at an outside service", :campfire, "conversation.rb", "via: :web_page", "via: :web_pag",
@@ -812,17 +809,17 @@ class NegativeControlsTest < Minitest::Test
     assert loads(SHOP + more.sub("  formula ->(a:) { a }\n", ""))
   end
 
-  # One effect makes one claim: it does not set and clear one flag, nor lead to two states at once.
+  # One effect does not set and clear one flag. A list in to: is a choice, and one in sets: and clears: all its flags.
   def test_an_effect_does_not_contradict_itself
     box  = %(define :box, "a box" do\n  states :shut, :open, :gone\n  states :look, "its look", :plain, :gilt\n) +
            %(  flag :full, "full"\n  flag :late, "late"\nend\naction :x, "x", on: :box, by: :clerk do\n  effect "y", changes: :box, %s\nend\n)
     said = ->(more) { mistakes(SHOP + format(box, more)) }
     assert_equal ["s.rb:18: sets: and clears: both name :full; one effect either sets a flag or clears it"],
                  said.("sets: [:full, :late], clears: :full")
-    ["[:open, :gone]", "[:open, :gilt]", "[:open]"].each do |list|
-      assert_equal ["s.rb:18: to: takes one name, not a list; write one effect for each state or value"], said.("to: #{list}")
+    assert_equal ["s.rb:18: :gon is not a state or a value of a feature in :box. Did you mean :gone?"], said.("to: [:open, :gon]")
+    ["sets: :full, clears: :late", "to: :open", "to: [:open, :gone]", "to: :gilt, sets: [:full, :late]"].each do |fine|
+      assert loads(SHOP + format(box, fine)), fine
     end
-    ["sets: :full, clears: :late", "to: :open", "to: :gilt, sets: [:full, :late]"].each { assert loads(SHOP + format(box, it)), it }
     assert loads(SHOP + %(action :x, "x", changes: :sale, to: [:open, :closed], by: :clerk\n)), "a header words it as a choice"
   end
 

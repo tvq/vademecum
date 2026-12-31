@@ -123,7 +123,7 @@ Units of a limit: `seconds`, `minutes`, `hours`, `days`, `characters`, `kilobyte
 |---|---|---|
 | `allow :who, if: …` | `action` | Actors and roles; conditions. One line is one possibility. |
 | `never if: …, because: "…"` | `action` | Conditions. |
-| `effect "sentence"` | `action`, `event` | Optionally the thing that the effect touches: `creates:` `changes:` `deletes:`, and with `changes:` `to:` → a state or a value of a feature, `sets:` and `clears:` → a flag. `via:`. `if:` and `unless:` → conditions, as with `allow`: the effect follows only then. |
+| `effect "sentence"` | `action`, `event` | Optionally the thing that the effect touches: `creates:` `changes:` `deletes:`, and with `changes:` `to:` → a state or a value of a feature (with a list, the thing ends in one of them), `sets:` and `clears:` → a flag or a list of flags. `via:`. `if:` and `unless:` → conditions, as with `allow`: the effect follows only then. |
 | `step :who, :action, "sentence"` | `scenario` | An actor or a role, and an action they may perform. `if:` → a kind, a state, a value of a feature, a flag or a role of the thing of that action. |
 | `step :who, "sentence"` | `scenario` | An actor or a role: a step outside the system. |
 | `formula ->(a:, b:) { … }`, `example a: 1, b: 2, gives: 3` | `rule` | Every example must give the result of the formula. Exact numbers: `0.23r`. |

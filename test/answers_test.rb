@@ -761,6 +761,45 @@ class AnswersTest < Minitest::Test
     assert_includes row, "`if:` → a kind, a state, a value of a feature, a flag or a role of the thing of that action."
   end
 
+  # A list in to: of an effect: the thing ends in one of them. The loader checks each name, the story and the drawings
+  # say the choice, the life has an arrow to each state, data has the names, and the vocabulary names the forms.
+  def test_an_effect_may_name_several_states_and_flags
+    spec = lambda do |more, ifs = ""|
+      book("", <<~RUBY)
+        define :claim, "what somebody asks to have back" do
+          states :sent, :paid, :void
+          flag :late, "it came late"
+          flag :read, "somebody read it"
+        end
+        action :judge, "to judge a claim", on: :claim, by: :clerk do
+          effect "the claim is closed", changes: :claim, #{more}#{ifs}
+        end
+        scenario :judging, :clerk, "to close claims" do
+          step :clerk, :judge
+        end
+      RUBY
+    end
+    chosen = spec.("to: [:paid, :void]", ", if: :late, because: \"it is so\"")
+    said = "the claim is closed; :claim is then :paid or :void (if :claim is :late); because it is so"
+    assert_includes chosen.scenario(:judging), "     then: #{said}\n"
+    assert_includes chosen.draw(:scenario, :judging).gsub(/<br\/?>/, " ").gsub("#59;", ";"), ":claim is then :paid"
+    assert_includes chosen.sketch(:scenario, :judging).split.join(" "), "; :claim is then :paid or :void"
+    life = chosen.draw(:states, :claim)
+    %w[paid void].each { assert_match(/--> s_#{it}\b/, life) }
+    effect = JSON.parse(chosen.data)["actions"].last["effects"].first
+    assert_equal [%w[paid void], [], []], effect.values_at("to", "sets", "clears")
+    assert_equal %w[paid void], JSON.parse(chosen.data)["entities"].last["moves"].first["to"]
+
+    flags = spec.("to: :paid, sets: [:late, :read]")
+    assert_includes flags.scenario(:judging), "     then: the claim is closed\n"
+    assert_equal [%w[paid], %w[late read], []],
+                 JSON.parse(flags.data)["actions"].last["effects"].first.values_at("to", "sets", "clears")
+    assert_equal %w[late read], JSON.parse(spec.("clears: [:late, :read]").data)["actions"].last["effects"].first["clears"]
+
+    words = File.read(File.join(__dir__, "..", "docs", "words.md"), encoding: Encoding::UTF_8)
+    assert_includes words, "`to:` → a state or a value of a feature (with a list, the thing ends in one of them), `sets:` and `clears:` → a flag or a list of flags."
+  end
+
   private
     # A spec that asks one question twice on one line; only :sale is along the way of its draft.
     def twice_about(name)

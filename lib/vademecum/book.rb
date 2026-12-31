@@ -647,9 +647,7 @@ module Vademecum
         found << "#{line.at}: to:, sets: and clears: go with an effect that has changes:" if marks.any? && !changed
         if found.empty? && changed
           sets, clears = line.opts.values_at(:sets, :clears).map { Vademecum.list(it) }
-          found += line.opts[:to].is_a?(Array) ? single(line, :to, nil, "write one effect for each state or value") :
-                                                 value(line, line.opts[:to], changed, %i[state value])
-          found += value(line, sets + clears, changed, %i[flag])
+          found += value(line, line.opts[:to], changed, %i[state value]) + value(line, sets + clears, changed, %i[flag])
           found += (sets & clears).map do
             "#{line.at}: sets: and clears: both name #{Vademecum.literal(it)}; one effect either sets a flag or clears it"
           end
