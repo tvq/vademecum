@@ -514,6 +514,22 @@ class NegativeControlsTest < Minitest::Test
     end
   end
 
+  # The name of the directory is a name, also where it would mean something as a pattern of file names.
+  def test_a_directory_of_any_name_loads
+    Dir.mktmpdir("vademecum-names") do |dir|
+      ["g[1]", "g*", "g?", "{a,b}", "a\\b", "**", "[", " g ", "g.rb", "ż"].each do |name|
+        FileUtils.mkdir_p(File.join(dir, name, "deep[2]"))
+        File.write(File.join(dir, name, "main.rb"), %(product :notes, "a team's notes"\n))
+        File.write(File.join(dir, name, "a.rb"), %(actor :writer, "somebody who writes"\n))
+        File.write(File.join(dir, name, "deep[2]", "b.rb"), %(actor :reader, "somebody who reads"\n))
+        assert_equal %w[main.rb a.rb deep[2]/b.rb], Vademecum.load(File.join(dir, name)).said.map(&:below), name
+      end
+      FileUtils.mkdir_p(File.join(dir, "empty[1]"))
+      error = assert_raises(Vademecum::Error) { Vademecum.load(File.join(dir, "empty[1]")) }
+      assert_equal "#{dir}/empty[1]: there are no spec files here", error.message
+    end
+  end
+
   def test_the_product_opens_main
     Dir.mktmpdir("vademecum-main") do |dir|
       File.write(File.join(dir, "main.rb"), %(actor :writer, "somebody who writes"\n))

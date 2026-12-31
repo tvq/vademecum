@@ -117,8 +117,8 @@ module Vademecum
       path  = File.expand_path(path)
       root  = File.directory?(path) ? path : File.dirname(path)
       files = if root == path
-                Dir[File.join(path, "**", "*.rb")].reject { File.directory?(it) }
-                                                  .sort_by { [it == File.join(path, MAIN) ? 0 : 1, it] }
+                Dir.glob("**/*.rb", base: path).map { File.join(path, it) }.reject { File.directory?(it) }
+                   .sort_by { [it == File.join(path, MAIN) ? 0 : 1, it] }
               else [path].select { File.file?(it) }
               end
       raise Error, "#{path}: there are no spec files here" if files.empty?
