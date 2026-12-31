@@ -724,19 +724,19 @@ module Vademecum
       def limit(line)
         amount, unit = line.args[2..]
         per = Vademecum.list(line.opts[:per])
-        wrong = if !amount.is_a?(Numeric) then "limit needs a number, not #{Vademecum.literal(amount)}"
-                elsif !from_zero?(amount)
+        wrong = if !finite?(amount) then "limit needs a number, not #{Vademecum.literal(amount)}"
+                elsif amount.negative?
                   "limit needs a number that is not below zero, not #{Vademecum.literal(amount)}"
                 end
-        timed = per.size == 2 && from_zero?(per[0]) && TIME.include?(per[1])
+        timed = per.size == 2 && finite?(per[0]) && per[0].positive? && TIME.include?(per[1])
         near  = Vademecum.hint(per.last, TIME) unless TIME.include?(per.last)
         [*("#{line.at}: #{wrong}" if wrong),
          *("#{line.at}: #{unit.inspect} is not a unit.#{Vademecum.hint(unit, UNITS)}" unless UNITS.include?(unit)),
-         *("#{line.at}: per: takes [number, unit of time], not #{Vademecum.literal(per)}.#{near}" unless
+         *("#{line.at}: per: takes [number above zero, unit of time], not #{Vademecum.literal(per)}.#{near}" unless
            per.empty? || timed)]
       end
 
-      def from_zero?(number) = number.is_a?(Numeric) && number >= 0   # NaN is not
+      def finite?(number) = number.is_a?(Numeric) && number.finite?   # not Infinity, nor NaN
 
       # A formula is code, and none of its inputs is called like what an example says besides them.
       def formula(line)

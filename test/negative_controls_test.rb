@@ -430,7 +430,7 @@ class NegativeControlsTest < Minitest::Test
      "external :web_page,     \"any page on the internet that someone pasted a link to in a message\"",
      "external :web_page, \"  \"", ["external: the name is a symbol", "string that is not empty"]],
     ["limit per: an unknown unit of time", :campfire, "identity.rb", "per: [15, :minutes]", "per: [15, :minute]",
-     ["per: takes [number, unit of time], not [15, :minute]", "Did you mean :minutes?"]],
+     ["per: takes [number above zero, unit of time], not [15, :minute]", "Did you mean :minutes?"]],
     ["setting by: an unknown actor", :campfire, "setup.rb", "by: :operator, default: false",
      "by: :operatr, default: false", [":operatr is not an actor or a role", "Did you mean :operator?"], 3],
     ["setting with a typo in default:", :campfire, "setup.rb", "default: true", "defalt: true",
@@ -781,9 +781,12 @@ class NegativeControlsTest < Minitest::Test
   # How much is a number from zero up; a period is one too.
   def test_a_limit_is_not_below_zero
     limit = ->(more) { "#{SHOP}limit :x, \"x\", #{more}\n" }
-    { "-1, :attempts" => "limit needs a number that is not below zero, not -1", "Float::NAN, :days" => "limit needs a number that is not below zero, not NaN",
+    { "-1, :attempts" => "limit needs a number that is not below zero, not -1", "Float::NAN, :days" => "limit needs a number, not NaN",
       "-1/2r, :days" => "limit needs a number that is not below zero, not -0.5r", '"5", :days' => 'limit needs a number, not "5"',
-      "5, :attempts, per: [-3, :minutes]" => "per: takes [number, unit of time], not [-3, :minutes]." }.each do |more, said|
+      "Float::INFINITY, :days" => "limit needs a number, not Infinity", "-Float::INFINITY, :days" => "limit needs a number, not -Infinity",
+      **["-3", "0", "0.0", "Float::INFINITY", "Float::NAN"].to_h do |much|
+        ["5, :attempts, per: [#{much}, :minutes]", "per: takes [number above zero, unit of time], not [#{much.sub("Float::INFINITY", "Infinity").sub("Float::NAN", "NaN")}, :minutes]."]
+      end }.each do |more, said|
       assert_equal ["s.rb:11: #{said}"], mistakes(limit.(more)), more
     end
     assert_match(/\As.rb:12: states lists at least two/, mistakes("#{SHOP}define :box, \"a box\" do\n  states \"look\", \"its look\", :a, :b\nend\n").first)
