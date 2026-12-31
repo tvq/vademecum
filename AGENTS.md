@@ -40,10 +40,11 @@ yes to the exact text, and with nothing from their project in it.
   every file is parsed with Prism, and only words may stand at its top level.
 - **The launcher and the program.** `bin/vademecum` is POSIX `sh` and the only file in `bin/`: every file there
   becomes a command on the user's path. It uses shell builtins (`readlink` only to follow a link), installs nothing,
-  tells mise not to install, and leaves out the Ruby settings of the project around it. The program is
-  `lib/vademecum/cli.rb`. Ruby parses a whole file before it runs any of it, so the whole of that file is written in
-  syntax that old Rubies parse, and a test checks it; the command line itself is `lib/vademecum/command_line.rb`.
-  Requiring `vademecum` runs nothing.
+  tells mise not to install, and leaves out the Ruby settings of the project around it. It starts Ruby without
+  RubyGems; the program loads RubyGems only where Prism does not load without it (Ruby 4.1, where Prism is a gem that
+  comes with Ruby). The program is `lib/vademecum/cli.rb`. Ruby parses a whole file before it runs any of it, so the
+  whole of that file is written in syntax that old Rubies parse, and a test checks it; the command line itself is
+  `lib/vademecum/command_line.rb`. Requiring `vademecum` runs nothing.
 - **The session-start hook.** `hooks/hooks.json` and the script next to it are the plugin's hook: when a session
   starts in a project that has `vademecum/`, it prints the answer of `vademecum status`, calling the tool by the
   plugin's own path; elsewhere it prints nothing. It always exits with 0, also when the spec does not load, so it

@@ -38,7 +38,7 @@ module Vademecum
               in_progress: "agreed, the owner said to build it; the system does not do it yet" }.freeze
   FREE    = %i[kinds states example].freeze   # their other keywords are values or inputs, not options
   FIXED   = %i[creator own].freeze            # condition words that are not names of the spec
-  GEMS    = %i[gem gem_original_require].freeze   # what RubyGems adds to Ruby's own; bin/vademecum leaves it out
+  GEMS    = %i[gem gem_original_require].freeze   # what RubyGems adds to Ruby's own, where it is loaded
   MAIN    = "main.rb"                         # in a spec of several files: the one that describes the product
   TIME    = %i[seconds minutes hours days].freeze
   UNITS   = (TIME + %i[characters kilobytes attempts requests queries]).freeze
@@ -258,7 +258,7 @@ module Vademecum
 
       # Prism comes with Ruby 3.4 and newer. A Ruby that cannot load it, or a file that cannot be read, gets one line.
       def parse(file, shown)
-        require "prism"
+        load_prism
         Prism.parse_file(file)
       rescue LoadError => error
         raise Unavailable, "vademecum cannot run here: Ruby #{RUBY_VERSION} at #{RbConfig.ruby} cannot load Prism, " \
@@ -267,6 +267,15 @@ module Vademecum
       rescue SystemCallError => error   # its message ends in the absolute path; the bare description is enough
         raise Error, "#{shown}: this file cannot be read (#{SystemCallError.new(nil, error.errno).message}); fix it, " \
                      "or take it out of the directory of the spec"
+      end
+
+      # In Ruby 3.4 and 4.0 Prism loads without RubyGems, which bin/vademecum leaves out for a faster start. In 4.1 it
+      # is a gem that comes with Ruby, and only RubyGems finds it.
+      def load_prism
+        require "prism"
+      rescue LoadError
+        require "rubygems"
+        require "prism"
       end
 
       # What stands at the top level of a file instead of a statement, in a few words.

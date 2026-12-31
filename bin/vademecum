@@ -6,10 +6,11 @@
 
 # What a project sets up for its own Ruby must not steer the Ruby chosen here: bundle exec, for one, leaves RUBYOPT
 # loading Bundler with a Gemfile that may pin another Ruby. mise, and whatever this script starts, is told not to
-# install a Ruby that is missing. Ruby starts without RubyGems (--disable-gems): vademecum needs no gem, so no gem
-# installed here can stand in for the library that comes with Ruby, and the start is faster. It takes text as UTF-8
-# (-E UTF-8), as specs and answers are, whatever the locale: under LC_ALL=C it would take the paths of the spec and
-# the names asked for as bytes, and lose lines or stop on a name that is not ASCII.
+# install a Ruby that is missing. Ruby starts without RubyGems (--disable-gems), so the start is faster and no gem
+# installed here can stand in for the library that comes with Ruby. The one exception is Prism, the parser: where it
+# comes with Ruby as a gem (4.1), the program loads RubyGems after all and uses the Prism that it finds. Ruby takes
+# text as UTF-8 (-E UTF-8), as specs and answers are, whatever the locale: under LC_ALL=C it would take the paths of
+# the spec and the names asked for as bytes, and lose lines or stop on a name that is not ASCII.
 unset RUBYOPT RUBYLIB GEM_HOME GEM_PATH RUBYGEMS_GEMDEPS BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION
 export MISE_NOT_FOUND_AUTO_INSTALL=false
 unset CDPATH   # so that cd takes the paths below as they are written
