@@ -155,7 +155,7 @@ module Vademecum
         rows  = [*map.areas.flat_map do |area, found|
           deep  = area ? 1 : 0
           items = found.flat_map do |line|
-            [*hang("  " * deep, called(line), deep * 2 + 4),
+            [*hang("  " * deep, called(line, WIDE - deep * 2 - 4), deep * 2 + 4),
              *map.ties.select { it[0] == line.name }.flat_map { tie(it, deep + 1) }]
           end
           area ? ["#{area} (area)", *items] : items
@@ -163,14 +163,17 @@ module Vademecum
         rows.empty? ? "not stated: nothing lives in :#{(scope || lines(:product).first).name}" : rows.join("\n")
       end
 
-      # An entity on the map: an actor with its roles, a place, a thing; then its marks.
-      def called(line)
+      # An entity on the map, in the pieces its rows may end between: the words of an actor with its roles, a place or
+      # a thing; then its marks, each whole unless it is longer than room.
+      def called(line, room)
         name = case line.word
                when :actor then "#{line.name} (actor)#{roles(line.name).then { " as #{it.join(", ")}" if it.any? }}"
                when :place then "#{line.name} (place)"
                else line.name.to_s
                end
-        [name, *(marks(line).join(", ") if marks(line).any?)].join(" — ")
+        told = marks(line).map { it.split.join(" ") }
+        told = [*told[...-1].map { "#{it}," }, *told.last(1)]
+        [*name.split, *("—" if told.any?), *told.flat_map { it.size > room ? it.split : [it] }]
       end
 
       def tie((from, to, label, dotted), depth, named: false)
@@ -211,10 +214,10 @@ module Vademecum
          *lines(:journey).flat_map { part.("journey #{it.name}", route(it)) }].join("\n")
       end
 
-      # Text in rows that fit WIDE: the first after lead, the others after indent spaces, by default as many as lead
-      # has. A word longer than its row stands alone and runs over.
+      # Text, or the pieces of one, in rows that fit WIDE: the first after lead, the others after indent spaces, by
+      # default as many as lead has. A word longer than its row stands alone and runs over.
       def hang(lead, text, indent = lead.size)
-        rows = text.to_s.split.each_with_object([]) do |word, done|
+        rows = (text.is_a?(Array) ? text : text.to_s.split).each_with_object([]) do |word, done|
           room = WIDE - (done.size == 1 ? lead.size : indent)
           done.any? && done.last.size + word.size < room ? done[-1] = "#{done.last} #{word}" : done << word
         end

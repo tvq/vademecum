@@ -186,8 +186,27 @@ class SketchTest < Minitest::Test
     SPEC
     rows = book.sketch(:map).lines(chomp: true)
     assert_includes rows, "shelf (place) — in a_room_with_a_long_name_1"
-    assert_equal ["jar — in a_room_with_a_long_name_1, in a_room_with_a_long_name_2, in a_room_with_a_long_name_3, in",
-                  "    a_room_with_a_long_name_4, in a_room_with_a_long_name_5, of buyer"], rows.last(2)
+    assert_equal ["jar — in a_room_with_a_long_name_1, in a_room_with_a_long_name_2, in a_room_with_a_long_name_3,",
+                  "    in a_room_with_a_long_name_4, in a_room_with_a_long_name_5, of buyer"], rows.last(2)
+  end
+
+  # A row ends between two marks, never inside one, unless that one alone is longer than a row.
+  def test_a_mark_is_split_only_when_no_row_holds_it
+    long = ["a"] * 50 * " "   # 99 characters
+    book = tiny("main.rb" => <<~SPEC)
+      product :shop, "a shop"
+      actor :"buyer of the whole shop", "somebody who buys"
+      define :box, "a box"
+      define :"#{long}", "a thing with a long name"
+      define :"#{long[0, 91]}", "a thing with a name that just fits"
+      define :jar, "a jar", in: [:box, :"#{long[0, 91]}"], of: :"buyer of the whole shop"
+      define :lid, "a lid", in: :"#{long}", of: :"buyer of the whole shop"
+    SPEC
+    rows = book.sketch(:map).lines(chomp: true)
+    jar  = rows.index { it.start_with?("jar") }
+    assert_equal ["jar — in box,", "    in #{long[0, 91]},", "    of buyer of the whole shop"], rows[jar, 3]
+    assert_equal ["lid — in#{" a" * 46}", "    a a a a, of buyer of the whole shop"], rows[jar + 3, 2]
+    assert_operator rows.map(&:size).max, :<=, 100
   end
 
   # Text too long for its row goes on under its own start; a chain of moves goes on from a new row.
