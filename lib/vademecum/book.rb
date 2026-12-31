@@ -347,7 +347,7 @@ module Vademecum
                                  conditions(line, line.within.name) + one_start(line)
           when :action      then doing(line) + deciders(line)
           when :event       then doing(line)
-          when :allow       then ref(line, line.args, :who) + conditions(line, thing_of(line.within)) +
+          when :allow       then nobody(line) + ref(line, line.args, :who) + conditions(line, thing_of(line.within)) +
                                  also_outside(line, line.within)
           when :never       then never(line)
           when :effect      then effect(line)
@@ -427,6 +427,11 @@ module Vademecum
         !up.nil? && adrift?(up, [*seen, thing])
       end
 
+      # Without a name an allow line lets nobody in, and an accessed_by line says nobody belongs; neither reads so.
+      def nobody(line)
+        line.args.empty? ? ["#{line.at}: #{line.word} names at least one actor or role: #{line.word} :who"] : []
+      end
+
       def door(place)
         return [] if inner(place, :accessed_by).size == 1
 
@@ -435,7 +440,7 @@ module Vademecum
 
       # Who may belong, and through which thing: one that lives in this place and is somebody's.
       def accessed(line)
-        found = ref(line, line.args, :who)
+        found = nobody(line) + ref(line, line.args, :who)
         via = line.opts[:through] or return found
         found += single(line, :through, :thing)
         return found if found.any? || homeless?(via) || twice?(via)
