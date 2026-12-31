@@ -767,6 +767,24 @@ class DrawTest < Minitest::Test
     end
   end
 
+  # In the table of who may do what the name of an action is a code span too, and a pipe in it would end the cell, as
+  # Markdown looks for the cells first. A backslash before a pipe has no spelling in a code span that every reader of
+  # Markdown takes the same way, so such a name stands there as text.
+  def test_a_name_in_the_table_can_end_neither_its_code_span_nor_its_cell
+    names = { "pay" => "`pay`", "p`a`y</b>" => "``p`a`y</b>``", "`pay" => "`` `pay ``", "a``|`b" => '```a``\|`b```',
+              "a|b" => '`a\|b`', "|" => '`\|`', "a\\" => '`a\`', "a\\b" => '`a\b`', "a\\|b" => 'a\\\\\|b',
+              "a\n`|b" => '``a `\|b``' }
+    names.each do |name, cell|
+      rows = tiny(<<~SPEC).draw.lines(chomp: true).grep(/\A\|/)
+        product :shop, "a shop"
+        actor :buyer, "who buys"
+        define :order, "what was bought"
+        action #{name.to_sym.inspect}, "to pay", reads: :order, by: :buyer
+      SPEC
+      assert_equal ["| area | action | | buyer |", "|---|---|---|---|", "|  | #{cell} | to pay | yes |"], rows
+    end
+  end
+
   def test_the_documents_of_the_examples_list_what_their_drawings_leave_out
     list  = /^The drawing leaves out (\d+) effects of step (\d+) \(`(\w+)`\):\n\n((?:- .*\n)+)\n/
     found = CAMPFIRE.draw.split(/^#### /).drop(1).flat_map do |part|

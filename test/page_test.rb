@@ -198,6 +198,18 @@ class PageTest < Minitest::Test
     assert_includes cells(WHOLE.fetch(:hostile)), ["", "pay", BOOKS[:hostile].intro(:pay).text, "yes", ""]
   end
 
+  # The marks that end a code span or a cell in Markdown are text in the table of the page, which is HTML.
+  def test_a_backtick_and_a_pipe_in_the_name_of_an_action_are_text_on_the_page
+    page = self.class.spec("main.rb" => <<~'RUBY').page(written: WRITTEN)
+      product :shop, "a shop"
+      actor :"buyer|`x`", "somebody who buys"
+      define :order, "what was bought"
+      action :"p`a`|y</code><u>", "to pay `now` | later", reads: :order, by: :"buyer|`x`"
+    RUBY
+    assert_equal [["area", "action", "", "buyer|`x`"], ["", "p`a`|y</code><u>", "to pay `now` | later", "yes"]],
+                 cells(page)
+  end
+
   def test_every_address_leads_to_a_part_of_the_page
     PAGES.each do |page|
       ids = elements(page).filter_map { it.attrs["id"] }

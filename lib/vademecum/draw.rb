@@ -267,7 +267,7 @@ module Vademecum
         columns, rows = grid
         ["| area | action | | #{columns.map { sentence(it) }.join(" | ")} |", "|---|---|---|#{"---|" * columns.size}",
          *rows.map do |doing, marks|
-           "| #{sentence(doing.area)} | `#{cell(doing.name)}` | #{sentence(doing.text)} | #{marks.join(" | ")} |"
+           "| #{sentence(doing.area)} | #{cell(doing.name)} | #{sentence(doing.text)} | #{marks.join(" | ")} |"
          end]
       end
 
@@ -324,8 +324,9 @@ module Vademecum
         "#{ends}#{edge}#{text}#{edge}#{ends}"
       end
 
-      # Text in a cell of a Markdown table, where a pipe would end the cell, also inside a code span.
-      def cell(text) = flat(text).gsub("|") { "\\|" }
+      # A name as a code span in a cell of a Markdown table, where a pipe would end the cell, also inside the span: with
+      # a backslash before each pipe. A name that has one there itself cannot be written so, and stands as text.
+      def cell(name) = flat(name).include?("\\|") ? sentence(name) : code(name).gsub("|") { "\\|" }
 
       # A sentence as a label, inert, long lines broken.
       def mermaid(text)
