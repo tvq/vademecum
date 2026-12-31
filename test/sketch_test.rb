@@ -175,19 +175,21 @@ class SketchTest < Minitest::Test
 
   # What does not fit beside a name goes on deeper than the names and the ties, so that it is not read as one.
   def test_marks_that_do_not_fit_go_on_below
-    lets  = " do\n  accessed_by :buyer\nend"
-    rooms = (1..5).map { "a_room_with_a_long_name_#{it}" }
-    book  = tiny("main.rb" => <<~SPEC)
+    lets   = " do\n  accessed_by :buyer\nend"
+    room   = "a_room_with_a_long_name"
+    buyers = (1..4).map { "a_buyer_with_a_long_name_#{it}" }
+    book   = tiny("main.rb" => <<~SPEC)
       product :shop, "a shop"
       actor :buyer, "somebody who buys"
-      place :shelf, "a shelf", in: :#{rooms.first}#{lets}
-      #{rooms.map { "place :#{it}, \"a room\"#{lets}" }.join("\n")}
-      define :jar, "a jar", in: %i[#{rooms.join(" ")}], of: :buyer
+      #{buyers.map { "actor :#{it}, \"somebody who buys\"" }.join("\n")}
+      place :shelf, "a shelf", in: :#{room}#{lets}
+      place :#{room}, "a room"#{lets}
+      define :jar, "a jar", in: :#{room}, of: %i[#{buyers.join(" ")}]
     SPEC
     rows = book.sketch(:map).lines(chomp: true)
-    assert_includes rows, "shelf (place) — in a_room_with_a_long_name_1"
-    assert_equal ["jar — in a_room_with_a_long_name_1, in a_room_with_a_long_name_2, in a_room_with_a_long_name_3,",
-                  "    in a_room_with_a_long_name_4, in a_room_with_a_long_name_5, of buyer"], rows.last(2)
+    assert_includes rows, "shelf (place) — in a_room_with_a_long_name"
+    assert_equal ["jar — in a_room_with_a_long_name, of a_buyer_with_a_long_name_1, of a_buyer_with_a_long_name_2,",
+                  "    of a_buyer_with_a_long_name_3, of a_buyer_with_a_long_name_4"], rows.last(2)
   end
 
   # A row ends between two marks, never inside one, unless that one alone is longer than a row.
@@ -196,15 +198,15 @@ class SketchTest < Minitest::Test
     book = tiny("main.rb" => <<~SPEC)
       product :shop, "a shop"
       actor :"buyer of the whole shop", "somebody who buys"
+      actor :"#{long[0, 91]}", "an actor with a name that just fits"
       define :box, "a box"
       define :"#{long}", "a thing with a long name"
-      define :"#{long[0, 91]}", "a thing with a name that just fits"
-      define :jar, "a jar", in: [:box, :"#{long[0, 91]}"], of: :"buyer of the whole shop"
+      define :jar, "a jar", in: :box, of: [:"#{long[0, 91]}", :"buyer of the whole shop"]
       define :lid, "a lid", in: :"#{long}", of: :"buyer of the whole shop"
     SPEC
     rows = book.sketch(:map).lines(chomp: true)
     jar  = rows.index { it.start_with?("jar") }
-    assert_equal ["jar — in box,", "    in #{long[0, 91]},", "    of buyer of the whole shop"], rows[jar, 3]
+    assert_equal ["jar — in box,", "    of #{long[0, 91]},", "    of buyer of the whole shop"], rows[jar, 3]
     assert_equal ["lid — in#{" a" * 46}", "    a a a a, of buyer of the whole shop"], rows[jar + 3, 2]
     assert_operator rows.map(&:size).max, :<=, 100
   end

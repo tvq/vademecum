@@ -123,7 +123,7 @@ module Vademecum
     def place_of(thing, seen = [])
       return thing if sort(thing) == :place
 
-      up = Vademecum.list(intro(thing)&.opts&.dig(:in)).first
+      up = intro(thing)&.opts&.dig(:in)
       place_of(up, [*seen, thing]) if up && !seen.include?(up)
     end
 
@@ -383,12 +383,12 @@ module Vademecum
                                                ":#{line.within.name}.#{Vademecum.hint(line.opts[:is], among)}"]
       end
 
-      # in: names a place or a thing, another one.
+      # in: names a place or a thing, another one, and only one.
       def home(line)
         return ["#{line.at}: :#{line.name} does not live in itself (in:)"] if
-          Vademecum.list(line.opts[:in]).include?(line.name)
+          line.opts[:in] == line.name
 
-        ref(line, line.opts[:in], :home)
+        single(line, :in, :home, "a thing lives in exactly one place or thing")
       end
 
       def door(place)
@@ -403,7 +403,7 @@ module Vademecum
         via = line.opts[:through] or return found
         found += single(line, :through, :thing)
         return found if found.any?
-        return [] if Vademecum.list(intro(via).opts[:in]) == [line.within.name] && intro(via).opts[:of]
+        return [] if intro(via).opts[:in] == line.within.name && intro(via).opts[:of]
 
         found + ["#{line.at}: :#{via} must stand in: :#{line.within.name} and be somebody's (of:) for anyone to " \
                  "belong through it"]

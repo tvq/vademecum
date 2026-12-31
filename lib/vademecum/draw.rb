@@ -132,14 +132,14 @@ module Vademecum
 
       # What lives where, whose it is and what it has: the whole product, one area or one place. An area is a box
       # around what it defines, wherever that lives. The things that these live in and whose they are are shown too,
-      # with no tie to them; of places, only the one that the first in: of a thing leads to (place_of), so a mark may
+      # with no tie to them; of places, only the one that the in: of a thing leads to (place_of), so a mark may
       # name a place that is not shown.
       def chart_of(scope)
         all   = lines(*ENTITY)
         homes = scope&.word == :area ? lines(:place).select { it.area == scope.name }.map(&:name) : [scope&.name]
         mine  = all.select { scope.nil? || it.area == scope.name || homes.include?(place_of(it.name)) }
         edges = mine.flat_map { ties(it) }
-        named = [*mine.flat_map { Vademecum.list(it.opts[:in]) }.reject { sort(it) == :place },
+        named = [*mine.filter_map { it.opts[:in] }.reject { sort(it) == :place },
                  *mine.flat_map { Vademecum.list(it.opts[:of]) }, *edges.map { it[1] }]
         shown = all.select { mine.include?(it) || named.include?(it.name) }
         shown |= shown.filter_map { place_of(it.name) }.map { intro(it) }

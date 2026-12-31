@@ -360,20 +360,14 @@ module Vademecum
         others.empty? ? "" : " who is not #{others.one? ? ":#{others[0]}" : "any of #{syms(others)}"}"
       end
 
-      # Why the belonging an action takes is not worked out: its thing lives inside more than one place, or an in: on
-      # the way up is a list. Nil when neither holds.
+      # Why the belonging an action takes is not worked out: its thing lives inside more than one place. Nil when it
+      # does not.
       def tangled(doing)
         at, seen, places = thing_of(doing), [], []
         while at && !seen.include?(at)
           seen << at
           places << at if sort(at) == :place
-          up = intro(at)&.opts&.[](:in)
-          if up.is_a?(Array)
-            return Tangle.new(what: ":#{at} has in: a list (#{syms(up)}): which belonging it takes is not worked out",
-                              line: intro(at))
-          end
-
-          at = up
+          at = intro(at)&.opts&.[](:in)
         end
         return if places.size < 2
 

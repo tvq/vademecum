@@ -31,6 +31,7 @@ which version is installed.
 - **Text is UTF-8.** A byte that is not valid UTF-8 becomes U+FFFD, the replacement character.
 - **A statement inside another** stands inside the record of that one: a role in its actor, a step in its scenario.
 - **Where the spec may give one name or several**, there is always a list: `by: :owner` is `["owner"]`.
+  `in:` takes one name only, and its key is a list all the same: `in: :room` is `["room"]`.
 
 ### What the record of a statement always holds
 
@@ -147,7 +148,7 @@ An actor also holds every key under
 | Key | Meaning | From |
 |---|---|---|
 | `word` | `place` or `define`. | written |
-| `in` | The names after `in:`. | written |
+| `in` | The name after `in:`, in a list of one; `[]` without `in:`. | written |
 | `of` | The names after `of:`. | written |
 | `place` | The place it lives in, found by following `in:` upwards, or `null`. A place that lives nowhere has `null`, not itself. | computed |
 | `place_area` | The area of that place, or `null`. | computed |
