@@ -778,6 +778,19 @@ class NegativeControlsTest < Minitest::Test
     assert loads("#{SHOP}rule :x, \"x\" do\n  formula ->(a:) { 1 }\n  example a: [0.5r, { net: 2 }].then { it << it }, gives: 1\nend\n")
   end
 
+  # A method called on a value is no misspelt word: the error says what was called on what.
+  def test_a_method_called_on_a_value_is_named_as_one
+    { 'define :x, "a".nope' => ['"a"', "nope"], 'define :x, "x", in: :sale.nope(1)' => [":sale", "nope"], "limit :x, \"x\", 5.nope, :days" => %w[5 nope],
+      'question nil.define' => %w[nil define], 'question [1, "b"].puts("x")' => ['[1, "b"]', "puts"] }.each do |statement, (value, name)|
+      assert_equal ["s.rb:11: #{name} is called on #{value}, which does not take it; a statement is made of " \
+                    "names, sentences and numbers as they are"], mistakes("#{SHOP}#{statement}\n"), statement
+    end
+    { "nope :x, \"x\"" => "there is no word nope.", "define :x, nope" => "there is no word nope.", "define :x, nope(1)" => "there is no word nope.",
+      "define :x, \"x\" do\n  flg :y, \"y\"\nend" => "there is no word flg. Did you mean flag?", "define :x, Nope" => "there is no word Nope." }.each do |statement, said|
+      assert_match(/\As\.rb:1[12]: #{Regexp.escape(said)}\z/, mistakes("#{SHOP}#{statement}\n").first, statement)
+    end
+  end
+
   # How much is a number from zero up; a period is one too.
   def test_a_limit_is_not_below_zero
     limit = ->(more) { "#{SHOP}limit :x, \"x\", #{more}\n" }

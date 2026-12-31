@@ -409,7 +409,10 @@ module Vademecum
       rescue NameError, ArgumentError, TypeError => error   # a misspelt word, a missing or extra argument
         line = error.backtrace_locations&.find { it.path == file }&.lineno
         message =
-          if error.is_a?(NameError) && !Vocabulary.method_defined?(error.name)
+          if (value = called_on(error))
+            "#{error.name} is called on #{literal(value.first)}, which does not take it; a statement is " \
+              "made of names, sentences and numbers as they are"
+          elsif error.is_a?(NameError) && !Vocabulary.method_defined?(error.name)
             no_word(error.name)
           elsif error.is_a?(ArgumentError)
             "a name, a sentence or a number is missing, or there is something extra (#{error.message})"
@@ -422,6 +425,14 @@ module Vademecum
         line = error.backtrace_locations&.find { it.path == file }&.lineno
         raise Error, "#{@below.fetch(file)}:#{line}: this line cannot be read as a statement of a spec " \
                      "(#{error.class}: #{error.message.lines.first&.strip})"
+      end
+
+      # The value, in a list of one, that a method Ruby does not find was called on, as in "a".nope; nil for a word with
+      # nothing before it, which is called on the file itself, and for any other error.
+      def called_on(error)
+        [error.receiver] if error.is_a?(NoMethodError) && !(Vocabulary === error.receiver)
+      rescue ArgumentError   # the error does not know it
+        nil
       end
 
       # Is the word where it may stand?
