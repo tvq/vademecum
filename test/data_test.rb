@@ -529,7 +529,7 @@ class DataTest < Minitest::Test
       setting :pair, "a pair", default: { "k\xFF" => "v\xFF" }
     SPEC
     assert_equal ["bro\uFFFDken", "\uFFFD half", "a\uFFFDb"], data["rules"].first.values_at("text", "because", "source")
-    assert_equal ["\u017C", { "k\uFFFD" => "v\uFFFD" }], data["settings"].drop(1).map { it["default"] }
+    assert_equal ["\u017C", { "hash" => [["k\uFFFD", "v\uFFFD"]] }], data["settings"].drop(1).map { it["default"] }
     assert_equal ["why \uFFFD?", "\uFFFD"], data["questions"].first.values_at("text", "assumed")
     assert_equal [{ "text" => "\uFFFD" }], data["actions"].first["if"]
   end
@@ -723,6 +723,32 @@ class DataTest < Minitest::Test
     assert_equal ["abc", "a\u{FFFD}"], ["abc", "a\xFF"].map { Plain.text(it.dup.force_encoding("UTF-7")) }
   end
 
+  # In a free value an object is always a tag: one key, which says what the value is.
+  def test_an_object_in_a_free_value_is_a_tag_with_one_key
+    data = shop(<<~'SPEC')
+      setting :a, "a", default: { name: "days", till: [1r, { 2 => :x }], 1 => Object.new }
+      rule :price, "what it costs" do
+        formula ->(of:, at:) { 1 }
+        example of: { name: "days" }, at: 0.5r, gives: 1
+      end
+    SPEC
+    example = data["rules"].first["examples"].first
+    assert_equal({ "of" => { "hash" => [[{ "name" => "name" }, "days"]] }, "at" => { "rational" => [1, 2] } }, example["inputs"])
+    tags = ->(value) { value.is_a?(Hash) ? [value.keys, *value.values.flat_map(&tags)] : (value.is_a?(Array) ? value.flat_map(&tags) : []) }
+    seen = [data["settings"].first["default"], *example["inputs"].values].flat_map(&tags)
+    assert_equal [["hash"], ["name"], ["rational"], ["ruby"]], seen.uniq.sort
+  end
+
+  # Two runs print one document: nothing in it is an address in memory.
+  def test_an_object_without_a_text_of_its_own_is_its_class
+    plain = Class.new { def initialize = @a = 1 }
+    held  = Struct.new(:a)
+    assert_equal({ ruby: "#<Object>" }, Plain.value(Object.new))
+    assert_equal [{ ruby: "#<#<Class>>" }, { ruby: "#<struct a=#<Object>>" }], Plain.value([plain.new, held.new(Object.new)])
+    refute_match(/0x/, Plain.value([-> { 1 }, Class.new, 1.method(:+).unbind, Set[Object.new], Object.new.method(:inspect)]).to_s)
+    assert_equal({ ruby: "#<BasicObject>" }, Plain.value(BasicObject.new))
+  end
+
   def test_a_value_that_holds_itself_or_is_too_deep_stops_at_a_tag
     itself = [1].tap { it << it }
     around = { a: 1 }.tap { it[:b] = [it] }
@@ -752,7 +778,9 @@ class DataTest < Minitest::Test
   def test_a_free_value_keeps_what_it_is
     { nil => nil, true => true, false => false, 7 => 7, 0.5 => 0.5, "seven" => "seven", 23/100r => { rational: [23, 100] },
       :days => { name: "days" }, [1r, :days] => [{ rational: [1, 1] }, { name: "days" }],
-      { net: 1r, "of" => [:a] } => { "net" => { rational: [1, 1] }, "of" => [{ name: "a" }] },
+      { net: 1r, "of" => [:a] } => { hash: [[{ name: "net" }, { rational: [1, 1] }], ["of", [{ name: "a" }]]] },
+      { name: "days" } => { hash: [[{ name: "name" }, "days"]] }, {} => { hash: [] },
+      { 1 => 2, "1" => 3, "1": 4 } => { hash: [[1, 2], ["1", 3], [{ name: "1" }, 4]] },
       (1..2) => { ruby: "1..2" }, Float::INFINITY => { ruby: "Infinity" } }.each do |given, plain|
       plain.nil? ? assert_nil(Plain.value(given)) : assert_equal(plain, Plain.value(given))
     end

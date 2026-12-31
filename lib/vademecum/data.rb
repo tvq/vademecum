@@ -7,6 +7,7 @@ module Vademecum
     # How many lists or hashes stand in one another in a value that is written out. What is deeper is cut, so that
     # a document stays within the 100 levels that readers of JSON commonly take.
     DEPTH = 20
+    ADDRESS = /(?<=[\w>]):0x\h{8,16}(?=[\s>(:])/   # in what Ruby shows for an object: #<Object:0x000078b1c2f0a1b8>
 
     # Text as UTF-8, which JSON is: a byte that is none, or a letter that has none, becomes U+FFFD. A string of bytes,
     # or in an encoding that Ruby does not translate, is read as UTF-8.
@@ -22,13 +23,19 @@ module Vademecum
       (read || string.dup.force_encoding(utf8)).scrub
     end
 
-    # What Ruby itself shows for something that is no text: what the block returns. An object may refuse, and a list may
-    # be too deep for Ruby; then only what it is.
+    # What Ruby itself shows for something that is no text: what the block returns, without the addresses of objects in
+    # memory, which are others on every run. An object may refuse, and a list may be too deep for Ruby; then only what
+    # it is.
     def self.shown(given)
-      text(yield.to_s)
+      text(yield.to_s).gsub(ADDRESS, "")
     rescue StandardError, SystemStackError
-      "#<#{Kernel.instance_method(:class).bind_call(given)}>"
+      kind(given)
     end
+
+    def self.kind(given) = "#<#{Kernel.instance_method(:class).bind_call(given)}>".gsub(ADDRESS, "")
+
+    # Does an object show itself as any object does, by its class and its address?
+    def self.faceless?(given) = Kernel.instance_method(:method).bind_call(given, :inspect).owner == Kernel
 
     def self.name(value)
       case value
@@ -55,7 +62,8 @@ module Vademecum
       end
     end
 
-    # A value the spec is free to choose: an amount, a default, an input of an example. around are the lists and hashes
+    # A value the spec is free to choose: an amount, a default, an input of an example. An object in it is always a tag,
+    # with one key that says what the value is: rational, name, hash or ruby. around are the lists and hashes
     # it stands in: one that stands in itself, or too deep, is shown as Ruby shows a list within itself.
     def self.value(given, around = [])
       case given
@@ -66,10 +74,10 @@ module Vademecum
       when Symbol   then { name: name(given) }
       when Array, Hash
         if around.size == DEPTH || around.any? { it.equal?(given) } then { ruby: given.is_a?(Hash) ? "{...}" : "[...]" }
-        elsif given.is_a?(Hash) then given.to_h { |key, held| [name(key), value(held, [*around, given])] }
+        elsif given.is_a?(Hash) then { hash: given.map { |pair| pair.map { value(it, [*around, given]) } } }
         else given.map { value(it, [*around, given]) }
         end
-      else { ruby: shown(given) { given.inspect } }
+      else { ruby: shown(given) { faceless?(given) ? kind(given) : given.inspect } }
       end
     end
   end
@@ -275,7 +283,7 @@ module Vademecum
       end
 
       def example(line)
-        record(line, inputs: Plain.value(line.opts.except(:gives, :because, :about)),
+        record(line, inputs: line.opts.except(:gives, :because, :about).to_h { |key, given| [Plain.name(key), Plain.value(given)] },
                      gives: Plain.value(line.opts[:gives]))
       end
 
