@@ -16,7 +16,7 @@ module Vademecum
     def summary
       "The spec loads and is consistent: files #{files.size}, statements #{said.size}, names #{@intro.size}, " \
         "names in entities #{@local.size}.\nGaps: #{gaps.size}; a question about the same name stands next to " \
-        "#{gaps.count { asked(it).any? }} of them. Details: vademecum gaps DIR.\n#{waiting(waits)} What waits: vademecum " \
+        "#{gaps.count { asked(it).any? }} of them. Details: vademecum gaps DIR.\n#{waiting} What waits: vademecum " \
         "status DIR."
     end
 
@@ -160,11 +160,10 @@ module Vademecum
     # scenario with the number of questions along its way, as its story counts them. Whether a scenario in progress is
     # finished, the tool cannot tell: it only reads the spec.
     def status
-      waits = self.waits
       waits => { progress:, drafts:, assumed:, questions: }
       gaps_line = "Gaps: #{gaps.size}. Details: vademecum gaps DIR."
       if [progress, drafts, assumed, questions].all?(&:empty?)
-        return [waiting(waits), "Nothing waits: no question is open, and the system does every scenario.", gaps_line]
+        return [waiting, "Nothing waits: no question is open, and the system does every scenario.", gaps_line]
                .join("\n")
       end
 
@@ -175,7 +174,7 @@ module Vademecum
         tag = "[#{on.map { |kind, names| "#{kind} #{syms(names)}" }.join("; ")}] " if on.any?
         ["  #{tag}#{asked_line(asked.line)}", *answer_lines(asked.line).map { "      #{it}" }]
       end
-      out = [waiting(waits)]
+      out = [waiting]
       out += ["", "Assumed without the owner (#{assumed.size}): something is built on each. Confirm it, or say what " \
                   "holds instead.", *assumed.flat_map(&shown)] if assumed.any?
       out += ["", "Questions (#{questions.size}):", *questions.flat_map(&shown)] if questions.any?
@@ -280,14 +279,17 @@ module Vademecum
       def mark_line(line) = mark(line)&.then { "  #{meaning(it)} #{move(it, line.at)}" }
 
       # The first line of status, and one line of check. Of the open questions, how many carry an answer, by its kind,
-      # where there are any.
-      def waiting(waits)
-        waits => { progress:, drafts:, assumed:, questions: }
-        kinds = { "assumed without the owner" => assumed.size,
-                  "with a recommendation" => questions.count { it.line.opts.key?(:recommended) } }
-                .select { |_, count| count.positive? }.map { |label, count| "#{label} #{count}" }
-        "Open questions: #{(assumed + questions).size}#{" (#{kinds.join(", ")})" if kinds.any?}. Scenarios in " \
-          "progress: #{progress.size}. Drafts: #{drafts.size}."
+      # where there are any. It counts statements: a question said twice on one line counts twice, though waits lists it
+      # once.
+      def waiting
+        questions = lines(:question)
+        labels = { assumed: "assumed without the owner", recommended: "with a recommendation" }
+        kinds = labels.filter_map do |key, label|
+          found = questions.count { it.opts.key?(key) }
+          "#{label} #{found}" if found.positive?
+        end
+        "Open questions: #{questions.size}#{" (#{kinds.join(", ")})" if kinds.any?}. Scenarios in progress: " \
+          "#{marked(:in_progress).size}. Drafts: #{marked(:draft).size}."
       end
 
       # A question in status: the question, what it is about, where it stands.

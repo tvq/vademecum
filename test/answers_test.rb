@@ -470,6 +470,27 @@ class AnswersTest < Minitest::Test
   end
 
   # Marks without a single question: the scenarios wait, and there is no part for questions.
+  # The same question said twice on one line: the first line counts what is said, the list has it once.
+  def test_status_counts_a_question_said_twice_on_one_line_twice
+    Dir.mktmpdir("vademecum-twice") do |dir|
+      File.write(File.join(dir, "main.rb"), <<~'RUBY')
+        product :shop, "a shop"
+        actor :clerk, "somebody who sells"
+        define :sale, "a sale"
+        action :sell, "to sell", creates: :sale, by: :clerk
+        scenario :serve, :clerk, "to serve somebody", status: :draft do
+          step :clerk, :sell
+        end
+        question "Who counts?", about: :sale, assumed: "me"; question "Who counts?", about: :sale, assumed: "me"
+      RUBY
+      book  = Vademecum.load(dir)
+      first = "Open questions: 2 (assumed without the owner 2). Scenarios in progress: 0. Drafts: 1."
+      assert_equal first, book.status.lines(chomp: true).first
+      assert_includes book.summary, first
+      assert_includes book.status, "\nAssumed without the owner (1): "
+    end
+  end
+
   def test_status_with_marks_and_without_questions
     pay_up = %(scenario :pay_up, :buyer, "to pay", status: :draft do\n  step :buyer, :pay\nend\n)
     spec = book("", pay_up)
