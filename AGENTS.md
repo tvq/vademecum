@@ -14,13 +14,14 @@ You do not need to change anything in this repository. Read, in this order:
    [`docs/building.md`](docs/building.md) to build or change software from a spec.
 3. [`examples/`](examples/) to see what a spec looks like.
 
-The tool is `bin/vademecum`. It needs no gems and finds its own Ruby: the Ruby 4.0 that mise has installed, or else
-`ruby` on the path, 3.4 or newer. Exit code 69 means vademecum cannot run here, and the message says why (no Ruby
-3.4 or newer, a `ruby` on the path that does not start, no Prism, its own files not found); it is neither a mistake
-in the spec nor a fault to work around in the spec (see the [README](README.md#install)). Inside a project `DIR` can
-be left out: the tool reads `vademecum/` in the current directory (`vademecum check`). In `covered`, in `cases` and
-`page` with one argument, and in `draw map` or `sketch map` with one argument after `map`, the last argument is
-`DIR` only when written as a path (`./vademecum`); otherwise it is a name. Run it without arguments for help.
+The tool is `bin/vademecum`. It needs no gems beyond what comes with Ruby and finds its own Ruby: the Ruby 4.0 that mise
+has installed, or else `ruby` on the path, 3.4 or newer. Exit code 69 means vademecum cannot run here, and the message
+says why (no Ruby 3.4 or newer, a `ruby` on the path that does not start, no Prism, its own files not found); it is
+neither a mistake in the spec nor a fault to work around in the spec (see the [README](README.md#install)). Inside a
+project `DIR` can be left out: the tool reads `vademecum/` in the current directory (`vademecum check`). In `covered`,
+in `cases` and `page` with one argument, and in `draw map` or `sketch map` with one argument after `map`, the last
+argument is `DIR` only when written as a path (`./vademecum`); otherwise it is a name. Run it without arguments for
+help.
 
 A plugin you install with `claude plugin install` from inside the running session is not loaded in it: it loads once
 the person types `/reload-plugins` or starts a new session, which you cannot do for them. Ask them for one of the two

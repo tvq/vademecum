@@ -72,11 +72,11 @@ in "When the spec has no answer" there.
 ## The tool
 
 `vademecum` is on the path while this plugin is enabled; otherwise it is `${CLAUDE_PLUGIN_ROOT}/bin/vademecum`. It needs
-no gems and finds its own Ruby: the Ruby 4.0 that mise has installed, or else `ruby` on the path, 3.4 or newer. Run it
-from the root of the project: without a directory it reads the spec in `vademecum/` there. To ask another spec, give
-its directory (or one file) as the last argument, `DIR`. In `covered`, in `cases` and `page` with one argument, and
-in `draw map` or `sketch map` with one argument after `map`, the last argument is `DIR` only when it is written as
-a path (`./spec`, `examples/campfire`, `.`); otherwise it is a name.
+no gems beyond what comes with Ruby and finds its own Ruby: the Ruby 4.0 that mise has installed, or else `ruby` on the
+path, 3.4 or newer. Run it from the root of the project: without a directory it reads the spec in `vademecum/` there. To
+ask another spec, give its directory (or one file) as the last argument, `DIR`. In `covered`, in `cases` and `page` with
+one argument, and in `draw map` or `sketch map` with one argument after `map`, the last argument is `DIR` only when it
+is written as a path (`./spec`, `examples/campfire`, `.`); otherwise it is a name.
 
 ```
 vademecum check                     does it load and hold together; how many gaps; what waits, in numbers
