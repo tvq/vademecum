@@ -69,22 +69,23 @@ This is an early version. The vocabulary has gone through four rounds and may st
   Campfire scenario. Not looked at in Firefox or Safari, nor on a phone. New, and untried in use.
 - **What a spec says, in a drawing** (`draw`, and so the page): no name or sentence adds to the Mermaid text a line, a
   row of a label, a link, markup, a Markdown string, math, an icon, a choice of states, a directive or a direction of
-  its own. `draw` writes a line break (a carriage return alone too) as a space; `<`, `>`, `#`, `;`, `"`, a backtick
-  and the first of `%%` or `[[` as Mermaid's entity codes; one letter of `direction` before a way (`direction LR`) as
-  its code; in the life of a thing, whose labels Mermaid reads as Markdown, `*`, `\` and an `_` that does not stand
-  inside a word, and a `:` that stands before another or at the end, where the text of a move would end, as their
-  codes; a word joiner (U+2060, which shows as nothing) after the first `$` of `$$`, after the colon of `fa:fa-NAME`,
-  after the backslash (itself a code) of a literal `\n`, which Mermaid takes for a line break, and after the `ﬂ` of
-  `ﬂ°` and the `¶` of `¶ß`, Mermaid's internal spelling of the start and the end of a code, since Mermaid looks for
-  these after it has decoded its codes in a label that holds a line break; the spaces inside a name in a node of the
-  map, also inside a mark, as no-break ones, so that a long name does not wrap into a row that reads as a mark; `&lt;`
-  and its kin, which on a map, in a life and in a journey would show as one character, with the `&` as a code and a
-  word joiner after it; the colon of `wrap:` or `nowrap:` at the start of a text of a scenario, which Mermaid would
-  drop, as its code; one letter of `style` or `classDef` as its code in a line that Mermaid would take for a style
-  (`style …:#…;`) and cut; and a name that is not a plain word (letters, digits and `_`), or has one of these two
-  words in it, as an id of its own. A test checks every line of every drawing against what `draw` writes, on both
-  examples and on specs that try. That Mermaid then shows the text as text was seen in headless Chromium, on such
-  specs.
+  its own. `draw` writes a line break (a carriage return alone too) and every other control character as a space, and
+  leaves out the characters that would set what follows them in another order (U+202A to U+202E, U+2066 to U+2069);
+  `<`, `>`, `#`, `;`, `"`, a backtick and the first of `%%` or `[[` as Mermaid's entity codes; one letter of
+  `direction` before a way (`direction LR`) as its code; in the life of a thing, whose labels Mermaid reads as
+  Markdown, `*`, `\` and an `_` that does not stand inside a word, and a `:` that stands before another or at the end,
+  where the text of a move would end, as their codes; a word joiner (U+2060, which shows as nothing) after the first
+  `$` of `$$`, after the colon of `fa:fa-NAME`, after the backslash (itself a code) of a literal `\n`, which Mermaid
+  takes for a line break, and after the `ﬂ` of `ﬂ°` and the `¶` of `¶ß`, Mermaid's internal spelling of the start and
+  the end of a code, since Mermaid looks for these after it has decoded its codes in a label that holds a line break;
+  the spaces inside a name in a node of the map, also inside a mark, as no-break ones, so that a long name does not
+  wrap into a row that reads as a mark; `&lt;` and its kin, which on a map, in a life and in a journey would show as
+  one character, with the `&` as a code and a word joiner after it; the colon of `wrap:` or `nowrap:` at the start of
+  a text of a scenario, which Mermaid would drop, as its code; one letter of `style` or `classDef` as its code in a
+  line that Mermaid would take for a style (`style …:#…;`) and cut; and a name that is not a plain word (letters,
+  digits and `_`), or has one of these two words in it, as an id of its own. A test checks every line of every drawing
+  against what `draw` writes, on both examples and on specs that try. That Mermaid then shows the text as text was
+  seen in headless Chromium, on such specs.
 - **How wide a scenario is drawn:** every scenario of both examples was rendered in headless Chromium by Mermaid
   11.17.2 and 12.4.1, on a page with a sans-serif font and on one with none. The widest is 1,065 pixels wide (1,660
   before its texts were cut at 30 characters and its participants set closer), no note is wider than its box, and

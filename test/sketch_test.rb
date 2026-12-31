@@ -497,6 +497,31 @@ class SketchTest < Minitest::Test
     end
   end
 
+  # The names and texts of a sketch hold no character that sets what follows it in another order, and no control
+  # character, a tab and an escape among them, which a terminal would obey.
+  def test_a_sketch_holds_no_character_that_moves_or_hides_its_text
+    shown = lambda do |character|
+      zone = %(area :"back#{character}", "a yard"\ndefine :box, "a box"\n)
+      tiny("main.rb" => <<~'SPEC'.gsub("@") { character }, "zone.rb" => zone).sketch
+        product :"the-@shop", "a shop"
+        actor :"first-@buyer", "somebody who buys"
+        external :"the-@bank", "moves money"
+        define :"big-@order", "what was bought", of: :"first-@buyer" do
+          states :"wide-@open", :"paid-@up", :"lost-@now"
+        end
+        action :"pay-@now", "to pay@it", changes: :"big-@order", from: :"wide-@open", to: :"paid-@up",
+               by: :"first-@buyer", via: :"the-@bank"
+        scenario :"buy-@it", :"first-@buyer", "to buy@it" do
+          step :"first-@buyer", :"pay-@now", "in cash@now"
+        end
+        journey :"visit-@us", :"first-@buyer", "to come@in", through: [:"buy-@it"]
+      SPEC
+    end
+    [*"\u202a".."\u202e", *"\u2066".."\u2069"].each { assert_equal shown.(""), shown.(it), it.dump }
+    [*0x00..0x1f, *0x7f..0x9f].map { it.chr(Encoding::UTF_8) }.each { assert_equal shown.(" "), shown.(it), it.dump }
+    assert_includes shown.("\u200f"), "in cash\u200fnow"
+  end
+
   # The sketches docs/visualizing.md shows are what the tool prints for them today.
   def test_the_guide_shows_what_the_tool_prints
     guide = File.read(File.join(ROOT, "docs", "visualizing.md"), encoding: Encoding::UTF_8)

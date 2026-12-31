@@ -189,7 +189,8 @@ module Vademecum
          end, "</tbody>", "</table>"].join("\n")
       end
 
-      def html(text) = text.to_s.gsub(/[&<>"']/, ESCAPES)
+      # A text or an answer of many lines as it is shown (legible), with the characters of HTML escaped.
+      def html(text) = legible(text).gsub(/[&<>"']/, ESCAPES)
 
       # The id of a part: its kind and the name, each character outside [A-Za-z0-9_] written as -hex- of its code
       # point, so that two names never share an id and an id is safe in an attribute and after #.

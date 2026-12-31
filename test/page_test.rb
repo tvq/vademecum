@@ -252,6 +252,31 @@ class PageTest < Minitest::Test
                   one.find { it.attrs["class"] == "answer" }.text]
   end
 
+  # In every text of the page, a story among them, a character that would change the order of what follows it goes, and
+  # a control character is a space; the lines of an answer stay lines.
+  def test_the_page_shows_a_text_in_the_order_it_was_written
+    page = lambda do |character|
+      PageTest.spec("main.rb" => <<~'RUBY'.gsub("@") { character }).page(written: WRITTEN)
+        product :"the-@shop", "a@shop"
+        actor :"first-@buyer", "somebody@who buys"
+        define :"big-@order", "what was@bought" do
+          states :"wide-@open", :"paid-@up"
+        end
+        action :"pay-@now", "to@pay", changes: :"big-@order", from: :"wide-@open", to: :"paid-@up", by: :"first-@buyer"
+        scenario :"buy-@it", :"first-@buyer", "to buy@it" do
+          step :"first-@buyer", :"pay-@now", "in cash@now"
+        end
+        journey :"visit-@us", :"first-@buyer", "to come@in", through: [:"buy-@it"]
+      RUBY
+        .gsub(/(?<=[-#"])[\w-]*-\h+-[\w-]*/, "ID").gsub(/(?<=_)_\h+/, "ID")
+    end
+    ["\u202e", "\u202a", "\u2066", "\u2069"].each { assert_equal texts(page.("")), texts(page.(it)), it.dump }
+    ["\u0000", "\u0007", "\t", "\v", "\f", "\u001b", "\u007f", "\u0085"]
+      .each { assert_equal texts(page.(" ")), texts(page.(it)), it.dump }
+    assert_includes page.("\u200f"), "in cash\u200fnow"
+    BOOKS.each_value { |book| assert_includes texts(book.page(written: WRITTEN)), book.status }
+  end
+
   # What Mermaid gets from a page holds nothing of a spec that it would take as markup, a link or a directive, and no
   # line of a spec's own: draw makes it so (draw_test), and the page hands it on as it is.
   def test_no_text_of_a_spec_reaches_mermaid_as_anything_but_text
@@ -390,6 +415,12 @@ class PageTest < Minitest::Test
     def anchor(kind, name) = BOOKS.fetch(:choir).send(:anchor, kind, name)
 
     def nodes(node) = [node, *node.compact_child_nodes.flat_map { nodes(it) }]
+
+    # What stands in the parts of a page that hold text of a spec.
+    def texts(page)
+      elements(page).select { %w[title h1 h2 h3 h4 p li th td pre div].include?(it.name) }.map(&:text)
+                    .map { it.delete_prefix("\n") }
+    end
 
     # The cells of the table, row by row, as text.
     def cells(page)

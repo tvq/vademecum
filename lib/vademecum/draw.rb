@@ -33,6 +33,12 @@ module Vademecum
       ---
     TEXT
     TITLE_ROWS = 2
+    # The characters that embed, override or isolate a direction of writing: what follows one stands in another order
+    # than it was written ("pay", U+202E and "now" as "paywon"). The marks that a text written from right to left needs
+    # (U+200E, U+200F, U+061C) are none of them.
+    TURNS   = "\u202a-\u202e\u2066-\u2069"
+    # The control characters: a line feed and a carriage return, which end a line of an answer on the page, are none.
+    CONTROL = /[[:cntrl:]&&[^\n\r]]/
     # What Mermaid reads in a label as more than text, and how it is written: a hash, a semicolon or a quote ends the
     # label early; < and > are markup, a backtick a Markdown string; %% opens a directive, [[ a choice, a fork or
     # a join of states: each as its entity code, of a pair the first. $$ is math, fa:fa-NAME an icon and \n a line
@@ -340,8 +346,13 @@ module Vademecum
       # Whether the drawing of a scenario leaves effects out.
       def cut?(scenario) = scene_of(scenario).steps.any? { it.rest.any? }
 
-      # Text on one line of Markdown: each line break, with the space around it, as one space.
-      def flat(text) = text.to_s.gsub(BREAK, " ")
+      # Text as it is shown, in a drawing, a sketch, the document and the page: in the order it was written, without
+      # the characters that set what follows them in another (TURNS), and each control character but a line break
+      # a space. Nothing that looks for something in a text may come before this.
+      def legible(text) = text.to_s.delete(TURNS).gsub(CONTROL, " ")
+
+      # The same on one line: each line break, with the space around it, as one space.
+      def flat(text) = legible(text.to_s.gsub(BREAK, " "))
 
       # A name or a sentence as Markdown text, on a line of its own, in a heading or in a cell of a table: flat, no
       # space at either end, a backslash before each character that Markdown reads. A plain word stays as written.
@@ -388,10 +399,12 @@ module Vademecum
 
       # Text that Mermaid shows as written and that starts nothing: no line break (a carriage return alone among them)
       # to start a line of its own, then nothing Mermaid reads as more than text (MERMAID_MARKS, DIRECTED), each
-      # written as Mermaid's entity code.
+      # written as Mermaid's entity code. Nothing to show is a word joiner: Mermaid fails at an empty label.
       def inert(text)
-        text.to_s.gsub(/\R/, " ").gsub(MERMAID_MARKS, MERMAID_CODES).gsub(DIRECTED) { "##{it.ord};" }
-            .sub(WRAPPED, "#58;")
+        said = flat(text)
+        return "#8288;" if said.strip.empty?
+
+        said.gsub(MERMAID_MARKS, MERMAID_CODES).gsub(DIRECTED) { "##{it.ord};" }.sub(WRAPPED, "#58;")
       end
 
       # The same in a label that is HTML in the picture, where a & starts no reference to an entity: it is a code, and
@@ -404,7 +417,7 @@ module Vademecum
       # A name in a node of the map, spelled, each space a no-break one: Mermaid wraps a long label at its spaces, and
       # the end of a name would stand on a row of its own, as a mark does. The spaces come first: a zero-width one
       # (U+200B) made into a space after the spelling would set a direction (DIRECTED) that nothing looks for any more.
-      def unbroken(text) = spelled(text.to_s.gsub(/[[:space:]\u200b]/, "\u00a0"))
+      def unbroken(text) = spelled(flat(text).gsub(/[[:space:]\u200b]/, "\u00a0"))
 
       # A name as part of a Mermaid id. A word of letters, digits and _ that starts with a letter stays as written; any
       # other name is written as _ and its bytes in hex, which no such word can be, so that two names never share an id

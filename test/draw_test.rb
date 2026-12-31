@@ -125,9 +125,10 @@ class DrawTest < Minitest::Test
   # What Mermaid takes for a statement of the direction, wherever it stands in a line of a flowchart or a state diagram.
   # Its spaces are those of JavaScript, where U+FEFF is one too.
   DIRECTION = /direction[[:space:]\ufeff]+(?:TB|BT|RL|LR|TD)/i
-  # The characters that show as nothing or as a space, and the words and marks that draw looks for in a text.
+  # The characters that show as nothing or as a space, or that draw takes out or makes a space, and the words and marks
+  # that draw looks for in a text.
   UNSEEN  = ["\u00a0", "\u00ad", *"\u200b".."\u200d", "\u2060", "\ufeff", "\u180e", *"\u2000".."\u200a", "\u202f",
-             "\u205f", "\u3000"].freeze
+             "\u205f", "\u3000", "\u0000", "\u202e"].freeze
   LOOKED_FOR = ["direction LR", "style x:#a;", "classDef x:#a;", "linkStyle 0 x:#a;", "wrap: a", "nowrap: a",
                 "click a href", "subgraph x", "end", "fa:fa-car", "fas:fa-x", "%%{init: 1}%%", "$$x$$", "[[x]]",
                 '\nx', "&lt;", "\ufb02\u00b0lt\u00b6\u00df", "::", "*x*", "_x_", "`x`", "<b>x"].freeze
@@ -1254,6 +1255,72 @@ class DrawTest < Minitest::Test
           told.zip(found) { |text, drew| assert_equal seen.(text), drew, "U+%04X" % unseen.ord }
         end
       end
+    end
+  end
+
+  # A spec with a mark @ in every name and sentence, for a character that would show otherwise than it was written.
+  MARKED = <<~'SPEC'
+    product :"the-@shop", "a shop"
+    actor :"first-@buyer", "somebody who buys" do
+      role :"night-@clerk", "who sells at night"
+    end
+    external :"the-@bank", "moves money"
+    define :"big-@order", "what was bought", of: :"first-@buyer" do
+      states :"wide-@open", :"paid-@up", :"lost-@now"
+      one :"own-@link", "whose it is", is: :"first-@buyer"
+    end
+    define :"small-@crate", "a crate"
+    action :"pay-@now", "to pay@it", changes: :"big-@order", from: :"wide-@open", to: :"paid-@up",
+           by: :"first-@buyer" do
+      effect "a call@is made", via: :"the-@bank"
+      %w[a b c d e f].each { effect "#{it}@follows", because: "of@it" }
+    end
+    scenario :"buy-@it", :"first-@buyer", "to buy@it" do
+      step :"first-@buyer", :"pay-@now", "in cash@now"
+      step :"first-@buyer", "walks@away"
+    end
+    journey :"visit-@us", :"first-@buyer", "to come@in", through: [:"buy-@it"]
+  SPEC
+
+  # A character that embeds, overrides or isolates a direction would set what follows it in another order than it was
+  # written: it goes. A control character shows as nothing, as a box or as a sign for a fault: it is a space, as a line
+  # break is. The marks that a text written from right to left needs stay.
+  def test_a_text_stands_in_the_order_it_was_written_and_holds_no_control_character
+    shown = lambda do |character|
+      book = tiny(MARKED.gsub("@") { character })
+      [*every_drawing(book), book.draw].join("\n").gsub(/(?<=_)_\h+(?:_\d+)?/, "ID")
+    end
+    [*"\u202a".."\u202e", *"\u2066".."\u2069"].each { assert_equal shown.(""), shown.(it), it.dump }
+    space = shown.(" ")
+    [*0x00..0x1f, *0x7f..0x9f].map { it.chr(Encoding::UTF_8) }.each { assert_equal space, shown.(it), it.dump }
+    ["\u200e", "\u200f", "\u061c"].each { assert_includes shown.(it), "to come#{it}in", it.dump }
+  end
+
+  # A name or a sentence of nothing but such characters leaves nothing to show, and at an empty label Mermaid fails on
+  # the whole picture: a word joiner stands there.
+  def test_a_text_of_nothing_that_is_seen_leaves_no_label_empty
+    ["\u202e", "\u0001"].each do |unseen|
+      said  = "#{unseen}\u2066"
+      drawn = every_drawing(tiny(<<~SPEC))
+        product :shop, "a shop"
+        actor :"#{unseen}", "somebody who buys"
+        define :order, "what was bought", of: :"#{unseen}" do
+          states :"#{said}", :paid
+        end
+        action :"#{said}#{unseen}", "#{unseen}", changes: :order, from: :"#{said}", to: :paid, by: :"#{unseen}" do
+          effect "#{unseen}"
+        end
+        scenario :look, :"#{unseen}", "to look" do
+          step :"#{unseen}", :"#{said}#{unseen}"
+          step :"#{unseen}", "#{unseen}"
+        end
+        journey :visit, :"#{unseen}", "to come", through: [:look]
+      SPEC
+      drawn.each do |text|
+        assert_inert text
+        refute_match(/""| as $|: $/, text)
+      end
+      assert_match(/^  Note over p_\w+: #8288;$/, drawn[1])
     end
   end
 
