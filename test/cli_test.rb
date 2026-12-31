@@ -6,7 +6,7 @@
 # The launcher runs with a PATH that holds only stubs written here, so the real mise and ruby are never asked. The
 # program asked in this process gets a cache and a temporary directory of the test's own, so no page is written into
 # the user's.
-# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 46 child processes)
+# Run: ruby test/cli_test.rb   (TMPDIR decides where the files go; the file starts 53 child processes)
 
 require "minitest/autorun"
 require "digest"
@@ -60,6 +60,13 @@ class CliTest < Minitest::Test
       step :writer, :write
       step :writer, :publish
     end
+  RUBY
+
+  # A prism.rb that does not load without RubyGems, as where Prism is a gem that comes with Ruby.
+  PRISM_AS_A_GEM = <<~RUBY
+    raise LoadError, "cannot load such file -- prism" unless defined?(Gem::Specification)
+    $LOAD_PATH.delete(__dir__)
+    require "prism"
   RUBY
 
   def setup    = @dir = Dir.mktmpdir("vademecum-cli")
@@ -687,14 +694,54 @@ class CliTest < Minitest::Test
   def test_a_prism_that_only_rubygems_finds_is_loaded
     fake = File.join(@dir, "prism-as-a-gem")
     FileUtils.mkdir_p(fake)
-    File.write(File.join(fake, "prism.rb"), <<~RUBY)
-      raise LoadError, "cannot load such file -- prism" unless defined?(Gem::Specification)
-      $LOAD_PATH.delete(__dir__)
-      require "prism"
-    RUBY
+    File.write(File.join(fake, "prism.rb"), PRISM_AS_A_GEM)
     out, err, status = capture(RUBY, NO_GEMS, "-I", fake, PROGRAM, "check", EXAMPLE)
     assert_equal [0, ""], [status.exitstatus, err]
     assert_includes out, LOADS
+  end
+
+  # Once RubyGems is there, whatever is required next goes through it, and a newer gem of the same name wins over what
+  # comes with Ruby. So what the tool uses is loaded before it: these gems, installed for the user, stop the program,
+  # and after Prism nothing more is loaded but the tool's own files and Prism's.
+  def test_no_installed_gem_but_prism_stands_in_after_rubygems_is_loaded
+    gems = File.join(@dir, "gems")
+    env  = scratch.merge("GEM_HOME" => gems)
+    %w[json did_you_mean find digest].each do |gem|
+      lib = File.join(gems, "gems", "#{gem}-99.0", "lib")
+      FileUtils.mkdir_p([lib, File.join(gems, "specifications")])
+      File.write(File.join(lib, "#{gem}.rb"), %(abort "the gem #{gem} was loaded"\n))
+      File.write(File.join(gems, "specifications", "#{gem}-99.0.gemspec"), <<~RUBY)
+        Gem::Specification.new do |s|
+          s.name, s.version, s.summary, s.authors = "#{gem}", "99.0", "a stand-in", ["nobody"]
+          s.files, s.require_paths = ["lib/#{gem}.rb"], ["lib"]
+        end
+      RUBY
+      _, err, = capture(env, RUBY, NO_GEMS, "-e", %(require "rubygems"; require "#{gem}"))
+      assert_equal "the gem #{gem} was loaded\n", err, "RubyGems prefers the stand-in"
+    end
+    fake = File.join(@dir, "prism-as-a-gem")
+    FileUtils.mkdir_p(fake)
+    File.write(File.join(fake, "prism.rb"), <<~RUBY)
+      #{PRISM_AS_A_GEM}
+      loaded = $LOADED_FEATURES.dup
+      at_exit { ($LOADED_FEATURES - loaded).grep_v(%r{/prism|/lib/vademecum}).each { |late| warn "late: \#{late}" } }
+    RUBY
+    { %w[data] => 0, %w[page] => 0, %w[about nte] => 2 }.each do |args, code|
+      _, err, status = capture(env, RUBY, NO_GEMS, *UTF8, "-I", fake, PROGRAM, *args, chdir: project)
+      assert_equal code, status.exitstatus, "#{args}: #{err}"
+      refute_match(/was loaded|^late: /, err, args.first)
+    end
+  end
+
+  # The list of what is loaded before RubyGems keeps up with what the files of the tool require.
+  def test_whatever_the_tool_requires_is_loaded_before_rubygems
+    required = Dir[File.join(ROOT, "lib", "**", "*.rb")].flat_map do |file|
+      nodes(Prism.parse_file(file).value).grep(Prism::CallNode).select { it.name == :require }
+        .map { it.arguments.arguments.first }.grep(Prism::StringNode).map(&:unescaped)
+    end
+    assert_includes required, "json"
+    assert_empty required.uniq - Vademecum::OWN - %w[prism rubygems],
+                 "required in lib/ and missing in Vademecum::OWN"
   end
 
   # Where Prism loads without RubyGems (3.4 and 4.0), the start does not wait for it: a RubyGems that stops the program.
