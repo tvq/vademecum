@@ -174,6 +174,9 @@ module Vademecum
 
     def either(them) = [*them[..-3], them.last(2).join(" or ")].join(", ")   # "a, b or c"
 
+    # A quoted sentence that says something: not an empty one, nor one of spaces.
+    def sentence?(value) = String === value && !value.match?(/\A[[:space:]]*\z/)
+
     # A likely meant name: a near spelling, or else a longer name it starts (:admin, :administrator). The spelling
     # checker is required here, where it is used: without RubyGems Ruby does not load it at the start. A Ruby that
     # cannot load it gives no hint, and nothing else changes.
@@ -405,14 +408,15 @@ module Vademecum
         plain!(word, args, opts, here)
         named = %i[scenario journey].include?(word) ? [args[0], args[1]] : [args[0]]
         sentence = %i[scenario journey].include?(word) ? args[2] : args[1]
-        if NAMING.include?(word) && !(named.all?(Symbol) && sentence.is_a?(String) && !sentence.empty?)
+        if NAMING.include?(word) && !(named.all?(Symbol) && sentence?(sentence))
           raise Error, "#{here}: #{word}: the name is a symbol (:name), and the sentence is a quoted string that " \
                        "is not empty"
         end
 
-        reason = opts[:because]
         raise Error, "#{here}: because: takes a quoted sentence that is not empty" unless
-          reason.nil? || (reason.is_a?(String) && !reason.empty?)
+          opts[:because].nil? || sentence?(opts[:because])
+        raise Error, "#{here}: source: takes a quoted sentence that is not empty" if
+          word == :rule && list(opts[:source]).any? { String === it && !sentence?(it) }
         known = OPTIONS.fetch(word, []) + REASONS
         (FREE.include?(word) ? [] : opts.keys - known).each do |key|
           raise Error, "#{here}: #{word} does not take #{key}:.#{hint(key, known).sub(/:(\w+)\?/, '\1:?')} " \
@@ -494,7 +498,7 @@ module Vademecum
         given = OPTIONS.fetch(:question).select { opts.key?(it) }
         given.each do |key|
           raise Error, "#{here}: #{key}: takes a quoted sentence that is not empty" unless
-            opts[key].is_a?(String) && !opts[key].empty?
+            sentence?(opts[key])
         end
         raise Error, "#{here}: question takes recommended: or assumed:, not both: recommended: is an answer nothing " \
                      "is built on, assumed: what the code already does" if given.size > 1

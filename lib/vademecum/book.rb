@@ -391,7 +391,7 @@ module Vademecum
           when :setting     then ref(line, line.opts[:by], :who)
           when :formula     then formula(line)
           when :example     then wrong(line)
-          when :question    then line.text.to_s.empty? ? ["#{line.at}: question takes a question in quotes"] : []
+          when :question    then !Vademecum.sentence?(line.text) ? ["#{line.at}: question takes a question in quotes"] : []
           else []
           end
       end
@@ -497,7 +497,7 @@ module Vademecum
       # A name inside an entity is a symbol; the sentence after it is a quoted one that says something.
       def worded(line)
         name, sentence = line.args
-        return [] if name.is_a?(Symbol) && (line.args.size == 1 || (sentence.is_a?(String) && !sentence.empty?))
+        return [] if name.is_a?(Symbol) && (line.args.size == 1 || Vademecum.sentence?(sentence))
 
         ["#{line.at}: #{line.word}: the name is a symbol (:name), and the sentence after it is a quoted string that " \
          "is not empty"]
@@ -508,8 +508,8 @@ module Vademecum
       def feature(line)
         named = line.word == :states && line.args[1].is_a?(String)
         values = line.args.drop(named ? 2 : 0)
-        return [] if values.size >= 2 && values.all?(Symbol) &&
-          line.sentences.values.all? { it.is_a?(String) && !it.empty? }
+        return [] if values.size >= 2 && values.all?(Symbol) && (!named || worded(line).empty?) &&
+          line.sentences.values.all? { Vademecum.sentence?(it) }
 
         ["#{line.at}: #{line.word} lists at least two values as names; a sentence stands after the name of a value " \
          "(name: \"sentence\"), and a feature starts with its name and sentence"]
@@ -588,7 +588,7 @@ module Vademecum
 
       def condition(line, option, condition, entity)
         case condition
-        in "" then ["#{line.at}: a condition is a name or a sentence that is not empty"]
+        in String unless Vademecum.sentence?(condition) then ["#{line.at}: a condition is a name or a sentence that is not empty"]
         in String then []
         in {} then [formless(line, option, condition)]
         in Hash
@@ -624,7 +624,7 @@ module Vademecum
 
         subject = line.within || intro(line.name)
         found   = line.within ? [] : ref(line, line.name, :doing)
-        return found + ["#{line.at}: effect needs a sentence"] if line.text.to_s.empty?
+        return found + ["#{line.at}: effect needs a sentence"] unless Vademecum.sentence?(line.text)
         return found if found.any?
 
         before, after = line.args.take_while { !it.is_a?(String) }, line.args.drop_while { !it.is_a?(String) }.drop(1)
@@ -696,8 +696,9 @@ module Vademecum
       def misplaced(line)
         said = line.args.map { Vademecum.literal(it) }
         case line.args
-        in [] | [_] | [_, ""] | [Symbol, Symbol | String] then []
-        in [Symbol, Symbol, String => sentence] unless sentence.empty? then []
+        in [] | [_] | [Symbol, Symbol | String] then []
+        in [_, String => sentence] unless Vademecum.sentence?(sentence) then []
+        in [Symbol, Symbol, sentence] if Vademecum.sentence?(sentence) then []
         in [_, String, Symbol]
           ["#{line.at}: the action stands before the sentence: step #{said.values_at(0, 2, 1).join(", ")}"]
         else ["#{line.at}: step takes :who, :action, \"sentence\" or :who, \"sentence\", not #{said.join(", ")}"]
@@ -706,7 +707,7 @@ module Vademecum
 
       # A step outside the system is its sentence: it has no action, so nothing that if: could be about.
       def outside(line)
-        return ["#{line.at}: a step needs an action or a sentence"] if line.text.to_s.empty?
+        return ["#{line.at}: a step needs an action or a sentence"] unless Vademecum.sentence?(line.text)
         return [] unless line.opts.key?(:if)
 
         ["#{line.at}: if: means nothing on a step outside the system: there is no action whose thing it could be " \
@@ -722,11 +723,19 @@ module Vademecum
       def limit(line)
         amount, unit = line.args[2..]
         per = Vademecum.list(line.opts[:per])
-        (amount.is_a?(Numeric) ? [] : ["#{line.at}: limit needs a number, not #{amount.inspect}"]) +
-          (UNITS.include?(unit) ? [] : ["#{line.at}: #{unit.inspect} is not a unit.#{Vademecum.hint(unit, UNITS)}"]) +
-          (per.empty? || (per.size == 2 && per[0].is_a?(Numeric) && TIME.include?(per[1])) ? [] :
-            ["#{line.at}: per: takes [number, unit of time], not #{per.inspect}.#{Vademecum.hint(per.last, TIME)}"])
+        wrong = if !amount.is_a?(Numeric) then "limit needs a number, not #{Vademecum.literal(amount)}"
+                elsif !from_zero?(amount)
+                  "limit needs a number that is not below zero, not #{Vademecum.literal(amount)}"
+                end
+        timed = per.size == 2 && from_zero?(per[0]) && TIME.include?(per[1])
+        near  = Vademecum.hint(per.last, TIME) unless TIME.include?(per.last)
+        [*("#{line.at}: #{wrong}" if wrong),
+         *("#{line.at}: #{unit.inspect} is not a unit.#{Vademecum.hint(unit, UNITS)}" unless UNITS.include?(unit)),
+         *("#{line.at}: per: takes [number, unit of time], not #{Vademecum.literal(per)}.#{near}" unless
+           per.empty? || timed)]
       end
+
+      def from_zero?(number) = number.is_a?(Numeric) && number >= 0   # NaN is not
 
       # A formula is code, and none of its inputs is called like what an example says besides them.
       def formula(line)

@@ -422,6 +422,11 @@ class NegativeControlsTest < Minitest::Test
      [":charactes is not a unit", "Did you mean :characters?"]],
     ["limit: a number as a string", :campfire, "notifications.rb", "200, :characters", "\"200\", :characters",
      ["limit needs a number, not \"200\""]],
+    ["limit below zero", :campfire, "notifications.rb", "200, :characters", "-200, :characters",
+     ["limit needs a number that is not below zero, not -200"]],
+    ["external with a blank sentence", :campfire, "main.rb",
+     "external :web_page,     \"any page on the internet that someone pasted a link to in a message\"",
+     "external :web_page, \"  \"", ["external: the name is a symbol", "string that is not empty"]],
     ["limit per: an unknown unit of time", :campfire, "identity.rb", "per: [15, :minutes]", "per: [15, :minute]",
      ["per: takes [number, unit of time], not [15, :minute]", "Did you mean :minutes?"]],
     ["setting by: an unknown actor", :campfire, "setup.rb", "by: :operator, default: false",
@@ -672,6 +677,35 @@ class NegativeControlsTest < Minitest::Test
       assert_includes book.about(:x), "default: "
       assert book.about(:sale)
     end
+  end
+
+  # A sentence of spaces says no more than an empty one, wherever a sentence is asked for.
+  def test_a_blank_sentence_is_refused_like_an_empty_one
+    box = "define :box, \"a box\" do\n  %s\nend\n"
+    act = "action :x, \"x\", on: :sale, by: :clerk do\n  %s\nend\n"
+    ['define :x, %s', 'scenario :x, :clerk, %s', 'define :x, "x", because: %s', 'question %s', 'question "x?", recommended: %s',
+     'rule :x, "x", source: %s', 'action :x, "x", on: :sale, by: :clerk, if: %s', 'action :x, "x", on: :sale, by: :clerk, unless: [:open, %s]',
+     format(box, "one :x, %s"), format(box, "flag :x, %s"), format(box, "kinds a: \"a\", b: %s"), format(box, "states :x, %s, :a, :b"),
+     format(box, "states :x, \"x\", a: \"a\", b: %s"), format(act, "effect %s"), "effect :sell, %s", "scenario :x, :clerk, \"x\" do\n  step :clerk, %s\nend\n",
+     "scenario :x, :clerk, \"x\" do\n  step :clerk, :sell, %s\nend\n"].each do |statement|
+      empty = mistakes("#{SHOP}#{format(statement, '""')}\n")
+      ['" "', '"\t\n"', '"\u00A0"'].each do |blank|
+        found = mistakes("#{SHOP}#{format(statement, blank)}\n")
+        assert_equal empty.map { it.sub('""', "…") }, found.map { it.sub(/"(\\[tn]|[[:space:]])+"/, "…") }, statement
+      end
+    end
+  end
+
+  # How much is a number from zero up; a period is one too.
+  def test_a_limit_is_not_below_zero
+    limit = ->(more) { "#{SHOP}limit :x, \"x\", #{more}\n" }
+    { "-1, :attempts" => "limit needs a number that is not below zero, not -1", "Float::NAN, :days" => "limit needs a number that is not below zero, not NaN",
+      "-1/2r, :days" => "limit needs a number that is not below zero, not -0.5r", '"5", :days' => 'limit needs a number, not "5"',
+      "5, :attempts, per: [-3, :minutes]" => "per: takes [number, unit of time], not [-3, :minutes]." }.each do |more, said|
+      assert_equal ["s.rb:11: #{said}"], mistakes(limit.(more)), more
+    end
+    assert_match(/\As.rb:12: states lists at least two/, mistakes("#{SHOP}define :box, \"a box\" do\n  states \"look\", \"its look\", :a, :b\nend\n").first)
+    ["0, :attempts", "1/2r, :hours", "3, :attempts, per: [1, :days]"].each { assert loads(limit.(it)), it }
   end
 
   # An input of an example and what it gives are free, so such a value may stand there; the one mistake is a result
