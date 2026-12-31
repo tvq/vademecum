@@ -547,8 +547,9 @@ module Vademecum
         end
       end
 
-      # A name that stands twice in one list, also in one inside { … }, or a condition that does. The names that kinds and states introduce have
-      # an error of their own, and so has a list where one name goes; a journey may go through one scenario twice.
+      # A name that stands twice in one list, also in one inside { … }, or a condition that does. The names that kinds
+      # and states introduce have an error of their own, and so has a list where one name goes; a journey may go
+      # through one scenario twice.
       def repeated!(word, args, opts, here)
         named = %i[accessed_by allow].include?(word) ? { word => args } : {}
         named = named.merge(FREE.include?(word) ? opts.slice(*REASONS) : opts.except(*LOOSE.fetch(word, [])))

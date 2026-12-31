@@ -7,18 +7,20 @@ This is an early version. The vocabulary has gone through four rounds and may st
 
 ## What has been tested
 
-- **The loader:** 173 deliberate mistakes that cover every word and option; each stops loading at the right line
+- **The loader:** 177 deliberate mistakes that cover every word and option; each stops loading at the right line
   with a message that says what is wrong. A Ruby file that is not a spec file, next to the spec or in place of it,
   stops loading before any file runs; a file that cannot be read is named in one line. Lists that hold themselves,
   lists too deep, objects of Ruby and text that is not UTF-8 are tried in every option: each is one error at its line,
   never a backtrace. Only in a default, a source and the values of an example may a list be that deep or hold itself,
   and a range stand (`1..3`). Where a check reads one statement to judge another and the one it reads is itself
-  refused, only the refused one is said; this is tested on small specs, with the whole list of errors.
+  refused, only the refused one is said; this is tested on small specs, with the whole list of errors. What a message
+  advises for an option that says nothing is done to the letter, for every option, and the spec then loads.
 - **The command line:** the launcher is tested with stand-ins for mise and Ruby on an otherwise empty path: which
   Ruby it takes, that it tells mise not to install, that the project's Ruby settings and `CDPATH` stay out, that it
   reaches the program through links, and that arguments and exit codes pass through. Whether a `ruby` on the path
   that does not start, or a missing file of the tool, gives code 69 with its own message is tested too,
-  and so are an answer that a full disk does not take (code 74) and a pipe that its reader has closed.
+  and so are an answer that a full disk or a closed output does not take (code 74) and a pipe that its reader has
+  closed.
 - **The gaps:** every kind is found on a small spec, closed by a statement, and shown next to a question.
 - **Whether two builders arrive at the same software:** two AI agents built one chapter of the Campfire example
   independently from the spec and the tool. They agreed on all 76 permission checks and diverged only where the

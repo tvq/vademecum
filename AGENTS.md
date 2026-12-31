@@ -54,8 +54,8 @@ yes to the exact text, and with nothing from their project in it.
   They say what is wrong and, where a name is near, which one was meant. A spec that does not load exits with 1;
   a name the spec does not know exits with 2 and tells the reader not to guess;
   vademecum that cannot run here exits with 69, says why, and is never worded as a mistake in the spec; an answer that
-  cannot be written to the output exits with 74 and one line that says why, while a pipe closed by its reader
-  (`| head -1`) ends the tool without a word.
+  cannot be written to the output (a full disk, a closed output) exits with 74 and one line that says why, while a pipe
+  closed by its reader (`| head -1`) ends the tool without a word.
   A check that reads one statement to judge another says nothing when the one it reads is itself refused, and
   whatever is written, loading never ends with a backtrace.
 - **The page is the only file the tool writes.** Every other command prints its answer and writes nothing. `page`
@@ -96,8 +96,8 @@ yes to the exact text, and with nothing from their project in it.
   a temporary directory of its own, so no test writes a page into the user's. `test/positions_test.rb` holds the file,
   the first and the last line of every form of statement. `test/data_test.rb` holds what each record of `data` says,
   against the examples, the answers in prose and small specs of its own: no statement is lost, no value reaches the
-  document as Ruby's own text for it but under the tag `ruby` (a range, an infinite number), and `docs/data.md` names
-  the keys of every record. `test/answers_test.rb` holds the answers in prose on small specs, and `docs/words.md`
+  document as Ruby's own text for it but an infinite number, under the tag `ruby`, where a range stands as a spec
+  writes it, and `docs/data.md` names the keys of every record. `test/answers_test.rb` holds the answers in prose on small specs, and `docs/words.md`
   where a row of it was written for what they say.
 - **The drawn documents of the examples** (`examples/*/DIAGRAMS.md`) are generated. After changing a spec or the
   drawings, write them again: `bin/vademecum draw examples/campfire > examples/campfire/DIAGRAMS.md`, and the same for
