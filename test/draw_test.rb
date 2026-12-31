@@ -476,8 +476,8 @@ class DrawTest < Minitest::Test
 
       The drawing leaves out 2 effects of step 2 (`pay`):
 
-      - five # HACK | a (if the till - is open); because the law # asks
-      - - six - HACK ## HACK; about :order
+      - five # HACK \\| a (if the till - is open); because the law # asks
+      - \\- six - HACK ## HACK; about :order
 
       The drawing leaves out 1 effect of step 3 (`look`):
 
@@ -491,6 +491,37 @@ class DrawTest < Minitest::Test
 
     TEXT
     refute_includes book.draw(:scenario, :checkout), "leaves out"
+  end
+
+  # An item of that list is Markdown: a sentence stands there as its words, never as a rule, a heading, a list in the
+  # list, a link, a tag or a definition of a link, which would show nothing. What Markdown does not read stays as is.
+  def test_a_sentence_in_the_document_is_read_as_its_words
+    written = {
+      "---" => '\---', "***" => '\*\*\*', "===" => '\===', "# x" => '\# x', "- x" => '\- x', "+ x" => '\+ x',
+      "* x" => '\* x', "1. x" => '1\. x', "12) x" => '12\) x', "1) x" => '1\) x', "> x" => '\> x',
+      "    x" => "x", "\tx" => "x", "x  " => "x", "\n- x" => '\- x', "x\\" => 'x\\\\',
+      "```mermaid\nx\n```" => '\`\`\`mermaid x \`\`\`', "~~~" => '\~\~\~', "`x`" => '\`x\`',
+      "*a*" => '\*a\*', "_a_" => '\_a\_', "~~a~~" => '\~\~a\~\~', "a | b" => 'a \| b', "&copy;" => '\&copy;',
+      "[a](http://b)" => '\[a\](http\://b)', "![a](b)" => '!\[a\](b)', "[ ] x" => '\[ \] x',
+      "[paid]: http://x.y" => '\[paid\]: http\://x.y', "<http://x.y>" => '\<http\://x.y\>',
+      "see https://x.y/a_b" => 'see https\://x.y/a\_b', "WWW.x.y/a_b" => 'WWW\.x.y/a\_b',
+      "a mail to <address> of the buyer" => 'a mail to \<address\> of the buyer',
+      "</details><script>x</script>" => '\</details\>\<script\>x\</script\>', "<!-- x" => '\<!-- x',
+      "an ordinary sentence, “quoted” (and 1. more): 5 - 3 = 2 + 0; #7!" => nil
+    }
+    effects = [*"a".."e", *written.keys].map { "  effect #{it.dump}" }.join("\n")
+    items = tiny(<<~SPEC).draw.lines(chomp: true).drop_while { !it.start_with?("The drawing leaves out") }.drop(2)
+      product :shop, "a shop"
+      actor :buyer, "who buys"
+      define :order, "what was bought"
+      action :pay, "to pay", reads: :order, by: :buyer do
+      #{effects}
+      end
+      scenario :checkout, :buyer, "to buy" do
+        step :buyer, :pay
+      end
+    SPEC
+    assert_equal written.map { |said, source| "- #{source || said}" }, items.reject(&:empty?)
   end
 
   def test_the_documents_of_the_examples_list_what_their_drawings_leave_out

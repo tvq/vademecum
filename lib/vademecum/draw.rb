@@ -6,8 +6,8 @@ module Vademecum
   # drawing shows is worked out once (scene_of, legs_of, life_of, chart_of, grid) and only then written as Mermaid;
   # sketch.rb writes the same as plain text. A name or a sentence of the spec goes into Mermaid only through ident (an
   # id), inert or mermaid (a label), so that it stands in a picture as text and starts nothing there; into the Markdown
-  # around the pictures only through flat (a heading or a line) or cell (a table, a code span), so that it stays where
-  # it is put.
+  # around the pictures only through flat (a heading or a line), sentence (an item of a list) or cell (a table, a code
+  # span), so that it stays where it is put.
   class Book
     DRAWINGS = %i[scenario states map].freeze
     SHOWN    = 5   # effects listed under one step of a drawn scenario
@@ -22,6 +22,9 @@ module Vademecum
                       "%" => "#37;", "[" => "#91;", "$" => "$#8288;", ":" => ":#8288;", "\\" => "#92;#8288;",
                       "\ufb02" => "\ufb02#8288;" }.freeze
     MERMAID_MARKS = /[#;"<>`]|%(?=%)|\$(?=\$)|\[(?=\[)|(?<=fa|fa[bklrs]):(?=fa-[A-Za-z0-9_-])|\\(?=n)|\ufb02(?=\u00b0)/
+    # What Markdown reads in a sentence as more than text: some characters anywhere, others only at its start.
+    # An address is among them (http://…, www.…): as a link it would show the backslashes of the characters in it.
+    MARKDOWN_MARKS = %r{[\\`*_\[\]<>&|~]|:(?=//)|(?<=www)\.|\A[#+=-]|\A\d+\K[.)]}i
     # A line of a flowchart or a state diagram that holds direction, a space and a way (direction LR) is taken whole
     # as a statement of the direction, in any case and wherever it stands: one letter of the word is written as its
     # code. The spaces are those of JavaScript's \s.
@@ -285,7 +288,7 @@ module Vademecum
       def left_out(scenario)
         scene_of(scenario).steps.each.with_index(1).reject { |step, _| step.rest.empty? }.flat_map do |step, i|
           ["The drawing leaves out #{step.more} effect#{"s" unless step.more == 1} of step #{i} " \
-           "(`#{cell(step.action)}`):", "", *step.rest.map { "- #{flat(it)}" }, ""]
+           "(`#{cell(step.action)}`):", "", *step.rest.map { "- #{sentence(it)}" }, ""]
         end
       end
 
@@ -294,6 +297,10 @@ module Vademecum
 
       # Text on one line of Markdown: each line break, with the space around it, as one space.
       def flat(text) = text.to_s.gsub(/[[:space:]]*\R[[:space:]]*/, " ")
+
+      # A sentence as Markdown text on a line of its own: flat, no space at either end, a backslash before each
+      # character that Markdown reads.
+      def sentence(text) = flat(text).strip.gsub(MARKDOWN_MARKS) { "\\#{it}" }
 
       # Text in a cell of a Markdown table, where a pipe would end the cell, also inside a code span.
       def cell(text) = flat(text).gsub("|") { "\\|" }
