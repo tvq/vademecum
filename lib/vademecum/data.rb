@@ -28,7 +28,7 @@ module Vademecum
     # it is.
     def self.shown(given)
       text(yield.to_s).gsub(ADDRESS, "")
-    rescue StandardError, SystemStackError
+    rescue StandardError, ScriptError, SystemStackError, SystemExit   # as when a file of the spec is read
       kind(given)
     end
 
