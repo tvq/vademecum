@@ -12,7 +12,9 @@ module Vademecum
 
   # What the tool says itself. It may quote what a spec or a person wrote, and shows it so that it cannot act on the
   # terminal (harmless).
-  Said        = Class.new(StandardError) { def initialize(message = nil) = super(message && Vademecum.harmless(message)) }
+  Said        = Class.new(StandardError) do
+    def initialize(message = nil) = super(message && Vademecum.harmless(message))
+  end
   Error       = Class.new(Said)
   Unknown     = Class.new(Error)           # a name the spec does not know: whoever asked must not guess
   Unavailable = Class.new(StandardError)   # this Ruby lacks what vademecum needs: no mistake in the spec
