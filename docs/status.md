@@ -91,11 +91,13 @@ This is an early version. The vocabulary has gone through four rounds and may st
   digits and `_`), or has one of these two words in it, as an id of its own. A test checks every line of every drawing
   against what `draw` writes, on both examples and on specs that try. That Mermaid then shows the text as text was
   seen in headless Chromium, on such specs.
-- **How wide a scenario is drawn:** every scenario of both examples was rendered in headless Chromium by Mermaid
-  11.17.2 and 12.4.1, on a page with a sans-serif font and on one with none. The widest is 1,065 pixels wide (1,660
-  before its texts were cut at 30 characters and its participants set closer), no note is wider than its box, and
-  every text is there. In both journeys of Campfire no title of a scenario is covered by a step. Not looked at on
-  github.com since.
+- **How wide a scenario is drawn:** every scenario of both examples was rendered in headless Chromium by Mermaid 11.17.2
+  and 12.4.1, on a page with a sans-serif font and on one with none. The widest is 1,065 pixels wide (1,660 before its
+  texts were cut at 30 characters and its participants set closer), no note is wider than its box, and every text is
+  there. In both journeys of Campfire no title of a scenario is covered by a step. On github.com (2026-12-31, the drawn
+  documents of both examples as files of a branch) the settings at the top of a scenario are taken and not shown, a
+  journey runs from top to bottom with its titles whole, and the widest scenario is shrunk to the column and can still
+  be read. Every drawing has its frame, each of its own height (29 and 5); four of each document were looked at.
 - **The names read from the tests** (`vademecum covered` without names): the answer is tested from values handed in,
   the walk on trees written in a temporary directory (links, pipes, files it cannot read, other projects inside,
   a file name that is not UTF-8, the C locale), and the markers on invented test files of Minitest, RSpec, pytest,
@@ -160,15 +162,16 @@ This is an early version. The vocabulary has gone through four rounds and may st
   than 500 ties, for which it shows an error, which the page hides, so that the sketch stays. Campfire's longest
   drawing has about 2,500 characters.
 - In the drawn document a name or a sentence outside the drawings (a heading, a goal, a cell of the table, an effect
-  listed under a drawing) stands as written, and an address in it is no link: seen in three Markdown renderers,
-  marked, markdown-it and md4c. md4c alone shows the backslash that `draw` sets before a pipe in the name of an
-  action, which stands in a code span. GitHub was checked on 2026-12-31, before scenarios and journeys were drawn
-  narrower. On github.com every drawing in the `DIAGRAMS.md` of both examples was drawn (29 of 29 and 5 of 5), and the
-  lists show as lists. GitHub's own Markdown renderer (its API, given 38 hostile items of such a list, as a file and
-  as a comment) keeps the list whole, with every item in its place. It turns the code of an emoji (`:rocket:`) into
-  the emoji, and no backslash prevents that; it can make an address (`http://…`, `www.…`, a mail address) a link, with
-  its text left as written. As a comment it also shows `$x$` as math, `@name` as a mention and `#1` as a reference.
-  Which of these a file in a repository shows was not seen, because no such document is committed.
+  listed under a drawing) stands as written, and an address in it is no link: seen in three Markdown renderers, marked,
+  markdown-it and md4c. md4c alone shows the backslash that `draw` sets before a pipe in the name of an action, which
+  stands in a code span. GitHub was checked on 2026-12-31, before scenarios and journeys were drawn narrower; what it
+  shows since stands above, under how wide a scenario is drawn. On github.com every drawing in the `DIAGRAMS.md` of both
+  examples was drawn (29 of 29 and 5 of 5), and the lists show as lists. GitHub's own Markdown renderer (its API, given
+  38 hostile items of such a list, as a file and as a comment) keeps the list whole, with every item in its place. It
+  turns the code of an emoji (`:rocket:`) into the emoji, and no backslash prevents that; it can make an address
+  (`http://…`, `www.…`, a mail address) a link, with its text left as written. As a comment it also shows `$x$` as math,
+  `@name` as a mention and `#1` as a reference. Which of these a file in a repository shows was not seen, because no
+  such document is committed.
 - The Campfire example was derived from code and never confirmed by its owner. It has 37 gaps and 22 questions.
 
 ## Not built yet
