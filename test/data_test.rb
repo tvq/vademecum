@@ -738,21 +738,22 @@ class DataTest < Minitest::Test
     assert_operator seen.size, :>=, 60, seen.keys.inspect
   end
 
-  # if: {} gives no term, yet it is no plain yes for who and the table: bare tells it from a line without a condition.
-  def test_an_empty_list_of_conditions_is_not_yet_a_line_without_one
-    rows = ["", ", if: []", ", if: {}", ", unless: {}"].map do |written|
-      shop("action :sweep, \"to sweep\", on: :till, by: :clerk#{written}\n")["actions"].first["allow"].first
+  # An empty list of conditions is a line without one: no term, and a plain yes for who and the table.
+  def test_an_empty_list_of_conditions_is_a_line_without_one
+    rows = ["", ", if: []", ", unless: []", ", if: :open"].map do |written|
+      shop("define :sale, \"a sale\", in: :till do\n  states :open, :closed\nend\n" \
+           "action :sweep, \"to sweep\", on: :sale, by: :clerk#{written}\n")["actions"].first["allow"].first
     end
-    assert_equal [[[], [], true], [[], [], true], [[], [], false], [[], [], false]],
+    assert_equal [[[], [], true], [[], [], true], [[], [], true], [[term("open", "state", "sale")], [], false]],
                  rows.map { it.values_at("if", "unless", "bare") }
     said = guide[/^### Conditions$(.*?)^`sort` says/m, 1]
-    assert_match(/`\[\]` means that\s+the list has no term.*?`if: \{\}`.*?`bare`/m, said)
+    assert_match(/`\[\]` means that\s+there is no condition.*?`if: \[\]`.*?`bare`/m, said)
   end
 
   # Every form of a condition that a document holds is one of those the guide shows.
   def test_the_guide_shows_every_form_of_a_condition
     forms = guide[/^### Conditions$(.*?)^`sort` says/m, 1].scan(/^- `(\{.*?\})`:/).flatten.map { JSON.parse(it) }
-    assert_equal [%w[name sort entity], %w[text], %w[entity values], %w[value]], forms.map(&:keys)
+    assert_equal [%w[name sort entity], %w[text], %w[entity values]], forms.map(&:keys)
     assert_equal %w[name sort], forms[2]["values"].first.keys
     tags = guide[/^### Free values$(.*?)^## /m, 1].scan(/^- `(\{.*?\})`/).flatten.map { JSON.parse(it).keys }
     assert_equal [%w[rational], %w[name], %w[hash], %w[ruby], %w[ruby]], tags
@@ -823,18 +824,17 @@ class DataTest < Minitest::Test
                    "at" => { "file" => "main.rb", "line" => 11, "last_line" => 11 } }, plain["states"].first)
   end
 
-  # What the loader does not check is no condition the document could name: it stays as it is written, a free value.
-  def test_what_is_no_condition_is_a_free_value
-    action = shop(<<~'SPEC')["actions"].first
-      define :sale, "what somebody bought", in: :till do
-        states :open, :closed
+  # The loader refuses what is none of the forms of a condition, so no term is a free value, whatever is written.
+  def test_no_condition_is_a_free_value
+    sale = "define :sale, \"what somebody bought\", in: :till do\n  states :open, :closed\nend\n"
+    ["nil", "5", "true", "{}", "[[:open]]", "[:open, { [:sale, :till] => :open }]", "{ [:clerk] => 5 }", "{ sale: nil }",
+     "{ sale: [] }"].each do |written|
+      error = assert_raises(Vademecum::Error, written) do
+        shop("#{sale}action :ring_up, \"to ring up\", reads: :sale, by: :clerk, if: #{written}\n")
       end
-      action :ring_up, "to ring up a sale", reads: :sale, by: :clerk,
-             if: [:open, { [:sale, :till] => :open }], unless: { [:clerk] => 5 }
-    SPEC
-    pair = { "value" => { "hash" => [[[{ "name" => "sale" }, { "name" => "till" }], { "name" => "open" }]] } }
-    assert_equal [term("open", "state", "sale"), pair], action["if"]
-    assert_equal [{ "value" => { "hash" => [[[{ "name" => "clerk" }], 5]] } }], action["unless"]
+      assert_match(/\Amain\.rb:\d+: .*condition/, error.message, written)
+    end
+    assert_match(/No term is a free value/, guide[/^### Conditions$(.*?)^`sort` says/m, 1])
   end
 
   # The reason of a line is not the sentence of a value that happens to be called because.

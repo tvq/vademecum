@@ -504,17 +504,32 @@ module Vademecum
       end
 
       # if: and unless: take a value of the thing (kind, state, flag, role), a setting, :creator, :own,
-      # { other: :value } or a sentence.
+      # { other: :value } or a sentence. An empty list names no condition, as if the option were not there; nil is none.
       def conditions(line, entity)
-        [line.opts[:if], line.opts[:unless]].flat_map { Vademecum.list(it) }.flat_map { condition(line, it, entity) }
+        %i[if unless].select { line.opts.key?(it) }.flat_map do |option|
+          given = line.opts[option]
+          next [formless(line, option, given)] if given.nil?
+
+          Vademecum.list(given).flat_map { condition(line, option, it, entity) }
+        end
       end
 
-      def condition(line, condition, entity)
+      # What is none of the forms of a condition: nobody could check the names in it, nor say it in an answer.
+      def formless(line, option, given)
+        "#{line.at}: #{option}: #{Vademecum.literal(given)} is no condition. #{option}: takes a name, " \
+          "{ thing: :name }, a sentence, or a list of those"
+      end
+
+      def condition(line, option, condition, entity)
         case condition
         in "" then ["#{line.at}: a condition is a name or a sentence that is not empty"]
         in String then []
+        in {} then [formless(line, option, condition)]
         in Hash
           condition.flat_map do |other, is|
+            next [formless(line, option, { other => is })] if
+              other.nil? || other.is_a?(Array) || Vademecum.list(is).empty?
+
             ref(line, other, :entity).then { it.empty? ? value(line, is, other, VALUES) : it }
           end
         in Symbol unless intro(entity) then []
@@ -529,7 +544,7 @@ module Vademecum
           among = values(entity) + names(:setting)
           ["#{line.at}: :#{condition} is not a state, a kind, a flag or a role in :#{entity}, nor a setting, " \
            "nor the word :creator or :own.#{Vademecum.hint(condition, among)}"]
-        else ["#{line.at}: the condition #{condition.inspect} is neither a name nor a sentence"]
+        else ["#{line.at}: the condition #{Vademecum.literal(condition)} is neither a name nor a sentence"]
         end
       end
 
@@ -577,6 +592,9 @@ module Vademecum
         allowed = permits(intro(action)).flat_map(&:who).uniq
         found << "#{line.at}: :#{who} may not :#{action}; these may: #{allowed.map { ":#{it}" }.join(", ")}" if
           (lineage(who) & allowed).empty?
+        found << "#{line.at}: if: nil is no condition. if: on a step takes a kind or a state of the thing of its " \
+                 "action" if
+          line.opts.key?(:if) && line.opts[:if].nil?
         found + value(line, line.opts[:if], thing_of(intro(action)), VALUES)
       end
 

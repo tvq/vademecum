@@ -56,16 +56,16 @@ that nobody touched. [Comparing two documents](#comparing-two-documents) lists w
 ### Conditions
 
 `if` and `unless` are lists of terms; all the terms of a list count together, as they do in the spec. `[]` means that
-the list has no term: no condition is written, or an empty one is (`if: {}`). In a record of `allow`, `bare` is the
-key that tells whether a condition was written. A term has one of these forms:
+there is no condition: none is written, or an empty list is (`if: []`). In a record of `allow`, `bare` is `true` when
+both are `[]`. A term has one of these forms:
 
 - `{"name": "issued", "sort": "state", "entity": "invoice"}`: a name. `name` is written, `sort` and `entity` are
   computed.
 - `{"text": "the till is open"}`: a sentence.
 - `{"entity": "user", "values": [{"name": "active", "sort": "state"}]}`: another thing that has one of these `values`.
   `if: { user: :active, room: :open }` gives two terms. Here `entity` is written and only `sort` is computed.
-- `{"value": 5}`: anything else, as a [free value](#free-values): a `{ … }` with a list of names where one name goes
-  (`if: { [:user, :room] => :active }`), which the tool does not check.
+
+No term is a free value: a spec with anything else under `if:` or `unless:` does not load.
 
 `sort` says what the name is:
 

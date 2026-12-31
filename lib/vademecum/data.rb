@@ -46,18 +46,17 @@ module Vademecum
     def self.names(value) = Vademecum.list(value).map { name(it) }
 
     # The conditions under if: or unless:, one term each; all of them hold at once, also those of one { … }. The block
-    # says what a name is, { sort:, entity: }, given the name and, inside { … }, whose it is. Anything else, as { … }
-    # with a list in place of the one name, is a free value.
+    # says what a name is, { sort:, entity: }, given the name and, inside { … }, whose it is. The loader refuses
+    # anything else, so there is no other form.
     def self.terms(value)
       Vademecum.list(value).flat_map do |condition|
         case condition
         when Symbol then [{ name: name(condition), **yield(condition, nil) }]
         when String then [{ text: text(condition) }]
-        when ->(given) { given.is_a?(Hash) && given.all? { |of, is| [of, *Vademecum.list(is)].all?(Symbol) } }
+        when Hash
           condition.map do |other, is|
             { entity: name(other), values: Vademecum.list(is).map { { name: name(it), sort: yield(it, other)[:sort] } } }
           end
-        else [{ value: value(condition) }]
         end
       end
     end

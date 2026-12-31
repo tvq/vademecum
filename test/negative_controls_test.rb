@@ -159,6 +159,14 @@ class NegativeControlsTest < Minitest::Test
      [":name was already introduced in :user (main.rb:12)"]],
     ["starts_as: an unknown value", :campfire, "rooms.rb", "starts_as :everything", "starts_as :everythin",
      [":everythin is not a state or a value of a feature in :membership", "Did you mean :everything?"]],
+    ["if: a list in place of the thing", :accounting, "accounting.rb", "by: :accountant, if: :issued",
+     "by: :accountant, if: { [:owner, :invoice] => :nonsense }",
+     ["if: {[:owner, :invoice] => :nonsense} is no condition. if: takes a name, { thing: :name }, a sentence, or " \
+      "a list of those"]],
+    ["if: another thing with nothing after it", :accounting, "accounting.rb", "by: :accountant, if: :issued",
+     "by: :accountant, if: { invoice: nil }", ["if: {invoice: nil} is no condition. if: takes a name"]],
+    ["step if: nil", :campfire, "rooms.rb", "\"enters the room's name\", if: :open", "\"enters the room's name\", if: nil",
+     ["if: nil is no condition. if: on a step takes a kind or a state of the thing of its action"]],
     ["starts_as if: an unknown kind of another thing", :campfire, "rooms.rb",
      "starts_as :everything, if: { room: :direct }", "starts_as :everything, if: { room: :drect }",
      [":drect is not a kind", "in :room", "Did you mean :direct?"]],
@@ -642,6 +650,32 @@ class NegativeControlsTest < Minitest::Test
       end
     end
     assert loads(thing.("states :becuase, :draft")).locals(:becuase).any?, "a name written by its position is a name"
+  end
+
+  # A value under if: or unless: that is none of the forms of the vocabulary would be taken for a condition whose names
+  # nobody looked at. Each is refused at its line, on every word that takes conditions.
+  def test_a_condition_without_a_form_is_refused_on_every_word
+    lines = { 1 => 'action :x, "x", on: :sale, by: :clerk, %s', 2 => ["action :x, \"x\", on: :sale do\n  allow :clerk, %s\nend",
+              "action :x, \"x\", on: :sale, by: :clerk do\n  never %s\nend",
+              "action :x, \"x\", on: :sale, by: :clerk do\n  effect \"y\", %s\nend"],
+              3 => "define :x, \"x\" do\n  states :a, :b\n  starts_as :b, %s\nend" }
+    odd = { "nil" => nil, "{}" => nil, "[{}]" => "{}", "{ [:sale, :till] => :nope }" => "{[:sale, :till] => :nope}",
+            "{ [:sale] => :open }" => "{[:sale] => :open}", "{ [] => :open }" => "{[] => :open}",
+            "{ nil => :open }" => "{nil => :open}", "{ sale: nil }" => "{sale: nil}", "{ sale: [] }" => "{sale: []}",
+            "[:credit, { sale: :open, till: nil }]" => "{till: nil}" }
+    fine = [":credit", '"it rains"', "[:credit, \"it rains\"]", "{ sale: :open }", "{ sale: [:open, :closed] }",
+            "{ sale: :open, clerk: :tired }"]
+    shop = "#{SHOP}setting :credit, \"pay later\"\n".sub('"somebody who sells"', "\\0 do\n  flag :tired, \"tired\"\nend")
+    lines.each do |line, statements|
+      [*statements].product(%w[if unless]).each do |statement, option|
+        odd.each do |written, shown|
+          assert_equal ["s.rb:#{shop.lines.size + line}: #{option}: #{shown || written} is no condition. #{option}: takes " \
+                        "a name, { thing: :name }, a sentence, or a list of those"],
+                       mistakes(shop + format(statement, "#{option}: #{written}")), statement
+        end
+        fine.each { assert loads(shop + format(statement, "#{option}: #{it}")), statement }
+      end
+    end
   end
 
   def test_one_control_for_every_word_and_every_option
