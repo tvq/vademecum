@@ -152,8 +152,8 @@ An actor also holds every key under
 | `place` | The place it lives in, found by following `in:` upwards, or `null`. A place that lives nowhere has `null`, not itself. | computed |
 | `place_area` | The area of that place, or `null`. | computed |
 | `accessed_by` | Who belongs to a place: records with `who` and `through`. `[]` for a thing. | written |
-| `who` | The actors and roles that may belong. | written |
-| `through` | The thing that one has to have to belong, or `null`. | written |
+| `who` | In a line of `accessed_by`: the actors and roles that may belong. | written |
+| `through` | In a line of `accessed_by`: the thing that one has to have to belong, or `null`. | written |
 | `kinds` | The kinds, each `name`, `text` and `at`, the place of the line that lists them. | written |
 
 ### What an actor, a place and a thing say of themselves
@@ -164,9 +164,9 @@ An actor also holds every key under
 | `states` | The states of its life, each `name`, `text`, `initial` and `at`, the place of the line that lists them. | written |
 | `initial` | In a state or a value of a feature: it starts as this one when no condition says otherwise. | computed |
 | `starts_as` | The `starts_as` lines: `value`, `if`, `unless`. | written |
-| `value` | The state, or the value of a feature, that it starts as. | written |
+| `value` | In a line of `starts_as`: the state, or the value of a feature, that it starts as. | written |
 | `features` | The features (`states` with a name and a sentence), each with its `values`. | written |
-| `values` | The values of a feature: `name`, `text`, `initial`. | written |
+| `values` | In a feature: its values, each `name`, `text` and `initial`. | written |
 | `flags` | The flags. | written |
 | `starts` | The states its life may start in, the initial one first: also those of a `starts_as` with a condition, and those an action creates it in. | computed |
 | `lost` | The states that nothing leads to and that it does not start in. | computed |
@@ -174,7 +174,7 @@ An actor also holds every key under
 | `transitions` | What moves its life, in the keys below. | computed |
 | `touching` | What is done to it: an object with `creates`, `reads`, `changes`, `deletes` and `on`, each a list of `word`, `name`, `said_by` and `at`. | computed |
 | `held` | The places and things that live in it or are its (`in:`, `of:`): `word`, `name`, `at`. | computed |
-| `linked` | The `one` and `many` lines of entities that lead to it: `entity` (whose line it is), `word`, `name`, `at`. | computed |
+| `linked` | The lines of other entities that lead to it (one or many): `entity` (whose line it is), `word`, `name`, `at`. | computed |
 
 A record of `links`:
 
