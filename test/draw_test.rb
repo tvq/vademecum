@@ -137,6 +137,50 @@ class DrawTest < Minitest::Test
     end
   end
 
+  # A step taken for one kind leaves out what is said for another, and the outside service that alone goes through.
+  # The service of the action itself stays, and so does the order in which the services are called.
+  def test_an_outside_service_stands_in_a_scenario_only_if_the_scenario_calls_it
+    book = tiny(<<~SPEC)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      external :bank, "moves money"
+      external :post, "carries parcels"
+      external :till, "counts coins"
+      define :order, "what was bought" do
+        states :size, "how much was bought", :small, :big
+      end
+      action :pay, "to pay", changes: :order, by: :buyer do
+        effect "the bank is asked first", if: :big, via: :bank
+        effect "the parcel is sent", via: :post
+      end
+      action :count, "to count the coins", reads: :order, by: :buyer, via: :till
+      scenario :snack, :buyer, "to buy a little" do
+        step :buyer, :pay, if: :small
+      end
+      scenario :feast, :buyer, "to buy a lot" do
+        step :buyer, :count
+        step :buyer, :pay, if: :big
+      end
+    SPEC
+    { snack: %w[post], feast: %w[till bank post] }.each do |name, services|
+      drawn = book.draw(:scenario, name)
+      assert_equal ["shop", *services], drawn.scan(/^  participant p_(\w+) as /).flatten, name
+      assert_equal services, drawn.scan(/^  p_shop->>p_(\w+):/).flatten, name
+      assert_match(/^ +buyer +shop → #{services.join(", ")}$/, book.sketch(:scenario, name))
+    end
+  end
+
+  def test_every_outside_service_of_a_drawing_has_an_arrow
+    BOOKS.each do |book|
+      system = book.lines(:product).first.name.to_s
+      book.names(:scenario).each do |name|
+        drawn    = book.draw(:scenario, name)
+        services = drawn.scan(/^  participant p_(\w+) as /).flatten - [system]
+        assert_empty services - drawn.scan(/^  p_(\w+)->>p_(\w+):/).flatten, name
+      end
+    end
+  end
+
   def test_the_life_of_an_entity
     drawn = BOOKS.last.draw(:states, :invoice)
     assert_match(/\AstateDiagram-v2\n/, drawn)

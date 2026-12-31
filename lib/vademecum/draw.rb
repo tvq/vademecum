@@ -90,13 +90,12 @@ module Vademecum
       end
 
       # A scenario: who asks the system for what, in order, and what follows each time. The hero stands next to the
-      # system, the other actors to the left, outside services to the right.
+      # system, the other actors to the left, outside services to the right: those that a step calls, and no other.
       def scene_of(scenario)
-        steps   = inner(scenario, :step)
-        doings  = steps.map { it.args[1] }.grep(Symbol).map { intro(it) }
-        outside = doings.flat_map { [it.opts[:via], *effects(it).map { |effect| effect.opts[:via] }] }.compact.uniq
-        people  = [*(steps.map { it.args[0] }.uniq - [scenario.args[1]]).reverse, scenario.args[1]]
-        Scene.new(people:, system: lines(:product).first.name, outside:, steps: steps.map { exchange(it, scenario) })
+        steps   = inner(scenario, :step).map { exchange(it, scenario) }
+        outside = steps.flat_map { |step| [step.via, *step.calls.map(&:first)] }.compact.uniq
+        people  = [*(steps.map(&:who).uniq - [scenario.args[1]]).reverse, scenario.args[1]]
+        Scene.new(people:, system: lines(:product).first.name, outside:, steps:)
       end
 
       # One step: the request, the calls to outside services, and what follows. A long list of effects is cut after
