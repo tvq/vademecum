@@ -91,7 +91,7 @@ module Vademecum
     def family(entity, value) = locals(value).find { it.owner == entity }&.line
 
     # What a name under if: or unless: means where the condition is about this thing. The answers in words and the
-    # document of data both ask here. It does not guess: the loader lets a step outside the system name anything.
+    # document of data both ask here.
     def sense(name, thing)
       return Sense.new(sort: :fixed, entity: nil) if FIXED.include?(name)
       return Sense.new(sort: :setting, entity: nil) if sort(name) == :setting
@@ -560,8 +560,7 @@ module Vademecum
           who.is_a?(Array) || action.is_a?(Array)
 
         found = ref(line, who, :who)
-        return found + (line.text.to_s.empty? ? ["#{line.at}: a step needs an action or a sentence"] : []) unless
-          action.is_a?(Symbol)
+        return found + outside(line) unless action.is_a?(Symbol)
 
         found += ref(line, action, :action)
         return found if found.any?
@@ -570,6 +569,15 @@ module Vademecum
         found << "#{line.at}: :#{who} may not :#{action}; these may: #{allowed.map { ":#{it}" }.join(", ")}" if
           (lineage(who) & allowed).empty?
         found + value(line, line.opts[:if], thing_of(intro(action)), VALUES)
+      end
+
+      # A step outside the system is its sentence: it has no action, so nothing that if: could be about.
+      def outside(line)
+        return ["#{line.at}: a step needs an action or a sentence"] if line.text.to_s.empty?
+        return [] unless line.opts.key?(:if)
+
+        ["#{line.at}: if: means nothing on a step outside the system: there is no action whose thing it could be " \
+         "a kind or a state of; the condition belongs in the step's sentence"]
       end
 
       def journey(line)

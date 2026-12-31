@@ -63,8 +63,8 @@ key that tells whether a condition was written. A term has one of these forms:
 - `{"text": "the till is open"}`: a sentence.
 - `{"entity": "user", "values": [{"name": "active", "sort": "state"}]}`: another thing that has one of these `values`.
   `if: { user: :active, room: :open }` gives two terms. Here `entity` is written and only `sort` is computed.
-- `{"value": 5}`: anything else, as a [free value](#free-values). It is no condition, and only a step outside the system
-  can hold one, since the tool does not check what such a step is taken for.
+- `{"value": 5}`: anything else, as a [free value](#free-values): a `{ … }` with a list of names where one name goes
+  (`if: { [:user, :room] => :active }`), which the tool does not check.
 
 `sort` says what the name is:
 
@@ -77,7 +77,6 @@ key that tells whether a condition was written. A term has one of these forms:
 | `role` | a role of the actor the action is about | that actor |
 | `setting` | a setting | `null` |
 | `fixed` | a word of the vocabulary, `creator` or `own` | `null` |
-| `null` | a name that the spec does not introduce, in a step outside the system | `null` |
 
 ### Free values
 
@@ -265,7 +264,7 @@ A record of `steps`:
 | `number` | Its place in the scenario, from 1. | computed |
 | `who` | Who takes the step. | written |
 | `action` | The action, or `null` for a step outside the system: then `text` says what happens. | written |
-| `if` | The kind or state the step is taken for. | written |
+| `if` | The kind or state the step is taken for. `[]` for a step outside the system, which cannot have one. | written |
 | `allow` | How whoever takes the step may take it: the records of the action's `allow` that name them or a role they are, without those said for another kind or state than the step is taken for. `[]` for a step outside the system. | computed |
 | `never` | The records of the action's `never`, without those said for another kind or state than the step is taken for. | computed |
 | `effects` | What follows at this step: the effects of the action, without those said for another kind or state than the step is taken for. | computed |

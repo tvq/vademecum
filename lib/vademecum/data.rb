@@ -46,8 +46,8 @@ module Vademecum
     def self.names(value) = Vademecum.list(value).map { name(it) }
 
     # The conditions under if: or unless:, one term each; all of them hold at once, also those of one { … }. The block
-    # says what a name is, { sort:, entity: }, given the name and, inside { … }, whose it is. Anything else, which only
-    # a step outside the system may say, is a free value.
+    # says what a name is, { sort:, entity: }, given the name and, inside { … }, whose it is. Anything else, as { … }
+    # with a list in place of the one name, is a free value.
     def self.terms(value)
       Vademecum.list(value).flat_map do |condition|
         case condition
