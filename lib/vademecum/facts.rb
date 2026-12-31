@@ -4,8 +4,9 @@ module Vademecum
   # What the longer answers say, worked out before it is put into words: the prose (answers.rb) and the document of data
   # (data.rb) are both made from these values.
   class Book
-    # What waits: the scenarios in progress and the drafts, each a Marked; every open question once, an Asked, those
-    # with assumed: apart, in the order in which they hold work up.
+    # What waits: the scenarios in progress and the drafts, each a Marked; every open question, an Asked, those with
+    # assumed: apart, in the order in which they hold work up. A question along several marked scenarios is there once,
+    # also one said twice on one line; said so along none of them, it is there twice.
     Waits  = Data.define(:progress, :drafts, :assumed, :questions)
     Marked = Data.define(:line, :questions)          # a marked scenario, and the questions along its way
     Asked  = Data.define(:line, :progress, :drafts)  # a question, and the names of the marked scenarios it is along

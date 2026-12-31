@@ -469,28 +469,20 @@ class AnswersTest < Minitest::Test
                  "Gaps: #{calm.gaps.size}. Details: vademecum gaps DIR.", calm.status
   end
 
-  # Marks without a single question: the scenarios wait, and there is no part for questions.
-  # The same question said twice on one line: the first line counts what is said, the list has it once.
+  # The same question said twice on one line: the first line counts what is said. The list has it once when it is along
+  # the way of a marked scenario, and twice when it is along none.
   def test_status_counts_a_question_said_twice_on_one_line_twice
-    Dir.mktmpdir("vademecum-twice") do |dir|
-      File.write(File.join(dir, "main.rb"), <<~'RUBY')
-        product :shop, "a shop"
-        actor :clerk, "somebody who sells"
-        define :sale, "a sale"
-        action :sell, "to sell", creates: :sale, by: :clerk
-        scenario :serve, :clerk, "to serve somebody", status: :draft do
-          step :clerk, :sell
-        end
-        question "Who counts?", about: :sale, assumed: "me"; question "Who counts?", about: :sale, assumed: "me"
-      RUBY
-      book  = Vademecum.load(dir)
-      first = "Open questions: 2 (assumed without the owner 2). Scenarios in progress: 0. Drafts: 1."
-      assert_equal first, book.status.lines(chomp: true).first
-      assert_includes book.summary, first
-      assert_includes book.status, "\nAssumed without the owner (1): "
+    { sale: ["Assumed without the owner (1): ", 1], poster: ["Assumed without the owner (2): ", 2] }.each do |about, (head, times)|
+      book = twice_about(about)
+      line = "Open questions: 2 (assumed without the owner 2). Scenarios in progress: 0. Drafts: 1."
+      assert_equal line, book.status.lines(chomp: true).first
+      assert_includes book.summary, line
+      assert_includes book.status, "\n#{head}"
+      assert_equal times, book.status.scan("Who counts?   about :#{about}").size
     end
   end
 
+  # Marks without a single question: the scenarios wait, and there is no part for questions.
   def test_status_with_marks_and_without_questions
     pay_up = %(scenario :pay_up, :buyer, "to pay", status: :draft do\n  step :buyer, :pay\nend\n)
     spec = book("", pay_up)
@@ -628,6 +620,25 @@ class AnswersTest < Minitest::Test
   end
 
   private
+    # A spec that asks one question twice on one line; only :sale is along the way of its draft.
+    def twice_about(name)
+      Dir.mktmpdir("vademecum-twice") do |dir|
+        question = "question \"Who counts?\", about: :#{name}, assumed: \"me\""
+        File.write(File.join(dir, "main.rb"), <<~RUBY)
+          product :shop, "a shop"
+          actor :clerk, "somebody who sells"
+          define :sale, "a sale"
+          define :poster, "a poster"
+          action :sell, "to sell", creates: :sale, by: :clerk
+          scenario :serve, :clerk, "to serve somebody", status: :draft do
+            step :clerk, :sell
+          end
+          #{question}; #{question}
+        RUBY
+        Vademecum.load(dir)
+      end
+    end
+
     def starts(order = "", after = "") = book(order, after).about(:order).lines(chomp: true).grep(/\AStarts as/).first
 
     def wrapped = @wrapped ||= book("", WRAP, "packing.rb": PACKING)
