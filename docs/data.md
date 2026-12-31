@@ -248,7 +248,7 @@ A record of `effects`:
 | Key | Meaning | From |
 |---|---|---|
 | `hero` | Who it is about. | written |
-| `status` | In a scenario: `draft`, `in_progress`, or `done` when nothing is written. | written |
+| `status` | In a scenario: `draft` or `in_progress`, as written after `status:`. Without `status:` it is `done`, a word of the tool that no spec can write. | written, except `done` |
 | `steps` | In a scenario: its steps, in the keys below. | written |
 | `through` | In a journey: its scenarios, in order. | written |
 | `areas` | The areas it goes through. | computed |
