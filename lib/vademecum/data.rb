@@ -214,12 +214,13 @@ module Vademecum
       end
 
       # heirs are the roles that get it without being named: the roles of a named actor, and those that are also
-      # a named role (is:). always: it has no condition, and no place that one must belong to for it.
+      # a named role (is:). bare: it has no condition of its own, a "yes" of the table of who may do what. always: and no
+      # place that one must belong to for it either.
       def possibility(permit, action)
         heirs = permit.who.flat_map { @book.heirs(it) }.uniq - permit.who
         record(permit.line, who: Plain.names(permit.who), heirs: Plain.names(heirs),
                             **conditions(permit.line, @book.thing_of(action)), also_outside: permit.also_outside,
-                            always: permit.bare? && (permit.also_outside || @book.gate(action).nil?))
+                            bare: permit.bare?, always: permit.bare? && (permit.also_outside || @book.gate(action).nil?))
       end
 
       # verb and entity are nil when the effect names no thing that it touches. Its conditions are about the thing of the
