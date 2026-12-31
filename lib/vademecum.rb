@@ -176,7 +176,7 @@ module Vademecum
       nil
     end
 
-    # The option of a kinds or states line that a key there misspells, or nil: because with one letter missing, extra,
+    # The option of a kinds, states or example line that a key there misspells, or nil: because with one letter missing, extra,
     # different or swapped with its neighbour; about only with two neighbours swapped, as abort or bout may be a value.
     def slip(key)
       word    = key.to_s
@@ -414,15 +414,17 @@ module Vademecum
         raise Error, "#{here}: #{key}: nil says nothing; write what #{key}: takes, or leave it out"
       end
 
-      # On kinds and states every other key is a value, so a misspelt because: or about: would become one.
+      # On kinds and states every other key is a value, and on an example an input, so a misspelt because: or about:
+      # would become one.
       def misspelt!(word, opts, here)
-        return unless %i[kinds states].include?(word)
+        return unless FREE.include?(word)
 
+        known, one = word == :example ? [[:gives, *REASONS], "an input"] : [REASONS, "a value"]
         opts.each_key do |key|
           meant = slip(key) or next
           raise Error, "#{here}: #{word} does not take #{key}:. Did you mean #{meant}:? It takes: " \
-                       "#{REASONS.map { "#{it}:" }.join(", ")}, and values, but none of this name, so that " \
-                       "a misspelt reason never becomes a value"
+                       "#{known.map { "#{it}:" }.join(", ")}, and #{one.split.last}s, but none of this name, so that " \
+                       "a misspelt reason never becomes #{one}"
         end
       end
 

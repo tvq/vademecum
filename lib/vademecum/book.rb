@@ -360,8 +360,7 @@ module Vademecum
           when :journey     then journey(line)
           when :limit       then limit(line)
           when :setting     then ref(line, line.opts[:by], :who)
-          when :formula     then line.args.first.is_a?(Proc) ? [] :
-                                   ["#{line.at}: formula takes a formula written as code: ->(a:, b:) { … }"]
+          when :formula     then formula(line)
           when :example     then wrong(line)
           when :question    then line.text.to_s.empty? ? ["#{line.at}: question takes a question in quotes"] : []
           else []
@@ -695,18 +694,31 @@ module Vademecum
             ["#{line.at}: per: takes [number, unit of time], not #{per.inspect}.#{Vademecum.hint(per.last, TIME)}"])
       end
 
+      # A formula is code, and none of its inputs is called like what an example says besides them.
+      def formula(line)
+        code = line.args.first
+        return ["#{line.at}: formula takes a formula written as code: ->(a:, b:) { … }"] unless code.is_a?(Proc)
+
+        inputs = code.parameters.filter_map { |kind, name| name if %i[key keyreq].include?(kind) }
+        (inputs & [:gives, *REASONS]).map do
+          "#{line.at}: formula: #{it}: cannot be an input: on an example #{it}: is " \
+            "#{it == :gives ? "the result" : "an option"}, so the formula would never get it"
+        end
+      end
+
       # An example that disagrees with its rule's formula, or that the formula cannot take.
       def wrong(example)
         rule    = example.within
-        formula = inner(rule, :formula).first&.args&.first or return ["#{example.at}: example without formula"]
-        return [] unless formula.is_a?(Proc)   # said at the line of the formula
+        line    = inner(rule, :formula).first or return ["#{example.at}: example without formula"]
+        return [] if formula(line).any?   # said at the line of the formula
+
         return ["#{example.at}: example needs gives:"] unless example.opts.key?(:gives)
 
         floats = example.opts.select { _2.is_a?(Float) }.keys
         return ["#{example.at}: #{floats.join(", ")}: decimal fraction; write exact numbers, for example 0.23r"] if
           floats.any?
 
-        got, gives = formula.call(**example.opts.except(:gives, *REASONS)), example.opts[:gives]
+        got, gives = line.args.first.call(**example.opts.except(:gives, *REASONS)), example.opts[:gives]
         return [] if got == gives
 
         ["#{example.at}: the formula of :#{rule.name} gives #{Vademecum.literal(got)}, but the example says " \

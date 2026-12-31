@@ -376,6 +376,14 @@ class NegativeControlsTest < Minitest::Test
      "rate: 0.23r, gives: 23r, because: 5", ["because: takes a quoted sentence that is not empty"]],
     ["example because: a list that holds itself", :accounting, "accounting.rb", "rate: 0.23r, gives: 23r",
      "rate: 0.23r, gives: 23r, because: [].tap { it << it }", ["because: holds a list that holds itself"]],
+    ["formula with an input called because:", :accounting, "accounting.rb", "formula ->(net:, rate:) {",
+     "formula ->(net:, rate:, because: 5) {",
+     ["formula: because: cannot be an input: on an example because: is an option, so the formula would never get it"]],
+    ["example with a misspelt because: under a formula that takes any input", :accounting, "accounting.rb",
+     "formula ->(net:, rate:) { (net * rate).round(2) }\n  example net: 100r,  rate: 0.23r, gives: 23r",
+     "formula ->(net:, rate:, **) { (net * rate).round(2) }\n  example net: 100r, rate: 0.23r, gives: 23r, becuase: \"so\"",
+     ["example does not take becuase:. Did you mean because:? It takes: gives:, because:, about:, and inputs, but " \
+      "none of this name, so that a misspelt reason never becomes an input"], 66],
     ["formula that is not a formula", :accounting, "accounting.rb", "formula ->(net:, rate:) { (net * rate).round(2) }",
      "formula \"net * rate\"", ["formula takes a formula written as code"]],
     ["example the formula cannot calculate", :accounting, "accounting.rb", "example net: 0.99r, rate: 0.23r,",
@@ -667,6 +675,25 @@ class NegativeControlsTest < Minitest::Test
       end
     end
     assert loads(thing.("states :becuase, :draft")).locals(:becuase).any?, "a name written by its position is a name"
+  end
+
+  # What an example says besides the inputs never reaches the formula: a default would be used without a word.
+  def test_an_input_is_not_called_as_what_an_example_says_besides
+    rule = "rule :x, \"x\" do\n  formula %s\n  example a: 1, %s: \"why\", gives: 1\nend\n"
+    %w[because about].each do |name|
+      said = "s.rb:12: formula: #{name}: cannot be an input: on an example #{name}: is an option, so the formula would " \
+             "never get it"
+      ["->(a:, #{name}:) { a }", "->(a:, #{name}: 2) { a }", "proc { |a:, #{name}: 2| a }"].each do |formula|
+        assert_equal [said], mistakes(SHOP + format(rule, formula, name).sub('about: "why"', "about: :sale")), formula
+      end
+    end
+    assert_equal ["s.rb:12: formula: gives: cannot be an input: on an example gives: is the result, so the formula " \
+                  "would never get it"], mistakes("#{SHOP}rule :x, \"x\" do\n  formula ->(a:, gives: 2) { a }\n  example a: 1, gives: 1\nend\n")
+    # Any other name is an input, also one that a rule of kinds or states takes for no slip.
+    assert loads(%(#{SHOP}rule :x, "x" do\n  formula ->(**all) { all.size }\n  example abort: 1, bout: 2, gives: 2\nend\n))
+    assert_equal ["s.rb:13: example does not take abuot:. Did you mean about:? It takes: gives:, because:, about:, and " \
+                  "inputs, but none of this name, so that a misspelt reason never becomes an input"],
+                 mistakes(%(#{SHOP}rule :x, "x" do\n  formula ->(**all) { all.size }\n  example abuot: 1, gives: 1\nend\n))
   end
 
   # A value under if: or unless: that is none of the forms of the vocabulary would be taken for a condition whose names
