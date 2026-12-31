@@ -1299,6 +1299,12 @@ class NegativeControlsTest < Minitest::Test
     twice = "  starts_as :gilt, if: :shut\n  starts_as :gilt, if: :open\n"
     assert_match(/^Starts as: .*:gilt \(if #{shut}\); :gilt \(if #{open}\)/, spec.(head, twice).about(:box))
 
+    words = File.read(File.join(__dir__, "..", "docs", "words.md"), encoding: Encoding::UTF_8)
+    assert_includes words, "| All the conditions at once. `unless:` means “except when”. Two states, two kinds or two " \
+                           "values of one feature of one thing can never hold at once, so such a list of them is " \
+                           "refused; under `if:`, one or the other is written as one line for each (`allow`, `never`, " \
+                           "`effect`, `starts_as`), and for another thing as `{ customer: [:new, :active] }`. |"
+
     # Another thing, on every statement and under both options: a list in braces is one of them.
     ["#{head}, %s", "action :x, \"x\", on: :sale #{format(block, "allow :clerk, %s")}", "#{head} #{format(block, "never %s")}",
      "#{head} #{format(block, "effect \"y\", %s")}"].product(%w[if unless]).each do |statement, option|
