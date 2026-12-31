@@ -96,7 +96,7 @@ module Vademecum
       rescue Vademecum::Unknown => error
         known = book.names(*{ "covered" => %i[scenario], CASES => %i[scenario journey action], PAGE => NAMING }
                                 .fetch(command, %i[area place]))
-        err.puts error.message, *(slash(args, bare, here) unless known.include?(bare&.delete_prefix(":")&.to_sym))
+        err.puts error.message, *(slash(args, bare, here) unless known.include?(bare && asked(bare)))
         2
       rescue Vademecum::Misuse => error
         err.puts error.message
@@ -111,7 +111,7 @@ module Vademecum
     def self.parse(args)
       command, *rest = args
       verb  = command == SKETCH ? "draw" : command                           # a sketch is asked for as a drawing
-      kind  = rest.first&.delete_prefix(":")&.to_sym                         # the kind of drawing, after draw
+      kind  = rest.first&.then { asked(it) }                                  # the kind of drawing, after draw
       path  = rest.last&.then { it.include?("/") || %w[. ..].include?(it) }  # the last argument is written as a path
       open  = verb == "covered" || ([CASES, PAGE].include?(verb) && rest.size == 1) ||   # the count cannot tell
               (verb == "draw" && kind == :map && rest.size == 2)
@@ -128,8 +128,12 @@ module Vademecum
         in ["draw", 1 | 2 | 3] if kind == :map                     then split.(rest.size == 3 || (open && path))
         else return nil
         end
-      [command, names.map { it.delete_prefix(":").to_sym }, dir, (rest.last if open && !dir)]
+      [command, names.map { asked(it) }, dir, (rest.last if open && !dir)]
     end
+
+    # An argument as a name of a spec, with or without its colon. A byte that is no UTF-8 stands in no name, and Ruby
+    # makes no symbol of one: it is replaced, and the spec does not know the name.
+    def self.asked(given) = Plain.text(given.delete_prefix(":")).to_sym
 
     # When a name that was read as a name only for want of a slash is also a file or directory here: how to give it as
     # the directory of the spec instead.

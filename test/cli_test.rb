@@ -206,6 +206,18 @@ class CliTest < Minitest::Test
     assert_equal ["path", NO_GEMS, *UTF8, File.realpath(PROGRAM), "about", "no such name", spec], called
   end
 
+  # Bytes that are no UTF-8 are no name of any spec: an answer that says so, and never a backtrace.
+  def test_an_argument_that_is_not_utf_8_is_a_name_the_spec_does_not_know
+    [%W[about a\xFFb], %W[who \xFF], %W[may \xFF], %W[scenario \xFF], %W[covered \xFF], %W[cases \xFF], %W[page \xFF],
+     %W[draw scenario \xFF], %W[draw states \xFF]].each do |args|
+      _, err, status = capture(RbConfig.ruby, *UTF8, PROGRAM, *args, EXAMPLE)
+      assert_equal 2, status.exitstatus, "#{args.inspect}: #{err}"
+      assert_match(/\A:a?\uFFFDb? is not .*\.\nThe spec does not know it\./, err)
+    end
+    _, err, status = capture(RbConfig.ruby, *UTF8, PROGRAM, "draw", "/no/such\xFF")
+    assert_equal [1, true], [status.exitstatus, err.start_with?("The spec does not load:")], err.scrub
+  end
+
   # Under the C locale, usual in containers and CI, Ruby would take the path of the spec and the names asked for as
   # bytes. Started by the launcher, it takes them as UTF-8: a spec in a directory whose name is not ASCII keeps its
   # lines, and a name that is not ASCII is found, or said to be unknown with the name that was meant.
