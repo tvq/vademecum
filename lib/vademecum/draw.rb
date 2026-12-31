@@ -175,7 +175,7 @@ module Vademecum
         end
       end
 
-      def stateless(entity) = "not stated: :#{flat(entity.name)} has no states"
+      def stateless(entity) = "not stated: :#{on_row(entity.name)} has no states"
 
       # What lives where, whose it is and what it has: the whole product, one area or one place. An area is a box
       # around what it defines, wherever that lives. The things that these live in and whose they are are shown too,
@@ -194,7 +194,7 @@ module Vademecum
       end
 
       # What stands under the name of an entity on the map: what it lives in (in:) and whose it is (of:), as written.
-      def marks(line) = %i[in of].flat_map { |word| Vademecum.list(line.opts[word]).uniq.map { "#{word} #{it}" } }
+      def marks(line) = %i[in of].flat_map { |word| Vademecum.list(line.opts[word]).map { "#{word} #{it}" } }
 
       # The lines of an entity: what it has, and who belongs to it.
       def ties(line)

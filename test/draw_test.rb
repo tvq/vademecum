@@ -577,8 +577,7 @@ class DrawTest < Minitest::Test
     end
   end
 
-  # A place in a place, a thing in one, a list of owners and a name written twice; what is let into a place still
-  # belongs by an arrow.
+  # A place in a place, a thing in one and a list of owners; what is let into a place still belongs by an arrow.
   def test_every_home_and_owner_is_a_mark_once
     map = tiny(<<~SPEC).draw(:map)
       product :shop, "a shop"
@@ -596,6 +595,48 @@ class DrawTest < Minitest::Test
     assert_includes map, %(n_jar["jar<br/>in shelf<br/>of buyer<br/>of seller"])
     assert_equal ['  n_buyer -. "belongs" .-> n_store', '  n_buyer -. "belongs" .-> n_shelf'],
                  map.lines(chomp: true).grep(/-->|\.->/)
+  end
+
+  # Whoever belongs to two places of a map that does not draw them otherwise has two ties and one node; and a tie or
+  # a move that the spec says twice is one arrow.
+  def test_what_two_statements_say_is_drawn_once
+    book = tiny(<<~SPEC, <<~AREA)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+    SPEC
+      area :store, "where things are sold"
+      place :hall, "a hall" do
+        accessed_by :buyer
+      end
+      place :yard, "a yard" do
+        accessed_by :buyer
+      end
+      define :order, "what was bought" do
+        one :hall
+        one :hall
+        states :open, :paid
+      end
+      action :pay, "to pay", changes: :order, from: :open, to: :paid, by: :buyer do
+        effect "the order is paid at once", changes: :order, to: :paid, if: { order: :open }
+      end
+    AREA
+    rows = book.draw(:map, :store).lines(chomp: true)
+    assert_equal ['  n_buyer(["buyer"])'], rows.grep(/buyer\(/)
+    assert_equal ['  n_buyer -. "belongs" .-> n_hall', '  n_buyer -. "belongs" .-> n_yard',
+                  '  n_order -- "one" --> n_hall'], rows.grep(/-->|\.->/).sort
+    assert_equal ["  s_open --> s_paid: pay"], book.draw(:states, :order).lines(chomp: true).grep(/s_open -->/)
+  end
+
+  # A name that is not a plain word is written in its id as _ and its bytes in hex. A plain word that starts with _ is
+  # written so too: as it stands it could be the id of another name.
+  def test_no_two_names_share_an_id
+    drawn = tiny(<<~SPEC).draw(:map)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      define :"a b", "a thing whose bytes are 612062"
+      define :_612062, "a thing named as the id of the one above"
+    SPEC
+    assert_equal ["buyer", "_612062", "_5f363132303632"], drawn.scan(/^  n_(\w+)[\[(]/).flatten
   end
 
   # Boxes that no arrow joins stand one under another when the map runs across, and what is in them side by side when
@@ -928,6 +969,7 @@ class DrawTest < Minitest::Test
   def test_a_name_in_the_table_can_end_neither_its_code_span_nor_its_cell
     names = { "pay" => "`pay`", "p`a`y</b>" => "``p`a`y</b>``", "`pay" => "`` `pay ``", "a``|`b" => '```a``\|`b```',
               "a|b" => '`a\|b`', "|" => '`\|`', "a\\" => '`a\`', "a\\b" => '`a\b`', "a\\|b" => 'a\\\\\|b',
+              "a\\\u202e|b" => 'a\\\\\|b',
               "a\n`|b" => '``a `\|b``' }
     names.each do |name, cell|
       rows = tiny(<<~SPEC).draw.lines(chomp: true).grep(/\A\|/)
@@ -1172,10 +1214,12 @@ class DrawTest < Minitest::Test
       scenario :gift, :buyer, "to give" do
         step :buyer, :wrap
         step :buyer, " :wrap: it, then wrap: it"
+        step :buyer, "\ufeff wrap: it"
       end
     SPEC
     assert_inert drawn
-    assert_equal ["wrap#58; to pack", "nowrap#58; it is sent", ":wrap#58; it, then wrap: it"],
+    assert_equal ["wrap#58; to pack", "nowrap#58; it is sent", ":wrap#58; it, then wrap: it",
+                  "\ufeff wrap#58; it"],
                  drawn.scan(/^  (?:\w+->>\w+|Note over \w+): (.*)$/).flatten
     assert_includes drawn, " as nowrap#58;post\n"
     assert_includes drawn, "• wrap: a ribbon is added"
@@ -1189,6 +1233,7 @@ class DrawTest < Minitest::Test
       product :shop, "a shop"
       actor :buyer, "somebody who buys"
       actor :style_maker, "somebody who chooses"
+      actor :classDef_maker, "somebody who chooses"
       define :"style x fill:#fff;", "a thing" do
         states :"classDef a:#b;", :paid
       end
@@ -1202,6 +1247,7 @@ class DrawTest < Minitest::Test
       scenario :look, :buyer, "to see" do
         step :style_maker, :choose, "the hat (:one); quickly"
         step :buyer, :plain
+        step :classDef_maker, "waits (:one); quickly"
       end
       journey :visit, :buyer, "to come", through: [:look]
     SPEC
@@ -1211,7 +1257,7 @@ class DrawTest < Minitest::Test
     drawn = book.draw(:scenario, :look)
     assert_includes drawn, "• the styl#101; is kept"
     assert_includes drawn, ": plain: to keep a style", "a line that does not read so keeps its words"
-    refute_includes drawn, "p_style", "an id with the word in it would make the line of its arrow a style"
+    refute_match(/p_(?:style|classDef)/, drawn, "an id with the word in it would make the line of its arrow a style")
     assert_includes drawn, " as style_maker\n"
   end
 

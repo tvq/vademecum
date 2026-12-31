@@ -283,6 +283,77 @@ class SketchTest < Minitest::Test
                  book.sketch(:scenario, :wholesale).lines(chomp: true)[1, 2]
   end
 
+  # The system stands at the end of the head of a scenario when something stands under it, with its services only when
+  # there are any; services too long for the row go on under the first.
+  def test_the_head_of_a_scenario_names_the_services_there_are
+    clerks = %w[seller packer]
+    book = tiny("main.rb" => <<~SPEC)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      #{clerks.map { "actor :#{it}, \"somebody who sells\"" }.join("\n")}
+      #{(1..5).map { "external :a_service_with_a_long_name_#{it}, \"a service\"" }.join("\n")}
+      define :order, "what was bought"
+      action :pay, "to pay", reads: :order, by: :buyer do
+        effect "the seller is told"
+      end
+      action :ask, "to ask", reads: :order, by: :buyer do
+        #{(1..5).map { "effect \"it is asked\", via: :a_service_with_a_long_name_#{it}" }.join("\n  ")}
+      end
+      scenario :crowd, :buyer, "to buy" do
+        step :buyer, :pay
+        #{clerks.map { "step :#{it}, \"waves\"" }.join("\n  ")}
+      end
+      scenario :alone, :buyer, "to know" do
+        step :buyer, :ask
+      end
+    SPEC
+    assert_equal "   buyer, seller, packer → shop", book.sketch(:scenario, :crowd).lines(chomp: true)[1]
+    assert_equal ["   buyer     shop → a_service_with_a_long_name_1, a_service_with_a_long_name_2,",
+                  "               a_service_with_a_long_name_3, a_service_with_a_long_name_4,",
+                  "               a_service_with_a_long_name_5"],
+                 book.sketch(:scenario, :alone).lines(chomp: true)[1, 3]
+  end
+
+  # What fits its room to the last character stays on its row, and one character more does not.
+  def test_what_just_fits_stays_on_its_row
+    book = lambda do |more|
+      tiny("main.rb" => <<~SPEC, "zone.rb" => <<~AREA)
+        product :shop, "a shop"
+        actor :buyer, "somebody who buys"
+        actor :#{"c" * (45 + more)}, "somebody who looks"
+        define :order, "what was bought" do
+          states :open, :paid, :#{"e" * (61 + more)}
+        end
+        action :pay, "to pay", changes: :order, from: :open, to: :paid, by: :buyer
+        action :end, "to end", changes: :order, from: :paid, to: :#{"e" * (61 + more)}, by: :buyer
+        scenario :look, :#{"c" * (45 + more)}, "to look" do
+          step :#{"c" * (45 + more)}, "looks"
+        end
+      SPEC
+        area :yard, "an area"
+        define :"#{"g" * 40} #{"h" * (50 + more)}", "a thing with a long name"
+        define :jar, "a jar", in: :"#{"g" * 40} #{"h" * (50 + more)}"
+      AREA
+    end
+    fits, over = book.(0), book.(1)
+    assert_equal "order: ──▶ open ──pay──▶ paid ──end──▶ #{"e" * 61}", fits.sketch(:states, :order)
+    assert_equal 100, fits.sketch(:states, :order).size
+    assert_equal ["order: ──▶ open ──pay──▶ paid", "           paid ──end──▶ #{"e" * 62}"],
+                 over.sketch(:states, :order).lines(chomp: true)
+    assert_equal ["   #{"c" * 45}", "1. outside the system — looks"],
+                 fits.sketch(:scenario, :look).lines(chomp: true)[1, 2]
+    assert_equal "1. #{"c" * 46}  outside the system — looks", over.sketch(:scenario, :look).lines(chomp: true)[2]
+    assert_equal ["  jar —", "      in #{"g" * 40} #{"h" * 50}"], fits.sketch(:map, :yard).lines(chomp: true).last(2)
+    assert_equal ["  jar — in #{"g" * 40}", "      #{"h" * 51}"], over.sketch(:map, :yard).lines(chomp: true).last(2)
+    grid = tiny("main.rb" => <<~SPEC).sketch
+      product :shop, "a shop"
+      actor :#{"b" * 30}, "somebody who buys"
+      define :order, "what was bought"
+      action :#{"f" * 40}, "to look at it", reads: :order, by: :#{"b" * 30}
+    SPEC
+    assert_includes grid, "\n  #{"f" * 40}  yes#{" " * 29}to look at it\n"
+  end
+
   def test_who_may_do_what_under_the_areas
     book = tiny("main.rb" => SHOP, "care.rb" => CARE, "promotion.rb" => PROMOTION)
     assert_includes book.sketch, ["             buyer  clerk",
@@ -438,8 +509,10 @@ class SketchTest < Minitest::Test
 
   # The names a sketch sets beside its texts, not in them: the actors over the columns or at the start of a row, the
   # system and its services, an area, a state, an action on an arrow, the columns and rows of who may do what, and the
-  # headings. A break in one is a space too, and moves no column.
-  def test_every_line_break_in_a_name_is_a_space_in_a_sketch
+  # headings. A break in one is a space from the loader on. What the loader leaves in a name, a sketch shows as one
+  # space too: a tab or another control character, and spaces that stand together, which would read as the end of
+  # a column. None of them moves a column.
+  def test_every_break_and_every_run_of_spaces_in_a_name_is_one_space_in_a_sketch
     main = <<~'SPEC'
       product :"the@shop", "a shop"
       actor :"first@buyer", "somebody who buys"
@@ -452,8 +525,11 @@ class SketchTest < Minitest::Test
         accessed_by :"first@buyer", :"night@clerk"
       end
       define :"big@order", "what was bought", in: :"front@store" do
-        states :"wide@open", :"paid@up", :"lost@now"
+        states :"wide@open", :"paid@up", :"lost@now", :"sent@off"
       end
+      action :"send@it", "to send", changes: :"big@order", from: :"paid@up", to: :"sent@off", by: :"second@seller"
+      action :"hand@over", "to hand over", changes: :"big@order", from: :"paid@up", to: :"sent@off",
+             by: :"second@seller"
       action :"pay@now", "to pay", changes: :"big@order", from: :"wide@open", to: :"paid@up", by: :"first@buyer",
              via: :"the@bank" do
         %w[a b c d e f g].each { effect it }
@@ -488,11 +564,12 @@ class SketchTest < Minitest::Test
     end
     plain = shown.(" ")
     ["first buyer  second seller  the shop → the bank", "… and 2 more: about pay now", "back yard (area)",
-     "big order: ──▶ wide open ──pay now──▶ paid up", "lost now — nothing leads here", "night clerk ┄┄belongs┄┄▶",
+     "big order: ──▶ wide open ──pay now──▶ paid up",
+     "\n#{" " * 38}paid up ──hand over──▶ sent off", "lost now — nothing leads here", "night clerk ┄┄belongs┄┄▶",
      "first buyer, third porter, second seller → the shop", "not stated: :small crate has no states",
      "not stated: nothing lives in :empty shelf",
      "── scenario carry it, area back yard ─"].each { assert_includes plain.join("\n"), it }
-    ['\n', '\r', '\r\n', '\v', '\f', '\u0085', '\u2028', '\u2029'].each do |ending|
+    ['\n', '\r', '\r\n', '\v', '\f', '\u0085', '\u2028', '\u2029', '\t', '\u0001', '  ', ' \u202e'].each do |ending|
       asked.zip(plain, shown.(ending)) { |what, told, broken| assert_equal told, broken, "#{ending} in #{what}" }
     end
   end
@@ -520,6 +597,18 @@ class SketchTest < Minitest::Test
     [*"\u202a".."\u202e", *"\u2066".."\u2069"].each { assert_equal shown.(""), shown.(it), it.dump }
     [*0x00..0x1f, *0x7f..0x9f].map { it.chr(Encoding::UTF_8) }.each { assert_equal shown.(" "), shown.(it), it.dump }
     assert_includes shown.("\u200f"), "in cash\u200fnow"
+    bare = tiny("main.rb" => <<~SPEC).sketch(:scenario, :browse)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      define :order, "what was bought"
+      action :look, "to look", reads: :order, by: :buyer do
+        effect "\u202e"
+      end
+      scenario :browse, :buyer, "to see" do
+        step :buyer, :look
+      end
+    SPEC
+    assert_equal "#{" " * 13}•", bare.lines(chomp: true)[3], "a text of nothing else leaves its bullet, and no space"
   end
 
   # The sketches docs/visualizing.md shows are what the tool prints for them today.

@@ -122,7 +122,7 @@ module Vademecum
           first = rows.empty? ? head : " " * head.size
           follow(life, state, base, base, [*rows, "#{first}#{START}#{on_row(state)}"], used)
         end
-        rows, = [nil, *life.states, *life.moves.map(&:first)].uniq.reduce([rows, used]) do |(rows, used), state|
+        rows, = [nil, *life.states, *life.moves.map(&:first)].reduce([rows, used]) do |(rows, used), state|
           next [rows, used] unless life.moves.any? { it[0] == state && !used.include?(it) }
 
           follow(life, state, base, base, [*rows, "#{" " * base}#{state_called(state)}"], used)
@@ -230,7 +230,8 @@ module Vademecum
         rows.each_with_index.map { |row, i| "#{i.zero? ? lead : " " * indent}#{row}" }
       end
 
-      # A name set beside the texts, where no row may end: its words, a space between each two.
+      # A name set beside the texts, where no row may end: its words, one space between each two, as two spaces end
+      # a column.
       def on_row(name) = pieces(name).join(" ")
 
       # The words of a text, between which its rows may end. A line break of any kind is a space, as in the drawing.
