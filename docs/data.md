@@ -15,7 +15,7 @@ vademecum data DIR              # a spec elsewhere
 It writes no file. The exit codes are those of every command: 0 with the document on standard output; 1 when the spec
 does not load, with nothing on standard output and the reason on standard error; 69 when vademecum cannot run here.
 
-**A vademecum that is too old** (before 0.0.3) does not know the command: it exits with 64, prints nothing on
+**A vademecum that is too old** (before 0.0.4) does not know the command: it exits with 64, prints nothing on
 standard output and its usage on standard error. A program that called `vademecum data` or `vademecum data DIR` and
 got 64 says that vademecum has to be updated; the spec was not read and is not at fault. `vademecum --version` prints
 which version is installed.
@@ -378,7 +378,7 @@ changed statements.
 ## What `format` promises
 
 `format` is 1. It is raised when a key is removed or changes its meaning, and not when a key is added. So a program
-checks the number, and passes over a key it does not know. A vademecum before 0.0.3 prints no document and so no
+checks the number, and passes over a key it does not know. A vademecum before 0.0.4 prints no document and so no
 `format`: it exits with 64, as said [at the top](#the-spec-as-data).
 
 ## What is not in it
