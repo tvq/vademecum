@@ -136,8 +136,9 @@ This is an early version. The vocabulary has gone through four rounds and may st
   a text over 50,000 characters and shows a notice instead, and the page then hides the sketch: a map of some 250
   things with names that are not plain words reaches it, as such a name makes a longer id. Campfire's longest drawing
   has about 2,200 characters.
-- In the drawn document an effect listed under a drawing stands as written, but a mail address in it still becomes
-  a link, and what GitHub alone reads as more than text (`$x$` as math, `:name:` as an emoji, `@name`) was not checked.
+- In the drawn document an effect listed under a drawing stands as written, and an address in it is no link:
+  seen in two Markdown renderers, marked and md4c. On GitHub it was not checked, neither that nor what GitHub alone
+  reads as more than text (`$x$` as math, `:name:` as an emoji, `@name`).
 - The Campfire example was derived from code and never confirmed by its owner. It has 37 gaps and 22 questions.
 
 ## Not built yet

@@ -505,6 +505,8 @@ class DrawTest < Minitest::Test
       "[a](http://b)" => '\[a\](http\://b)', "![a](b)" => '!\[a\](b)', "[ ] x" => '\[ \] x',
       "[paid]: http://x.y" => '\[paid\]: http\://x.y', "<http://x.y>" => '\<http\://x.y\>',
       "see https://x.y/a_b" => 'see https\://x.y/a\_b', "WWW.x.y/a_b" => 'WWW\.x.y/a\_b',
+      "write to first_last@shop.com" => 'write to first\_last\@shop.com', "a~b@c.co" => 'a\~b\@c.co',
+      "<a@b.co>" => '\<a\@b.co\>', "mailto:a@b.co" => 'mailto:a\@b.co',
       "a mail to <address> of the buyer" => 'a mail to \<address\> of the buyer',
       "</details><script>x</script>" => '\</details\>\<script\>x\</script\>', "<!-- x" => '\<!-- x',
       "an ordinary sentence, “quoted” (and 1. more): 5 - 3 = 2 + 0; #7!" => nil

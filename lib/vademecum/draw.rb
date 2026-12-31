@@ -23,8 +23,9 @@ module Vademecum
                       "\ufb02" => "\ufb02#8288;" }.freeze
     MERMAID_MARKS = /[#;"<>`]|%(?=%)|\$(?=\$)|\[(?=\[)|(?<=fa|fa[bklrs]):(?=fa-[A-Za-z0-9_-])|\\(?=n)|\ufb02(?=\u00b0)/
     # What Markdown reads in a sentence as more than text: some characters anywhere, others only at its start.
-    # An address is among them (http://…, www.…): as a link it would show the backslashes of the characters in it.
-    MARKDOWN_MARKS = %r{[\\`*_\[\]<>&|~]|:(?=//)|(?<=www)\.|\A[#+=-]|\A\d+\K[.)]}i
+    # An address is among them (http://…, www.…, a mail address): as a link it would show the backslashes of the
+    # characters in it, or lead to a part of the address only.
+    MARKDOWN_MARKS = %r{[\\`*_\[\]<>&|~@]|:(?=//)|(?<=www)\.|\A[#+=-]|\A\d+\K[.)]}i
     # A line of a flowchart or a state diagram that holds direction, a space and a way (direction LR) is taken whole
     # as a statement of the direction, in any case and wherever it stands: one letter of the word is written as its
     # code. The spaces are those of JavaScript's \s.
