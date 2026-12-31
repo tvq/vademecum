@@ -241,7 +241,17 @@ module Vademecum
                          "#{stray("remove this line")}"
           end
         end
+        doubled!(result, shown)
         result.value
+      end
+
+      # Of two keys of one name Ruby keeps the last and drops the other: an if: would be lost, or the sentence of
+      # a state.
+      def doubled!(result, shown)
+        found = result.warnings.select { it.type == :duplicated_hash_key }.min_by { it.location.start_offset } or return
+
+        raise Error, "#{shown}:#{found.location.start_line}: #{found.location.slice} stands twice in one statement " \
+                     "or list; only the last would count. Write each key once"
       end
 
       # Where the statements of a parsed file end: the last line of each call of a word, by the word and the line it
