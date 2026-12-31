@@ -5,6 +5,8 @@
 # Run: ruby test/answers_test.rb   (TMPDIR decides where the files go)
 
 require "minitest/autorun"
+require "open3"
+require "rbconfig"
 require "tmpdir"
 require_relative "../lib/vademecum"
 
@@ -657,6 +659,33 @@ class AnswersTest < Minitest::Test
                   '    states :because, :sent, because: "the post asks"   (main.rb:10)'],
                  parcel.about(:because).lines(chomp: true).first(3)
     assert_includes parcel.gaps_report, "  :because — states in :parcel: :because has no sentence   (main.rb:10)"
+  end
+
+  # Ruby with its warnings on finds nothing to say about the tool: not when it loads, and not in any answer about any
+  # name of the examples, nor in covered when a walk passed over something of every sort.
+  def test_no_answer_makes_ruby_warn
+    script = <<~'RUBY'
+      root = ARGV.first
+      %w[campfire accounting].each do |example|
+        book = Vademecum.load(File.join(root, "examples", example))
+        [book.summary, book.status, book.gaps_report, book.stats, book.data, book.draw, book.sketch, book.cases,
+         book.page(written: "x")]
+        passed = [:document, *Vademecum::Book::UNREAD.keys].to_h { [it, ["test/x"]] }
+        book.covered_by(Vademecum::Tests.none.with(looked: 9, read: 1, passed:))
+        book.covered_by(Vademecum::Tests.none)
+        book.covered(*book.names(:scenario).first(2))
+        [*book.names(*Vademecum::NAMING), *book.locals.map(&:name).uniq].each { book.about(it) }
+        book.names(:action, :event).each { book.who(it) }
+        book.names(:actor, :role).each { book.may(it) }
+        book.names(:scenario, :journey).each { book.scenario(it) }
+        book.names(:scenario, :journey, :action).each { book.cases(it) }
+      end
+      puts "done"
+    RUBY
+    root = File.expand_path("..", __dir__)
+    out, err, = Open3.capture3(RbConfig.ruby, "-W", "-r", File.join(root, "lib", "vademecum", "command_line.rb"),
+                               "-e", script, root)
+    assert_equal ["done\n", ""], [out, err]
   end
 
   private

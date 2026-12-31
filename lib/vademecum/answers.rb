@@ -510,7 +510,7 @@ module Vademecum
         passed = found.passed
         size   = "#{Tests::LARGEST / 1_000_000} MB"
         missed = not_read(found).map do |why|
-          "#{count(passed[why].size, *UNREAD[why].map { format(it, size) })} at #{some(passed[why], 5)}"
+          "#{count(passed[why].size, *UNREAD[why].map { it.sub("%s", size) })} at #{some(passed[why], 5)}"
         end
         looked = "Looked at #{count(found.looked, "file or directory", "files and directories")} under the current " \
                  "directory"
