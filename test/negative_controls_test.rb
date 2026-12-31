@@ -1110,6 +1110,91 @@ class NegativeControlsTest < Minitest::Test
              [2, ":guest was already introduced at s.rb:11"])
   end
 
+  # The same, check by check: for each one that speaks of a statement from what another says, the other is refused.
+  def test_no_check_judges_a_statement_by_a_refused_one
+    refused = lambda do |statements, *errors|
+      from = SHOP.lines.size
+      assert_equal errors.map { |at, said| "s.rb:#{from + at}: #{said}" }, mistakes("#{SHOP}#{statements}\n"), statements
+    end
+    list  = " lists at least two values as names; a sentence stands after the name of a value (name: \"sentence\"), and " \
+            "a feature starts with its name and sentence"
+    named = "the name is a symbol (:name), and the sentence after it is a quoted string that is not empty"
+    twice = ->(name, at) { ":#{name} was already introduced at s.rb:#{SHOP.lines.size + at}" }
+    host  = "actor :host, \"a host\" do\n  role :lead, \"leads\"\n  role :deputy, \"helps\"\nend\n"
+    take  = ->(who, what = ":look") { "scenario :x, :clerk, \"x\" do\n  step #{who}, #{what}\nend" }
+    # Who may take a step: an allow line that names nobody, a role of two actors.
+    refused.(%(#{host}action :look, "to look", reads: :sale do\n  allow if: "it rains"\n  allow :lead\nend\n#{take.(":deputy")}),
+             [6, "allow names at least one actor or role: allow :who"])
+    refused.(%(#{host}actor :guest, "a guest" do\n  role :lead, "leads"\nend\n) +
+             %(action :look, "to look", reads: :sale, by: :lead\n#{take.(":guest")}), [6, twice.("lead", 2)])
+    refused.(%(#{host}actor :guest, "a guest" do\n  role :lead, "leads"\nend\n) +
+             %(action :look, "to look", reads: :sale do\n  allow :lead\nend\n#{take.(":guest")}), [6, twice.("lead", 2)])
+    # The thing a step's if: is about, when two actions have the name.
+    refused.(%(define :jar, "a jar" do\n  states :full, :void\nend\naction :look, "to look", on: :sale, by: :clerk\n) +
+             %(action :look, "to look", on: :jar, by: :clerk\n#{take.(":clerk", ":look, if: :full")}), [5, twice.("look", 4)])
+    # The values of an entity, when names in the refused line stand in a list or in { … }.
+    crate = "define :crate, \"a crate\" do\n  %s\nend\naction :close, \"to close\", changes: :crate, by: :clerk, if: :big\n"
+    ["kinds [:small, :big]", "kinds({ small: \"s\", big: \"b\" })"].each { refused.(format(crate, it), [2, "kinds#{list}"]) }
+    refused.(format(crate, "states [:small, :big]"), [2, "states#{list}"])
+    refused.(format(crate, "states :size, \"its size\", [:small, :big]"), [2, "states#{list}"])
+    refused.(format(crate, "flag [:big], \"it is big\""), [2, "flag: #{named}"])
+    # A name that is missing there, with something else in its place, may be any name.
+    refused.(format(crate, "kinds :small, nil"), [2, "kinds#{list}"])
+    refused.(format(crate, "flag nil, \"it is big\""), [2, "flag: #{named}"])
+    refused.(%(define :crate, "a crate" do\n  states :small, "big", :huge\nend\n) +
+             %(action :fill, "to fill", changes: :crate, from: :small, to: :huge, by: :clerk), [2, "states#{list}"])
+    refused.(%(define :crate, "a crate" do\n  one [:big], "a big one"\nend\nrule :r, "r", about: :big), [2, "one: #{named}"])
+    refused.(%(define :crate, "a crate" do\n  states [:small, :big]\n  starts_as :big\nend\n) +
+             %(action :close, "to close", changes: :crate, from: :small, to: :big, by: :clerk do\n) +
+             %(  effect "e", changes: :crate, to: :small, only: :big\nend\n#{take.(":clerk", ":close, if: :big")}), [2, "states#{list}"])
+    # A feature whose sentence is refused is no second life, and no other line is judged by its values.
+    box = "define :box, \"a box\" do\n%send\n"
+    refused.(format(box, "  states :look, 5, :plain, :gilt\n  states :shut, :open\n"), [2, "states#{list}"])
+    refused.(format(box, "  states :shut, :open\n  states :look, 5, :plain, :gilt\n"), [3, "states#{list}"])
+    refused.(format(box, "  states :look, 5, :plain, :gilt\n  starts_as :plain\n  starts_as :gilt\n"), [2, "states#{list}"])
+    # The roles of an actor said twice.
+    refused.(%(#{host}actor :host, "a host" do\n  role :temp, "for a day"\n  role :aide, "aids", is: :temp\nend\n) +
+             %(action :ban, "to ban", changes: :host, by: :clerk, if: :temp), [5, twice.("host", 1)])
+    # The creator: the action or the effect that would create the thing is refused.
+    jar  = "define :jar, \"a jar\", in: :till\n"
+    drop = "action :drop, \"to drop\", deletes: :jar, by: :clerk, if: :creator\n"
+    refused.("#{jar}#{drop}action :fill, \"to fill\", creates: :jar, reads: :sale, by: :clerk",
+             [3, "action :fill says what it does to a thing with exactly one of: creates: reads: changes: deletes: on:"])
+    refused.("#{jar}#{drop}action :fill, \"to fill\", on: :sale, by: :clerk do\n  effect \"y\", creates: :jar, changes: :sale\nend",
+             [4, "effect names at most one thing: creates:, changes: or deletes:"])
+    refused.("#{jar}#{drop}effect :fil, \"y\", creates: :jar", [3, ":fil is not an action or an event."])
+    refused.("#{jar}#{drop}event :fill, \"fills\", creates: :jar\naction :fill, \"to fill\", creates: :jar, by: :clerk",
+             [4, twice.("fill", 3)])
+    # The thing of an action that names two, for all that is said of it.
+    refused.(%(define :jar, "a jar" do\n  states :full, :void\nend\n) +
+             %(action :fill, "to fill", reads: :sale, changes: :jar, by: :clerk, if: :full, unless: :own do\n) +
+             %(  never if: :void\n  effect "y", if: :void, only: :full\nend\n#{take.(":clerk", ":fill, if: :full")}),
+             [4, "action :fill says what it does to a thing with exactly one of: creates: reads: changes: deletes: on:"])
+    refused.(%(define :jar, "a jar"\naction :fill, "to fill", reads: :jar, changes: :sale, by: :clerk, also_outside: true),
+             [2, "action :fill says what it does to a thing with exactly one of: creates: reads: changes: deletes: on:"])
+    # A condition word taken for a name of the spec: what is asked about it is about that name.
+    refused.(%(setting :own, "own bags"\naction :pack, "to pack", on: :till, by: :clerk, if: :own),
+             [1, ":own is a condition word (if: :own); pick another name"])
+    refused.(%(define :jar, "a jar" do\n  flag :creator, "it makes things"\nend\n) +
+             %(action :pack, "to pack", on: :jar, by: :clerk, if: :creator),
+             [2, ":creator is already a name in the spec; in :jar pick another"])
+    # The thing that one belongs through, in a circle.
+    refused.(%(place :hall, "a hall" do\n  accessed_by :clerk, through: :pass\nend\n) +
+             %(define :pass, "a pass", in: :box, of: :clerk\ndefine :box, "a box", in: :pass),
+             [4, "in: goes round in a circle: :pass in: :box (s.rb:14), :box in: :pass (s.rb:15)"])
+  end
+
+  # An effect said in another file reads the action it names; where two have the name, nobody can tell which.
+  def test_an_effect_of_an_action_said_twice_is_not_judged
+    Dir.mktmpdir("vademecum-control") do |dir|
+      File.write(File.join(dir, "main.rb"), "#{SHOP}define :jar, \"a jar\" do\n  states :full, :void\nend\n")
+      File.write(File.join(dir, "a.rb"), "action :look, \"to look\", on: :sale, by: :clerk\neffect :look, \"y\", if: :full, only: :void\n")
+      File.write(File.join(dir, "b.rb"), "action :look, \"to look\", on: :jar, by: :clerk\n")
+      error = assert_raises(Vademecum::Error) { Vademecum.load(dir) }
+      assert_equal "b.rb:1: :look was already introduced at a.rb:1", error.message
+    end
+  end
+
   # A thing that lives in what lives in it lives nowhere, and a role that is what is it adds nothing: one error for the
   # whole circle, at its first line, and nothing said of the statements that lead into it.
   def test_a_circle_is_one_mistake_that_names_its_lines

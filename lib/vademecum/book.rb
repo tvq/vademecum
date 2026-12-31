@@ -50,7 +50,8 @@ module Vademecum
         @inner.fetch(outer, []).select { word.nil? || it.word == word }.freeze
     end
     def lines(*words)            = (@lines ||= {})[words] ||= said.select { words.include?(it.word) }.freeze
-    def thing_of(doing)          = doing.opts.slice(*CRUD).values.first
+    # What it is about; nil also for one that names two, which is refused: nobody can tell which of them is meant.
+    def thing_of(doing)          = doing.opts.slice(*CRUD).values.then { it.first if it.one? }
     def creating(thing)          = (@creating ||= grouped(lines(:action)) { it.opts[:creates] }).fetch(thing, [])
     # What an action that creates a thing says the new one is: the names under if:, in its header or on an allow line.
     def given(maker) = [maker, *inner(maker, :allow)].flat_map { Vademecum.list(it.opts[:if]) }.grep(Symbol)
@@ -58,7 +59,7 @@ module Vademecum
     def born(entity) = inner(entity, :starts_as).flat_map(&:args) + creating(entity.name).flat_map { given(it) }
     def crud_of(doing)           = doing.opts.slice(*CRUD).keys.first
     def locals(name = nil)       = name.nil? ? @local : local_names.fetch(name, [])
-    def roles(actor)             = intro(actor) ? inner(intro(actor), :role).map(&:name) : []
+    def roles(actor)             = @intro.fetch(actor, []).flat_map { inner(it, :role) }.map(&:name)
     def steps(action)            = (@steps ||= grouped(lines(:step)) { it.args[1] }).fetch(action, [])
     # How far the scenarios whose steps use an action have come: :done when one of them has no status:, else
     # :in_progress when one is in progress, else :draft; :none when no step uses it (an action outside the scenarios).
@@ -258,7 +259,9 @@ module Vademecum
           (taken ? ["#{all.first.line.at}: :#{name} is already a name in the spec; in :#{owner} pick another"] : []) +
             all.drop(1).map { "#{it.line.at}: :#{name} was already introduced in :#{owner} (#{all.first.line.at})" }
         end
-        once = said.select { it.within && (it.word == :kinds || life?(it)) }.group_by { [it.within, it.word] }
+        # A states line with something else than names in it is refused, and may have been meant for a feature.
+        once = said.select { it.within && (it.word == :kinds || (life?(it) && it.args.all?(Symbol))) }
+          .group_by { [it.within, it.word] }
         global + local + once.values.flat_map do |all|
           all.drop(1).map do
             "#{it.at}: #{it.word == :kinds ? "kinds" : "states (the life of the entity)"} stands once in an entity"
@@ -318,20 +321,28 @@ module Vademecum
       def entity?(name)            = introduced?(name, ENTITY)
       def twice?(name)             = @intro.fetch(name, []).size > 1
 
-      # Does an action or an effect create what is no entity, say a misspelt one? Then nobody can tell what nothing
-      # creates.
-      def makes_unknown? = lines(:action, :effect).any? { it.opts[:creates] && !entity?(it.opts[:creates]) }
+      # Does an action or an effect create what is no entity, say a misspelt one, or an effect of no action, or of one
+      # of two of its name, create this thing? Then nobody can tell that no action creates it.
+      def makes_unknown?(thing)
+        lines(:action, :effect).select { it.opts.key?(:creates) }.any? do |line|
+          !entity?(line.opts[:creates]) ||
+            (line.opts[:creates] == thing && (doing_of(line).nil? || (line.within.nil? && twice?(line.name))))
+        end
+      end
 
       # The checks below that read one statement to judge another say nothing when the one they read is itself refused:
       # they would call a true statement wrong. The refused one is said at its own line.
 
-      # Is a text in a refused line of an entity this name, only not written as a symbol?
+      # Is this name in a refused line of an entity, only not written as a symbol there, or not where a name goes? What
+      # is neither a name nor a text there may stand in place of any name.
       def misnamed?(name, entity = nil)
         @misnamed ||= lines(:kinds, :states, :flag, :one, :many).flat_map do |line|
           wrong = %i[kinds states].include?(line.word) ? feature(line) : worded(line)
-          wrong.empty? ? [] : line.args.grep(String).map { [line.within.name, it] }
+          wrong.empty? ? [] : Vademecum.atoms(line.args).map { [line.within.name, it] }
         end
-        @misnamed.any? { |owner, text| text == name.to_s && (entity.nil? || owner == entity) }
+        @misnamed.any? do |owner, said|
+          (entity.nil? || owner == entity) && (!(String === said || Symbol === said) || said.to_s == name.to_s)
+        end
       end
 
       # Does each name point at something introduced, of the right sort?
@@ -403,7 +414,7 @@ module Vademecum
         return [] unless line.name && bare?(line)
 
         list  = inner(line.within, :states).find { listed(it).include?(line.name) }
-        named = chosen(list) if list
+        named = chosen(list) if list && feature(list).empty?
         return [] if named.nil? || named.equal?(line)
 
         one = life?(list) ? "one initial state" : "one initial value of :#{list.name}"
@@ -462,6 +473,13 @@ module Vademecum
         !up.nil? && adrift?(up, [*seen, thing])
       end
 
+      # Does following in: from a thing lead back to it?
+      def circling?(thing)
+        seen, up = [], intro(thing)&.opts&.dig(:in)
+        seen, up = [*seen, up], intro(up)&.opts&.dig(:in) while up && up != thing && !seen.include?(up)
+        up == thing
+      end
+
       # Without a name an allow line lets nobody in, and an accessed_by line says nobody belongs; neither reads so.
       def nobody(line)
         line.args.empty? ? ["#{line.at}: #{line.word} names at least one actor or role: #{line.word} :who"] : []
@@ -480,7 +498,7 @@ module Vademecum
 
         via = line.opts[:through]
         found += single(line, :through, :thing)
-        return found if found.any? || homeless?(via) || twice?(via)
+        return found if found.any? || homeless?(via) || twice?(via) || circling?(via)
         return [] if intro(via).opts[:in] == line.within.name && intro(via).opts[:of]
 
         found + ["#{line.at}: :#{via} must stand in: :#{line.within.name} and be somebody's (of:) for anyone to " \
@@ -534,7 +552,7 @@ module Vademecum
         return found + ["#{line.at}: from: and to: go only with changes:"] unless named.key?(:changes) || moves.empty?
 
         thing = named.values.first
-        soft = moves & values(thing, %i[value])
+        soft = (moves & values(thing, %i[value])).reject { misnamed?(it, thing) }
         return soft.map do
           "#{line.at}: :#{it} is a value of a feature of :#{thing}, not a state of its life; from: and to: in " \
             "a header move a thing through its life. Write it in the block: " \
@@ -605,8 +623,9 @@ module Vademecum
             ref(line, other, :entity).then { it.empty? ? value(line, is, other, VALUES) : it }
           end
         in Symbol unless entity?(entity) then []
+        in Symbol if FIXED.include?(condition) && known?(condition) then []   # a name of the spec, refused as one
         in :creator
-          return [] if makers(entity).any? || makes_unknown?
+          return [] if makers(entity).any? || makes_unknown?(entity)
 
           ["#{line.at}: :creator means nothing for :#{entity}: no action creates it, directly or by an effect " \
            "(creates:)"]
@@ -634,13 +653,14 @@ module Vademecum
         return found + ["#{line.at}: effect needs a sentence"] unless Vademecum.sentence?(line.text)
         return found if found.any?
 
+        unsure = line.within.nil? && twice?(line.name)   # which of the two it is of
         before, after = line.args.take_while { !it.is_a?(String) }, line.args.drop_while { !it.is_a?(String) }.drop(1)
         extra = before.drop(line.name ? 1 : 0) + after
         return ["#{line.at}: effect in a block does not repeat the name of the action"] if line.within && line.name
         return ["#{line.at}: effect takes one sentence and options, not also " \
                 "#{extra.map { Vademecum.literal(it) }.join(", ")}"] unless extra.empty?
         return ["#{line.at}: write an effect of an action or event from the same file in its block (:#{line.name}, " \
-                "#{subject.at})"] if !line.within && subject.file == line.file
+                "#{subject.at})"] if !line.within && subject.file == line.file && !unsure
 
         touched = line.opts.slice(:creates, :changes, :deletes)
         return ["#{line.at}: effect names at most one thing: creates:, changes: or deletes:"] if touched.size > 1
@@ -658,7 +678,7 @@ module Vademecum
               "clears it"
           end
         end
-        thing = thing_of(subject)
+        thing = thing_of(subject) unless unsure
         found + conditions(line, thing) + value(line, line.opts[:only], thing, %i[kind state value])
       end
 
@@ -674,7 +694,7 @@ module Vademecum
         return found + outside(line) unless action.is_a?(Symbol)
 
         found += ref(line, action, :action)
-        return found if found.any?
+        return found if found.any? || twice?(action)
 
         allowed = permits(intro(action)).flat_map(&:who).uniq
         found << "#{line.at}: :#{who} may not :#{action}; these may: #{allowed.map { ":#{it}" }.join(", ")}" if
@@ -689,7 +709,8 @@ module Vademecum
       def decided?(action)
         header, block = Vademecum.list(action.opts[:by]), inner(action, :allow)
         whos = header + block.flat_map(&:args)
-        !twice?(action.name) && header.empty? != block.empty? && whos.all? { introduced?(it, SORTS.fetch(:who).first) }
+        header.empty? != block.empty? && block.none? { it.args.empty? } &&
+          whos.all? { introduced?(it, SORTS.fetch(:who).first) && !twice?(it) }
       end
 
       def settled?(who)
