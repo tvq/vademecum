@@ -344,6 +344,31 @@ class DataTest < Minitest::Test
                    "at" => { "file" => "main.rb", "line" => 13, "last_line" => 13 } }, actions["look"]["allow"].first)
   end
 
+  # A gate, also_outside: and a condition, each with and without the others: always and the words of `who` come from one
+  # decision.
+  def test_always_and_the_words_of_who_agree_on_the_gate
+    book = load(<<~'SPEC')
+      define :sale, "what somebody bought", in: :till
+      define :poster, "a poster in the window"
+      action :look, "to look at the sales", reads: :sale do
+        allow :junior
+        allow :junior, also_outside: true
+        allow :senior, if: "it is noon"
+        allow :senior, if: "it is noon", also_outside: true
+      end
+      action :hang, "to hang a poster", creates: :poster do
+        allow :junior
+        allow :senior, if: "it is noon"
+      end
+    SPEC
+    look, hang = %w[look hang].map { |name| named(read(book)["actions"], name)["allow"].map { it["always"] } }
+    assert_equal [[false, true, false, false], [true, false]], [look, hang]
+    assert_equal ["only if they belong to :till: they are :clerk", "also if they do not belong to :till",
+                  "if it is noon; only if they belong to :till: they are :clerk",
+                  "if it is noon; also if they do not belong to :till"], said_of(book, :look)
+    assert_equal ["no conditions", "if it is noon"], said_of(book, :hang)
+  end
+
   def test_an_event_has_no_word_on_who_may
     event = named(read(BOOKS[:campfire])["events"], "webhook_answers")
     assert_equal %w[name text word verb entity from to via effects because about area at], event.keys
@@ -795,6 +820,7 @@ class DataTest < Minitest::Test
   private
     def read(book) = JSON.parse(book.data)
     def named(records, name) = records.find { it["name"] == name }
+    def said_of(book, action) = book.who(action)[/^Who may:\n(.*?)^Nobody else/m, 1].scan(/^  :.*?  (\S.*?)   \(main/).flatten
     def syms(names) = names.map { ":#{it}" }.join(", ")
 
     def term(name, sort, entity = nil) = { "name" => name, "sort" => sort, "entity" => entity }
