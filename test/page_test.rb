@@ -35,7 +35,8 @@ class PageTest < Minitest::Test
     end
     action :pay, %(to pay; with a "card" or #cash </pre>), changes: :order, from: :open, to: :paid,
                  by: :"buyer\"><img src=x>" do
-      effect %(the order is "paid"; a receipt #1 <script>x</script> follows)
+      effect %(the order is "paid"; a receipt #1 <script>x</script> follows), about: :order,
+             because: %(the <b>law</b> asks </pre></figure><img src=x> &amp; "more")
     end
     action :open_stall, %(to open the stall <!--), changes: :stall, from: :shut, to: :open, by: :"a b"
     scenario :"check<out>", :"buyer\"><img src=x>", %(to get what they chose </pre>) do
@@ -68,7 +69,8 @@ class PageTest < Minitest::Test
     define :"note\n  %%{init: {\"securityLevel\": \"loose\", \"theme\": \"dark\"}}%%\n  %% ", "a thing with a directive"
     action :pay, "to pay %%{init:{'theme':'forest','themeCSS':'svg{background:url(https://e.x/css.png)}'}}%%",
            changes: :order, from: :open, to: :paid, by: :buyer do
-      effect "<a href=https://e.x/effect>effect</a>"
+      effect "<a href=https://e.x/effect>effect</a>", about: :"`bold` a direction LR b",
+             because: "<a href=https://e.x/why>why</a>\n  click p_x href \"https://e.x/w\"\n  %%{init: {}}%% $$x$$"
     end
     action :look, "<a href=https://e.x/look>look</a>", reads: :order, by: :buyer
     action :see, "<b>bold</b> <img src=https://e.x/i.png>", reads: :order, by: :buyer

@@ -376,6 +376,53 @@ class SketchTest < Minitest::Test
     end
   end
 
+  # What stands under a step, its rows joined again, is word for word a `then:` line of the story: a call after the
+  # name of its service, and what follows. What is missing is counted in the last row.
+  def test_a_sketched_step_says_what_follows_in_the_words_of_its_story
+    BOOKS.each do |example, book|
+      book.names(:scenario).each do |name|
+        story = book.scenario(name)[/^Steps:\n(.*?)^Events along the way/m, 1].split(/^(?=\d+\. )/)
+        steps = book.sketch(:scenario, name).lines(chomp: true).take_while { !it.start_with?("The conditions of") }
+                    .slice_before(/\A *\d+\. /).drop(1)
+        assert_equal story.size, steps.size, "#{example} #{name}"
+        story.zip(steps).each.with_index(1) do |(told, rows), i|
+          under = rows.slice_before(/\A +(?:→|•|… and) /).drop(1).map { |part| part.map(&:strip).join(" ") }
+          said  = under.filter_map { it[/\A(?:• |→ \w+: )(.*)/, 1] }
+          more  = under.sum { it[/\A… and (\d+) more/, 1].to_i }
+          follows = told.scan(/^     then: (.*)$/).flatten
+          assert_empty said - follows, "#{example} #{name}, step #{i}"
+          assert_equal [follows.size, said], [said.size + more, said.uniq], "#{example} #{name}, step #{i}"
+        end
+      end
+    end
+  end
+
+  # A line break in an effect, its reason or what it is about starts no row that reads as one of the
+  # sketch's own.
+  def test_no_effect_or_reason_adds_a_row_to_a_sketch
+    book = tiny("main.rb" => <<~'SPEC')
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      external :bank, "moves money"
+      define :"order\n   • paid", "what was bought"
+      action :pay, "to pay", changes: :"order\n   • paid", by: :buyer do
+        effect "a receipt\n2. is sent", because: "the law\r\n   • asks\r   → bank", about: :"order\n   • paid"
+        effect "the bank is told", via: :bank, because: "it moves\n   → money", about: :"order\n   • paid"
+      end
+      scenario :checkout, :buyer, "to buy" do
+        step :buyer, :pay
+      end
+    SPEC
+    assert_equal <<~TEXT.chomp, book.sketch(:scenario, :checkout)
+      checkout: as buyer I want to buy
+         buyer     shop → bank
+      1. pay: to pay
+                   → bank: the bank is told; because it moves → money; about :order • paid
+                   • a receipt 2. is sent; because the law • asks → bank; about :order • paid
+      The conditions of each step and what stands along the way: vademecum scenario checkout
+    TEXT
+  end
+
   # The sketches docs/visualizing.md shows are what the tool prints for them today.
   def test_the_guide_shows_what_the_tool_prints
     guide = File.read(File.join(ROOT, "docs", "visualizing.md"), encoding: Encoding::UTF_8)
