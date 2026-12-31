@@ -254,15 +254,15 @@ sequenceDiagram
   p_conductor->>p_rehearsals: see_answers: to see who will<br/>come and who has not answered
 ```
 
-`vademecum draw` writes every drawing of a spec as one Markdown document that GitHub renders
-([Campfire's](examples/campfire/DIAGRAMS.md), a whole team chat product). `vademecum sketch` prints the same drawings
-as plain text for a terminal.
+You confirm the spec on its page in a browser. The agent runs `vademecum page`, or `vademecum page know_who_comes` for
+one name, and gives you the address it prints. The page holds every drawing and the main answers; it is written into
+your cache directory (or a temporary one), never into the project. Its pictures are drawn by Mermaid, a script the
+page fetches from a CDN at a pinned version, checked by its hash, when you open it; the request carries nothing of the
+spec. Without network the page shows each drawing as text.
 
-To see it in a browser, the agent runs `vademecum page`, or `vademecum page know_who_comes` for one name, and gives you
-the address it prints. The page holds every drawing and the main answers; it is written into your cache directory (or
-a temporary one), never into the project. Its pictures are drawn by Mermaid, a script the page fetches from a CDN at
-a pinned version, checked by its hash, when you open it; the request carries nothing of the spec. Without network the
-page shows each drawing as text.
+For those who read the spec on GitHub, `vademecum draw` writes every drawing as one Markdown document that GitHub
+renders ([Campfire's](examples/campfire/DIAGRAMS.md), a whole team chat product); wide drawings are shrunk there.
+`vademecum sketch` prints the same drawings as plain text for a terminal.
 
 ## Status
 

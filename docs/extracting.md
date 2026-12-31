@@ -268,8 +268,11 @@ Write a short report for the owner, in their language:
 - **What the vocabulary could not say:** each place where you wrote the nearest true thing instead (see below),
   and the effects still owed to areas you did not extract.
 
-Write the drawings next to the spec: `vademecum draw > vademecum/DIAGRAMS.md`. The spec is confirmed only when the
-owner has read it. Until then say so in the comment at the top of `main.rb`.
+Confirm the spec with the owner on its page: run `vademecum page` and give them the address it prints. Each drawing
+stands there at the full width of the page, with its sketch for where the picture does not come, and each scenario
+with its story. For those who read the spec on GitHub you may also write the drawings next to it,
+`vademecum draw > vademecum/DIAGRAMS.md`; wide drawings are shrunk there. The spec is confirmed only when the owner has
+read it. Until then say so in the comment at the top of `main.rb`.
 
 After handing over, offer the owner a short note for the project's agent instructions file (`CLAUDE.md`, `AGENTS.md`
 or whatever the project uses), so that later sessions know the spec is there and ask it. Write the note only when the

@@ -147,7 +147,7 @@ in [`starting.md`](starting.md#ground-rules).
    are one hero's way to a larger goal, a `journey` ties them; a journey is not a batch of work, and takes no
    `status:`.
 3. Write it and read it back as in steps 2 to 4 of a slice in [`starting.md`](starting.md#2-one-slice-at-a-time):
-   `check`, `gaps`, `scenario NAME`, a drawing where it helps.
+   `check`, `gaps`, `scenario NAME`, and the page (`vademecum page NAME`) on which the owner confirms it.
 4. When the owner has confirmed the story and says to build it, the mark becomes `status: :in_progress`: agreed, the
    owner said to build it; the system does not do it yet. Who works on it, and whether they have started, is the
    tracker's business.

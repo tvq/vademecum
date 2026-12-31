@@ -60,8 +60,9 @@ asks the tool. Write it only when the person says yes.
 2. You write the things it touches, the actions with who may and what follows, and the scenario with
    `status: :draft`: not agreed with the person yet; the system does not do it. An action's definition is an
    infinitive with "to", a thing's a noun phrase, so that the tool's sentences read well.
-3. Run `vademecum check`, `vademecum gaps` and `vademecum scenario NAME` (and `vademecum draw scenario NAME` where
-   a picture helps). Show the person the story as the tool tells it: reading it back is how they confirm it.
+3. Run `vademecum check`, `vademecum gaps` and `vademecum scenario NAME`. Show the person the story as the tool tells
+   it: reading it back is how they confirm it. Run `vademecum page NAME` too and give them the address it prints: the
+   page has the drawing of the scenario and its story.
 4. Their answers become sentences, and the questions they answered are removed; one they cannot answer yet stays,
    with the answer you recommended, if you had one (`recommended:`), and why (`because:`).
 5. **Build nothing before they have confirmed the story and been asked the questions that

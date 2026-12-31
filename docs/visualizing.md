@@ -26,8 +26,12 @@ drawing.
 | How does a thing live: what does it start as, what moves it, where can it get stuck? | State diagram | `vademecum draw states NAME` |
 | What exists, where does it live, whose is it, what does it have? | Map: areas as boxes around what they define, where a thing lives and whose it is under its name | `vademecum draw map [AREA or PLACE]` |
 | Who may do what? | Not a diagram: a table, one row per action, one column per role | in `vademecum draw` |
-| Everything at once, for a reader who opens the project | One Markdown document with all of the above | `vademecum draw > vademecum/DIAGRAMS.md` |
-| Everything at once, or one name, for a person who wants to see it now | One HTML page with all of the above and the answers | `vademecum page [NAME]` |
+| Everything at once, for those who read the spec on GitHub | One Markdown document with all of the above | `vademecum draw > vademecum/DIAGRAMS.md` |
+| Everything at once, or one name, for the person who confirms the spec | One HTML page with all of the above and the answers | `vademecum page [NAME]` |
+
+A spec is confirmed with the person on the page: each drawing stands there at the full width of the page, with its
+sketch for where the picture does not come, and each scenario with its story. The Markdown document is an option;
+GitHub shrinks a drawing wider than its column.
 
 The examples have their documents drawn: [`examples/campfire/DIAGRAMS.md`](../examples/campfire/DIAGRAMS.md) and
 [`examples/accounting/DIAGRAMS.md`](../examples/accounting/DIAGRAMS.md).

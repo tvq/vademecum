@@ -44,12 +44,12 @@ The guides and examples ship with this skill:
 - **"Show me / draw":** `vademecum draw`, see `visualizing.md`. Asked to tell or to show a scenario, the states of
   a thing or the map in a terminal session, print its sketch (`vademecum sketch scenario NAME`) and show it to the
   person unchanged, in a fenced code block: outside a fence the numbered rows become a list and the columns collapse.
-  Asked to visualize, or when the person wants to see it rather than read it: run `vademecum page` for the whole
-  spec, or `vademecum page NAME` for one name, and give them the `file://` address it printed with one line on what
-  is there, and tell them that opening it fetches the drawing library from a CDN (nothing of the spec is sent) and
-  that offline the drawings show as text. If their browser cannot open the path (a snap or a Flatpak), they copy the
-  page where it can. Paste no HTML or Mermaid, and start no browser unless they ask. Once they have a page open, write
-  it again after a change of the spec and tell them to reload it.
+  Asked to visualize, when the person wants to see it rather than read it, or when they are to confirm a spec: run
+  `vademecum page` for the whole spec, or `vademecum page NAME` for one name, and give them the `file://` address it
+  printed with one line on what is there, and tell them that opening it fetches the drawing library from a CDN
+  (nothing of the spec is sent) and that offline the drawings show as text. If their browser cannot open the path (a
+  snap or a Flatpak), they copy the page where it can. Paste no HTML or Mermaid, and start no browser unless they ask.
+  Once they have a page open, write it again after a change of the spec and tell them to reload it.
 
 ## At the start of a session
 
