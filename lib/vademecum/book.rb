@@ -678,9 +678,10 @@ module Vademecum
       end
 
       # How such a list is written when one or the other is meant: a line of the same word for each, each with one of
-      # them. Under unless: two lines would each let in what the other keeps out, so there only the header of an action
-      # has a way, as its never lines stand for all that by: names. A step has none: it is taken in one situation. Nor
-      # is there one where the lines would have to part more than one such list: then each pair needs a line.
+      # them. Under unless: two lines would each let in what the other keeps out, so the header of an action takes never
+      # lines, which stand for all that by: names, and any other line says what is left (remaining). A step has none: it is
+      # taken in one situation. Nor is there one where the lines would have to part more than one such list: then each
+      # pair needs a line.
       def one_or_other(line, option, entity)
         return if parted(line, line.word == :action ? [option] : %i[if unless], entity).size > 1
 
@@ -688,9 +689,32 @@ module Vademecum
                in [:action, :if] then "allow for each in the block, in place of by:"
                in [:action, :unless] then "never if: for each in the block"
                in [:allow | :never | :effect | :starts_as => word, :if] then "#{word} for each"
+               in [:allow | :never | :effect | :starts_as => word, :unless]
+                 left = remaining(line, entity) or return
+                 "#{word} with if: in place of unless: #{left}"
                else return
                end
         "; if one of them is enough, write one #{said}"
+      end
+
+      # What a thing may be when it is none of those under unless:, one line for each, or nil. It is always of one of
+      # its kinds, in one state of its life and has one value of a feature, the first one from the start. Not where the
+      # list holds something else, which holds together with them, where if: names one of them already, or where the
+      # line says what a new thing starts as.
+      def remaining(line, entity)
+        given = Vademecum.list(line.opts[:unless])
+        list, them = pairs(line, :unless, entity).first
+        return if them.nil? || them.size < given.size || families(entity, Vademecum.list(line.opts[:if])).key?(list)
+        return if (line.word == :allow && crud_of(line.within) == :creates) ||
+          (line.word == :starts_as && listed(list).include?(line.name))
+
+        left = listed(list) - given
+        what = { kind: "kind", state: "state", value: "value" }.fetch(them.first.sort)
+        of   = " of :#{list.name}" if what == "value"
+        return if left.empty?
+
+        "#{left.one? ? "for the other #{what}" : "for each of the other #{what}s"}#{of}: " \
+          "#{together(left.map { ":#{it}" })}"
       end
 
       # The lists of conditions under these options that only a line for each can part.

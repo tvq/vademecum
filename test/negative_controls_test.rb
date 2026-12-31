@@ -1251,13 +1251,14 @@ class NegativeControlsTest < Minitest::Test
              "if: :open, unless: :big", "if: :open, unless: { sale: :open }", "if: :open, unless: { box: :open }",
              "if: [:late, :full]"]
     # What to write for one or the other, by the statement and its option; none where no such way is.
-    enough = "; if one of them is enough, write one "
+    enough, left = "; if one of them is enough, write one ", "with if: in place of unless: for the other state: :gone"
     lines = { 'action :x, "x", on: :box, by: :clerk, %s' =>
                 [20, { "if" => "#{enough}allow for each in the block, in place of by:",
                        "unless" => "#{enough}never if: for each in the block" }],
-              "action :x, \"x\", on: :box do\n  allow :clerk, %s\nend" => [21, { "if" => "#{enough}allow for each" }],
-              "action :x, \"x\", on: :box, by: :clerk do\n  never %s\nend" => [21, { "if" => "#{enough}never for each" }],
-              "action :x, \"x\", on: :box, by: :clerk do\n  effect \"y\", %s\nend" => [21, { "if" => "#{enough}effect for each" }] }
+              "action :x, \"x\", on: :box do\n  allow :clerk, %s\nend" => [21, { "if" => "#{enough}allow for each", "unless" => "#{enough}allow #{left}" }],
+              "action :x, \"x\", on: :box, by: :clerk do\n  never %s\nend" => [21, { "if" => "#{enough}never for each", "unless" => "#{enough}never #{left}" }],
+              "action :x, \"x\", on: :box, by: :clerk do\n  effect \"y\", %s\nend" =>
+                [21, { "if" => "#{enough}effect for each", "unless" => "#{enough}effect #{left}" }] }
     lines.each do |statement, (at, advice)|
       never.each do |held, said|
         more = advice[held[/\A\w+/]] if said.include?("at once")
@@ -1269,7 +1270,7 @@ class NegativeControlsTest < Minitest::Test
     assert_equal ["s.rb:22: #{never["if: [:open, :shut]"]}"], mistakes(SHOP + box + step)
     start = box.sub("  flag :late", "  starts_as :gilt, if: [:open, :shut]\n  flag :late")
     assert_equal ["s.rb:16: #{never["if: [:open, :shut]"]}#{enough}starts_as for each"], mistakes(SHOP + start)
-    assert_equal ["s.rb:16: #{never["unless: [:open, :shut]"]}"], mistakes(SHOP + start.sub("if:", "unless:"))
+    assert_equal ["s.rb:16: #{never["unless: [:open, :shut]"]}#{enough}starts_as #{left}"], mistakes(SHOP + start.sub("if:", "unless:"))
     # The line that lists the values is itself refused: nobody can tell which of them go together.
     broken = "define :jar, \"a jar\" do\n  states :look, 5, :plain, :gilt\nend\naction :x, \"x\", on: :jar, by: :clerk, if: [:look, :plain]\n"
     assert_equal 1, mistakes(SHOP + broken).size
@@ -1312,7 +1313,10 @@ class NegativeControlsTest < Minitest::Test
     assert_includes words, "| All the conditions at once. `unless:` means “except when”. Two states, two kinds or two " \
                            "values of one feature of one thing can never hold at once, so such a list of them is " \
                            "refused; under `if:`, one or the other is written as one line for each (`allow`, `never`, " \
-                           "`effect`, `starts_as`), and for another thing as `{ customer: [:new, :active] }`. |"
+                           "`effect`, `starts_as`), and for another thing as `{ customer: [:new, :active] }`. Under " \
+                           "`unless:`, one or the other is written with `if:`, as one line for each of the other " \
+                           "states, kinds or values; in the header of an action, as one `never if: …` for each of the " \
+                           "two in its block. |"
 
     # Another thing, on every statement and under both options: a list in braces is one of them.
     ["#{head}, %s", "action :x, \"x\", on: :box #{format(block, "allow :clerk, %s")}", "#{head} #{format(block, "never %s")}",
@@ -1371,6 +1375,53 @@ class NegativeControlsTest < Minitest::Test
                  "  allow :clerk, if: [:closed, { inv: [:draft, :paid] }]\nend\n")
     assert_equal ["{inv: [:draft, :paid]}", "{cust: [:new, :gone]}"],
                  told.(allow.(:note, "if: [{ inv: :draft }, { inv: :paid }, { cust: :new }, { cust: :gone }]"))
+  end
+
+  # Under unless: outside the header, one or the other is said by what is left: a thing is always in one state of its
+  # life, of one kind and has one value of each feature. The advice is done to the letter and the answer says it.
+  def test_what_is_advised_under_unless_says_one_or_the_other
+    box = "define :box, \"a box\" do\n  states :shut, :open, :gone, :lost\n  states :look, \"its look\", :plain, :gilt, :worn\n" \
+          "  kinds :small, :big, :flat\n%send\n"
+    day = "scenario :day, :clerk, \"a day\" do\n  step :clerk, :x\nend\n"
+    act = ->(line, crud = "on", by = ", by: :clerk") { "action :x, \"x\", #{crud}: :box#{by} do\n#{line}end\n" }
+    allow = ->(line, crud = "on") { act.(line, crud, "") }
+    told = ->(text, starts = "") { mistakes("#{SHOP}#{format(box, starts)}#{text}#{day}").map { it[/; if one of them is enough, write (.*)\z/, 1] } }
+    book = lambda do |text, starts = ""|
+      Dir.mktmpdir("vademecum-advice") do |dir|
+        Vademecum.load(File.join(dir, "s.rb").tap { File.write(it, SHOP + format(box, starts) + text + day) })
+      end
+    end
+    said = ->(of) { "#{of.who(:x)}\n#{of.scenario(:day)}\n#{of.about(:box)}" }
+    states = "with if: in place of unless: for each of the other states: :gone and :lost"
+
+    assert_equal ["one allow #{states}"], told.(allow.("  allow :clerk, unless: [:shut, :open]\n"))
+    right = said.(book.(allow.("  allow :clerk, if: :gone\n  allow :clerk, if: :lost\n")))
+    [/^  :clerk  if :box is :gone /, /^  :clerk  if :box is :lost /].each { assert_match it, right }
+
+    assert_equal ["one never #{states}"], told.(act.("  never unless: [:shut, :open]\n"))
+    right = said.(book.(act.("  never if: :gone\n  never if: :lost\n")))
+    [/^  never  if :box is :gone /, /^  never  if :box is :lost /].each { assert_match it, right }
+
+    assert_equal ["one effect #{states}"], told.(act.("  effect \"y\", unless: [:shut, :open]\n"))
+    right = said.(book.(act.("  effect \"y\", if: :gone\n  effect \"y\", if: :lost\n")))
+    [/then: y \(if :box is :gone\)/, /then: y \(if :box is :lost\)/].each { assert_match it, right }
+
+    plain = act.("")
+    assert_equal ["one starts_as #{states}"], told.(plain, "  starts_as :gilt, unless: [:shut, :open]\n")
+    right = said.(book.(plain, "  starts_as :gilt, if: :gone\n  starts_as :gilt, if: :lost\n"))
+    assert_match(/^Starts as: .*:gilt \(if :box is :gone\); :gilt \(if :box is :lost\)/, right)
+
+    assert_equal ["one allow with if: in place of unless: for the other kind: :flat"], told.(allow.("  allow :clerk, unless: [:small, :big]\n"))
+    assert_equal ["one never with if: in place of unless: for the other value of :look: :worn"], told.(act.("  never unless: [:gilt, :plain]\n"))
+
+    # No such way: nothing is left; something else in the list holds together with it; if: names one of the same; or
+    # the action creates the thing, of which if: would say that it may start so.
+    [allow.("  allow :clerk, unless: [:small, :big, :flat]\n"), allow.("  allow :clerk, unless: [:shut, :open, \"x\"]\n"),
+     allow.("  allow :clerk, if: :gone, unless: [:shut, :open]\n"),
+     allow.("  allow :clerk, unless: [:shut, :open]\n", "creates")].each { |text| assert_equal [nil], told.(text), text }
+    assert_equal [nil], told.(plain, "  starts_as :gilt, unless: [:plain, :worn]\n"), "nor of what it starts as itself"
+    assert_equal ["one never #{states}"], told.(act.("  never if: [\"x\", :small], unless: [:shut, :open]\n"))
+    assert loads("#{SHOP}#{format(box, "")}#{act.("  never if: [\"x\", :small, :gone]\n  never if: [\"x\", :small, :lost]\n")}")
   end
 
   # What if: takes is said whole, in the message and in the vocabulary.

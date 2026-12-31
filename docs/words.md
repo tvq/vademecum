@@ -149,7 +149,7 @@ Units of a limit: `seconds`, `minutes`, `hours`, `days`, `characters`, `kilobyte
 | `if: { user: :active }` | Another thing is in this state, of this kind, has this value of a feature or this flag. |
 | `if: { customer: [:new, :active] }` | Another thing is in one of these states, of one of these kinds or has one of these flags. |
 | `if: "sentence"` | A condition that cannot be named with one word. |
-| `if: [:a, "sentence"]`, `unless: …` | All the conditions at once. `unless:` means “except when”. Two states, two kinds or two values of one feature of one thing can never hold at once, so such a list of them is refused; under `if:`, one or the other is written as one line for each (`allow`, `never`, `effect`, `starts_as`), and for another thing as `{ customer: [:new, :active] }`. |
+| `if: [:a, "sentence"]`, `unless: …` | All the conditions at once. `unless:` means “except when”. Two states, two kinds or two values of one feature of one thing can never hold at once, so such a list of them is refused; under `if:`, one or the other is written as one line for each (`allow`, `never`, `effect`, `starts_as`), and for another thing as `{ customer: [:new, :active] }`. Under `unless:`, one or the other is written with `if:`, as one line for each of the other states, kinds or values; in the header of an action, as one `never if: …` for each of the two in its block. |
 | `via: :bank` | It happens through this outside service. One name: with two services, one effect for each. |
 | `only: [...]` | With `effect`: only these values can be chosen. |
 | `also_outside: true` | With `by:` and `allow`: also somebody who does not belong to the place. |
