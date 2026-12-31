@@ -55,13 +55,15 @@ that nobody touched. [Comparing two documents](#comparing-two-documents) lists w
 ### Conditions
 
 `if` and `unless` are lists of terms; all the terms of a list count together, as they do in the spec. `[]` means that
-no condition is written. A term has one of three forms:
+no condition is written. A term has one of these forms:
 
 - `{"name": "issued", "sort": "state", "entity": "invoice"}`: a name. `name` is written, `sort` and `entity` are
   computed.
 - `{"text": "the till is open"}`: a sentence.
 - `{"entity": "user", "values": [{"name": "active", "sort": "state"}]}`: another thing that has one of these `values`.
   `if: { user: :active, room: :open }` gives two terms. Here `entity` is written and only `sort` is computed.
+- `{"value": 5}`: anything else, as a [free value](#free-values). It is no condition, and only a step outside the system
+  can hold one, since the tool does not check what such a step is taken for.
 
 `sort` says what the name is:
 
@@ -74,6 +76,7 @@ no condition is written. A term has one of three forms:
 | `role` | a role of the actor the action is about | that actor |
 | `setting` | a setting | `null` |
 | `fixed` | a word of the vocabulary, `creator` or `own` | `null` |
+| `null` | a name that the spec does not introduce, in a step outside the system | `null` |
 
 ### Free values
 
@@ -84,6 +87,8 @@ an object with one key:
 - `{"rational": [23, 100]}`: the exact number `0.23r`, as numerator and denominator.
 - `{"name": "days"}`: a symbol.
 - `{"ruby": "1..2"}`: anything else, as Ruby shows it.
+- `{"ruby": "[...]"}` in place of a list, `{"ruby": "{...}"}` in place of a hash: it is cut there, because it stands
+  inside itself or inside 20 others.
 
 ## Positions
 

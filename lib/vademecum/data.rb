@@ -4,58 +4,82 @@ module Vademecum
   # What a spec says in values that JSON has: a name as a string, a sentence as it is written, and anything else as an
   # object that says what it is. Each is mapped here by hand: JSON would write whatever it does not know as its to_s.
   module Plain
-    # Text as UTF-8, which JSON is: a byte that is none, or a letter that has none, becomes U+FFFD. A string of bytes
-    # is read as UTF-8.
+    # How many lists or hashes stand in one another in a value that is written out. What is deeper is cut, so that
+    # a document stays within the 100 levels that readers of JSON commonly take.
+    DEPTH = 20
+
+    # Text as UTF-8, which JSON is: a byte that is none, or a letter that has none, becomes U+FFFD. A string of bytes,
+    # or in an encoding that Ruby does not translate, is read as UTF-8.
     def self.text(string)
       return if string.nil?
 
       utf8 = Encoding::UTF_8
-      read = if string.encoding == Encoding::BINARY then string.dup.force_encoding(utf8)
-             else string.encode(utf8, invalid: :replace, undef: :replace)
-             end
-      read.scrub
+      read = begin
+        string.encode(utf8, invalid: :replace, undef: :replace) unless string.encoding == Encoding::BINARY
+      rescue EncodingError
+        nil
+      end
+      (read || string.dup.force_encoding(utf8)).scrub
     end
 
-    def self.name(value)  = text(value&.to_s)
+    # What Ruby itself shows for something that is no text: what the block returns. An object may refuse, and a list may
+    # be too deep for Ruby; then only what it is.
+    def self.shown(given)
+      text(yield.to_s)
+    rescue StandardError, SystemStackError
+      "#<#{Kernel.instance_method(:class).bind_call(given)}>"
+    end
+
+    def self.name(value)
+      case value
+      when nil, Symbol, String then text(value&.to_s)
+      else shown(value) { value.to_s }
+      end
+    end
     def self.names(value) = Vademecum.list(value).map { name(it) }
 
     # The conditions under if: or unless:, one term each; all of them hold at once, also those of one { … }. The block
-    # says what a name is, { sort:, entity: }, given the name and, inside { … }, whose it is.
+    # says what a name is, { sort:, entity: }, given the name and, inside { … }, whose it is. Anything else, which only
+    # a step outside the system may say, is a free value.
     def self.terms(value)
       Vademecum.list(value).flat_map do |condition|
         case condition
         when Symbol then [{ name: name(condition), **yield(condition, nil) }]
-        when Hash
+        when String then [{ text: text(condition) }]
+        when ->(given) { given.is_a?(Hash) && given.all? { |of, is| [of, *Vademecum.list(is)].all?(Symbol) } }
           condition.map do |other, is|
             { entity: name(other), values: Vademecum.list(is).map { { name: name(it), sort: yield(it, other)[:sort] } } }
           end
-        else [{ text: text(condition) }]
+        else [{ value: value(condition) }]
         end
       end
     end
 
-    # A value the spec is free to choose: an amount, a default, an input of an example.
-    def self.value(given)
+    # A value the spec is free to choose: an amount, a default, an input of an example. around are the lists and hashes
+    # it stands in: one that stands in itself, or too deep, is shown as Ruby shows a list within itself.
+    def self.value(given, around = [])
       case given
       when nil, true, false, Integer then given
       when String   then text(given)
       when Float    then given.finite? ? given : { ruby: given.inspect }   # JSON has no infinity
       when Rational then { rational: [given.numerator, given.denominator] }
       when Symbol   then { name: name(given) }
-      when Array    then given.map { value(it) }
-      when Hash     then given.to_h { |key, held| [name(key), value(held)] }
-      else { ruby: text(given.inspect) }
+      when Array, Hash
+        if around.size == DEPTH || around.any? { it.equal?(given) } then { ruby: given.is_a?(Hash) ? "{...}" : "[...]" }
+        elsif given.is_a?(Hash) then given.to_h { |key, held| [name(key), value(held, [*around, given])] }
+        else given.map { value(it, [*around, given]) }
+        end
+      else { ruby: shown(given) { given.inspect } }
       end
     end
   end
 
   class Book
     # The whole spec as one JSON document, for other programs to read. json is required here, where it is used, so that
-    # no other answer waits for it. A value of the spec may be a list as deep as it likes. found is
-    # what a walk over the project's tests found (Tests.walk).
+    # no other answer waits for it. found is what a walk over the project's tests found (Tests.walk).
     def data(found = Tests.none)
       require "json"
-      JSON.pretty_generate(Records.new(self, found).to_h, max_nesting: 0)
+      JSON.pretty_generate(Records.new(self, found).to_h)
     end
   end
 
@@ -245,7 +269,7 @@ module Vademecum
       end
 
       def rule(line)
-        named(line, source: (Plain.text(@book.source(line)) if line.opts[:source]),
+        named(line, source: (Plain.shown(line.opts[:source]) { @book.source(line) } if line.opts[:source]),
                     formulas: inner(line, :formula).map { record(it, text: Plain.text(it.code).strip) },
                     examples: inner(line, :example).map { example(it) })
       end
