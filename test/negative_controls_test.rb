@@ -394,6 +394,9 @@ class NegativeControlsTest < Minitest::Test
      "formula ->(net:, rate:, **) { (net * rate).round(2) }\n  example net: 100r, rate: 0.23r, gives: 23r, becuase: \"so\"",
      ["example does not take becuase:. Did you mean because:? It takes: gives:, because:, about:, and inputs, but " \
       "none of this name, so that a misspelt reason never becomes an input"], 66],
+    ["formula a second time", :accounting, "accounting.rb", "  example net: 100r,",
+     "  formula ->(net:, rate:) { net * rate }\n  example net: 100r,",
+     ["formula stands once in a rule (accounting.rb:65); a second way to calculate is another rule"]],
     ["formula that is not a formula", :accounting, "accounting.rb", "formula ->(net:, rate:) { (net * rate).round(2) }",
      "formula \"net * rate\"", ["formula takes a formula written as code"]],
     ["example the formula cannot calculate", :accounting, "accounting.rb", "example net: 0.99r, rate: 0.23r,",
@@ -704,6 +707,14 @@ class NegativeControlsTest < Minitest::Test
     assert_equal ["s.rb:13: example does not take abuot:. Did you mean about:? It takes: gives:, because:, about:, and " \
                   "inputs, but none of this name, so that a misspelt reason never becomes an input"],
                  mistakes(%(#{SHOP}rule :x, "x" do\n  formula ->(**all) { all.size }\n  example abuot: 1, gives: 1\nend\n))
+  end
+
+  # Two formulas in one rule: which of them an example is of, nobody can tell, so only the second one is said.
+  def test_a_second_formula_is_the_only_mistake_said
+    more = %(rule :x, "x" do\n  formula ->(a:) { a }\n  formula ->(a:) { 2 * a }\n  example a: 1, gives: 2\nend\n)
+    assert_equal ["s.rb:13: formula stands once in a rule (s.rb:12); a second way to calculate is another rule"],
+                 mistakes(SHOP + more)
+    assert loads(SHOP + more.sub("  formula ->(a:) { a }\n", ""))
   end
 
   # A value under if: or unless: that is none of the forms of the vocabulary would be taken for a condition whose names

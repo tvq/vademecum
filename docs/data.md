@@ -274,7 +274,7 @@ A record of `steps`:
 | Key | Meaning | From |
 |---|---|---|
 | `source` | In a rule: where it comes from, or `null`. | written |
-| `formulas` | In a rule: the formulas. `text` is the source code, whole lines, also when it takes several. | written |
+| `formulas` | In a rule: its formula, in a list of one; `[]` without one. `text` is the source code, whole lines, also when it takes several. | written |
 | `examples` | In a rule: the examples. | written |
 | `inputs` | In an example: an object with the inputs by name, each a free value. The object itself is a record, not a tag. | written |
 | `gives` | In an example: the result, a free value. | written |

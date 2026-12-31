@@ -728,6 +728,10 @@ module Vademecum
         code = line.args.first
         return ["#{line.at}: formula takes a formula written as code: ->(a:, b:) { … }"] unless code.is_a?(Proc)
 
+        first = inner(line.within, :formula).first
+        return ["#{line.at}: formula stands once in a rule (#{first.at}); a second way to calculate is another rule"] unless
+          first.equal?(line)
+
         inputs = code.parameters.filter_map { |kind, name| name if %i[key keyreq].include?(kind) }
         (inputs & [:gives, *REASONS]).map do
           "#{line.at}: formula: #{it}: cannot be an input: on an example #{it}: is " \
@@ -738,8 +742,9 @@ module Vademecum
       # An example that disagrees with its rule's formula, or that the formula cannot take.
       def wrong(example)
         rule    = example.within
-        line    = inner(rule, :formula).first or return ["#{example.at}: example without formula"]
-        return [] if formula(line).any?   # said at the line of the formula
+        line, *more = inner(rule, :formula)
+        return ["#{example.at}: example without formula"] if line.nil?
+        return [] if more.any? || formula(line).any?   # said at the line of the formula
 
         return ["#{example.at}: example needs gives:"] unless example.opts.key?(:gives)
 
