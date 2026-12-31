@@ -213,7 +213,7 @@ module Vademecum
     end
 
     def check!
-      problems = (twice + said.flat_map { check(it) }).uniq
+      problems = (twice + circles + said.flat_map { check(it) }).uniq
       raise Error, problems.join("\n") if problems.any?
 
       self
@@ -263,6 +263,35 @@ module Vademecum
           all.drop(1).map do
             "#{it.at}: #{it.word == :kinds ? "kinds" : "states (the life of the entity)"} stands once in an entity"
           end
+        end
+      end
+
+      # in: of the places and things, or is: of the roles, that leads back to where it starts: one error for a circle, at
+      # the first of its lines. What is in itself, or itself, is said at its own line.
+      def circles
+        { in: lines(:place, :define), is: lines(:role).select { role(it).empty? } }.flat_map do |option, lines|
+          rings(option, lines).map do |ring|
+            links = ring.map { ":#{it.name} #{option}: :#{it.opts[option]} (#{it.at})" }
+            "#{ring.first.at}: #{option}: goes round in a circle: #{links.join(", ")}"
+          end
+        end
+      end
+
+      # The circles that an option makes among lines, each its lines from the first one on, in the order in which one
+      # leads to the next. Every line is walked through once. A name introduced twice leads nowhere.
+      def rings(option, lines)
+        named, walked = lines.reject { twice?(it.name) }.to_h { [it.name, it] }, {}
+        named.each_value.filter_map do |start|
+          way, line = [], start
+          while line && !walked.key?(line.name)
+            walked[line.name] = start
+            way << line
+            line = named[line.opts[option]]
+          end
+          next unless line && walked[line.name].equal?(start)
+
+          ring = way.drop(way.index(line))
+          ring.rotate(ring.index(ring.min_by { said.index(it) })) if ring.size > 1
         end
       end
 
@@ -423,8 +452,8 @@ module Vademecum
       # Is that so of the thing, or of what it lives in? Then nobody can tell which place it is in, so a check that asks
       # for it says nothing. A place is its own.
       def adrift?(thing, seen = [])
-        return false if sort(thing) == :place || seen.include?(thing)
-        return true if twice?(thing) || homeless?(thing)
+        return false if sort(thing) == :place
+        return true if twice?(thing) || homeless?(thing) || seen.include?(thing)   # the last: a circle
 
         up = intro(thing)&.opts&.dig(:in)
         !up.nil? && adrift?(up, [*seen, thing])
@@ -653,7 +682,8 @@ module Vademecum
 
       def settled?(who)
         chain = lineage(who)
-        chain.none? { twice?(it) } && chain.filter_map { intro(it) }.all? { it.word != :role || role(it).empty? }
+        roles = chain.filter_map { intro(it) }.select { it.word == :role }
+        chain.none? { twice?(it) } && roles.all? { role(it).empty? } && !roles.last&.opts&.key?(:is)   # the last: a circle
       end
 
       # A step takes three forms, and anything else would be dropped without a word. What is missing, and who takes it,

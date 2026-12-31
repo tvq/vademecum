@@ -364,6 +364,12 @@ class NegativeControlsTest < Minitest::Test
      "by: :accountant, if: [:issued].tap { it << it }", ["if: holds a list that holds itself, so it has no end"]],
     ["in: at itself", :campfire, "conversation.rb", "or an emoji\", in: :message", "or an emoji\", in: :boost",
      [":boost does not live in itself (in:)"]],
+    ["in: a circle", :accounting, "accounting.rb", "define :customer, \"a customer: a company or a person that one " \
+     "sells to\", in: :company", "define :card, \"a card\", in: :customer\ndefine :customer, \"a customer\", in: :card",
+     ["in: goes round in a circle: :card in: :customer (accounting.rb:26), :customer in: :card (accounting.rb:27)"]],
+    ["role is: a circle", :campfire, "main.rb", "is: :member",
+     "is: :keeper\n  role :keeper, \"keeps the keys\", is: :administrator",
+     ["is: goes round in a circle: :administrator is: :keeper (main.rb:17), :keeper is: :administrator (main.rb:18)"]],
     ["formula outside a rule", :accounting, "accounting.rb", "question \"May", "formula ->(a:) { a }\nquestion \"May",
      ["formula does not stand at the top level"]],
     ["example that disagrees with the formula", :accounting, "accounting.rb", "gives: 23r", "gives: 24r",
@@ -841,6 +847,28 @@ class NegativeControlsTest < Minitest::Test
     refused.(%(define :guest, "a guest book"\nactor :guest, "a guest"\n) +
              %(action :look, "to look", reads: :sale, by: :guest\nscenario :x, :guest, "x" do\n  step :guest, :look\nend),
              [2, ":guest was already introduced at s.rb:11"])
+  end
+
+  # A thing that lives in what lives in it lives nowhere, and a role that is what is it adds nothing: one error for the
+  # whole circle, at its first line, and nothing said of the statements that lead into it.
+  def test_a_circle_is_one_mistake_that_names_its_lines
+    circle = ->(*them, option) { "#{option}: goes round in a circle: #{them.map { |a, b, at| ":#{a} #{option}: :#{b} (s.rb:#{at})" }.join(", ")}" }
+    lead = %(define :lid, "a lid", in: :a\naction :lift, "to lift", on: :lid, by: :clerk, also_outside: true\n)
+    assert_equal ["s.rb:13: #{circle.([:a, :b, 13], [:b, :c, 14], [:c, :a, 15], "in")}"],
+                 mistakes(%(#{SHOP}#{lead}define :a, "a", in: :b\ndefine :b, "b", in: :c\ndefine :c, "c", in: :a\n))
+    assert_equal ["s.rb:11: #{circle.([:hall, :box, 11], [:box, :hall, 14], "in")}"],
+                 mistakes(%(#{SHOP}place :hall, "h", in: :box do\n  accessed_by :clerk\nend\ndefine :box, "b", in: :hall\n))
+    assert_equal ["s.rb:11: :a does not live in itself (in:)"], mistakes(%(#{SHOP}define :a, "a", in: :a\n))
+    two = %(define :a, "a", in: :b\ndefine :b, "b", in: :a\ndefine :c, "c", in: :d\ndefine :d, "d", in: :c\n)
+    assert_equal ["s.rb:11: #{circle.([:a, :b, 11], [:b, :a, 12], "in")}", "s.rb:13: #{circle.([:c, :d, 13], [:d, :c, 14], "in")}"],
+                 mistakes(SHOP + two)
+
+    host = %(actor :host, "a host" do\n  role :lead, "leads", is: :deputy\n  role :deputy, "helps", is: :lead\n) +
+           %(  role :temp, "for a day", is: :lead\n  role :own_way, "alone"\nend\n) +
+           %(action :look, "to look", reads: :sale, by: :own_way\nscenario :x, :host, "x" do\n  step :temp, :look\nend\n)
+    assert_equal ["s.rb:12: #{circle.([:lead, :deputy, 12], [:deputy, :lead, 13], "is")}"], mistakes(SHOP + host)
+    assert_equal ["s.rb:12: :x is not another role of the actor :host."],
+                 mistakes(%(#{SHOP}actor :host, "a host" do\n  role :x, "x", is: :x\nend\n))
   end
 
   # An option given as nil, an empty list or an empty { … } would read as one that is left out. A free value may be any.
