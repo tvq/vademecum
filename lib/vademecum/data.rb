@@ -283,7 +283,8 @@ module Vademecum
       end
 
       def example(line)
-        record(line, inputs: line.opts.except(:gives, :because, :about).to_h { |key, given| [Plain.name(key), Plain.value(given)] },
+        given = line.opts.except(:gives, :because, :about)
+        record(line, inputs: given.to_h { |name, value| [Plain.name(name), Plain.value(value)] },
                      gives: Plain.value(line.opts[:gives]))
       end
 

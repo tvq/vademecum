@@ -246,7 +246,8 @@ class DataTest < Minitest::Test
       end
     SPEC
     assert_equal [[], []], steps.first.values_at("allow", "never")
-    assert_equal [[["junior"], [term("open", "state", "sale")], nil], [["senior"], [term("open", "state", "sale")], "somebody must"]],
+    assert_equal [[["junior"], [term("open", "state", "sale")], nil],
+                  [["senior"], [term("open", "state", "sale")], "somebody must"]],
                  steps.last["allow"].map { it.values_at("who", "if", "because") }
     assert_equal [[{ "text" => "the shop burns" }]], steps.last["never"].map { it["if"] }
   end
@@ -571,6 +572,55 @@ class DataTest < Minitest::Test
   end
 
   # What `about` says after "Starts as", "These live in it or are its" and "These point at it".
+  # By hand, not against the prose, which takes them from the same place: the area of the story, then those of its
+  # scenarios, then those of the actions of their steps.
+  def test_the_areas_of_a_story_are_its_own_its_scenarios_and_those_of_its_steps
+    data = read(BOOKS[:campfire])
+    { "ask_bot" => %w[bots conversation], "read_conversation" => %w[conversation rooms],
+      "talk_from_profile" => %w[rooms identity] }.each do |name, areas|
+      assert_equal areas, named(data["scenarios"], name)["areas"], name
+    end
+    { "from_install_to_first_chat" => %w[setup conversation identity],
+      "an_ordinary_day" => %w[identity conversation notifications rooms search] }.each do |name, areas|
+      assert_equal areas, named(data["journeys"], name)["areas"], name
+    end
+    assert_empty read(BOOKS[:accounting])["scenarios"].flat_map { it["areas"] }
+  end
+
+  # The order of the spec, and what a line says besides if:, each by hand.
+  def test_rules_nevers_and_what_only_unless_or_an_effect_says_are_there_in_order
+    data = shop(<<~'SPEC')
+      define :sale, "what somebody bought", in: :till do
+        states :open, :closed
+        starts_as :closed, unless: "it is noon"
+      end
+      action :sell, "to sell", creates: :sale, by: :junior, also_outside: true
+      action :close, "to close a sale", changes: :sale, by: :clerk do
+        never if: "it rains", unless: "there is a roof"
+        never unless: :open
+        never if: "it snows"
+        effect "the sale is closed", changes: :sale, to: :closed
+      end
+      scenario :serve, :clerk, "to serve somebody" do
+        step :clerk, :close
+      end
+      rule :first, "the first rule", about: :sale
+      rule :second, "the second rule", about: :sale
+      limit :third, "sales in a day", 9, :requests, about: :sale
+    SPEC
+    sell, close = data["actions"]
+    never = [[[{ "text" => "it rains" }], [{ "text" => "there is a roof" }]], [[], [term("open", "state", "sale")]],
+             [[{ "text" => "it snows" }], []]]
+    step = data["scenarios"].first["steps"].first
+    assert_equal [never, never], [close, step].map { |held| held["never"].map { it.values_at("if", "unless") } }
+    assert_equal [["closed"], ["closed"]], [close, step].map { it["effects"].first["to"] }
+    assert_equal [true, true], [sell["also_outside"], sell["allow"].first["also_outside"]]
+    assert_equal [["closed", [], [{ "text" => "it is noon" }]]],
+                 named(data["entities"], "sale")["starts_as"].map { it.values_at("value", "if", "unless") }
+    assert_equal %w[first second], data["rules"].map { it["name"] }
+    assert_equal %w[first second third], data["scenarios"].first["along"]["rules"]
+  end
+
   def test_what_an_action_creates_it_as_what_it_holds_and_what_points_at_it
     book = load(<<~'SPEC')
       define :sale, "what somebody bought", in: :till, of: :clerk do
@@ -657,21 +707,36 @@ class DataTest < Minitest::Test
     assert_equal [["till", ["Who may count it?"]]], door["found"].map { [it["name"], it["questions"].map { |q| q["text"] }] }
   end
 
-  # docs/data.md names every key the document has, and its tables no key that it does not have. The test files named
-  # here give the keys of covered that need a marker the spec does not know.
-  def test_the_guide_names_every_key
-    guide = File.read(File.join(ROOT, "docs", "data.md"), encoding: Encoding::UTF_8)
+  # docs/data.md, record by record: each kind of record has the keys that its own table or row names, no fewer and no
+  # more, so a new key is not taken for one that another record has. The test files named here give the keys of covered
+  # that need a marker the spec does not know.
+  def test_the_guide_names_the_keys_of_every_record
     scenarios, cases = [%i[open zzz fresh], ["pitch.chief.maybe.refused"]].map do |all|
       all.map { Vademecum::Tests::Marker.new(name: it, file: "test/a_test.rb", line: 1) }
     end
     found = Vademecum::Tests.away("./x", :below).with(scenarios:, cases:)
     every = in_a_directory("main.rb" => EVERY) { JSON.parse(Vademecum.load(it).data(found)) }
-    emitted = [every, *BOOKS.each_value.map { read(it) }].flat_map { keys(it) }.uniq
-    assert_empty emitted.reject { guide.include?("`#{it}`") || guide.include?("{\"#{it}\":") }, "keys the guide leaves out"
-    # A row that ends with where the value comes from: its first cell is one key, or several.
-    listed = guide.lines.grep(/\A\|.*\| (?:written|computed)[^|]*\|\n/).flat_map { it.split(" | ").first.scan(/`(\w+)`/).flatten }
-    assert_operator listed.size, :>=, 100
-    assert_empty listed.uniq - emitted, "keys the document does not have"
+    seen  = [every, *BOOKS.each_value.map { read(it) }].flat_map { records(it) }
+                                                       .group_by { |path, _| path.last(2).join("/") }
+    wrong = seen.filter_map do |path, all|
+      keys = all.flat_map(&:last).uniq
+      kept = all.map(&:last).reduce(:&)
+      said = in_the_guide(*path.split("/"))
+      next if said.nil? ? keys.empty? : (keys - said.all).empty? && (said.always - kept).empty?
+
+      "#{path}: the document has #{keys.sort}, the guide #{said&.all&.sort.inspect}"
+    end
+    assert_empty wrong
+    assert_operator seen.size, :>=, 60, seen.keys.inspect
+  end
+
+  # Every form of a condition that a document holds is one of those the guide shows.
+  def test_the_guide_shows_every_form_of_a_condition
+    forms = guide[/^### Conditions$(.*?)^`sort` says/m, 1].scan(/^- `(\{.*?\})`:/).flatten.map { JSON.parse(it) }
+    assert_equal [%w[name sort entity], %w[text], %w[entity values], %w[value]], forms.map(&:keys)
+    assert_equal %w[name sort], forms[2]["values"].first.keys
+    tags = guide[/^### Free values$(.*?)^## /m, 1].scan(/^- `(\{.*?\})`/).flatten.map { JSON.parse(it).keys }
+    assert_equal [%w[rational], %w[name], %w[hash], %w[ruby], %w[ruby]], tags
   end
 
   def test_names_are_a_list_of_strings
@@ -722,17 +787,16 @@ class DataTest < Minitest::Test
   # introduced is no role, and what is no condition at all is a free value.
   def test_a_step_outside_the_system_may_be_taken_for_anything
     given = { ":foo" => { "name" => "foo", "sort" => nil, "entity" => nil }, "5" => { "value" => 5 },
-              "nil.to_a << nil" => { "value" => nil }, "{ till: [:foo] }" => { "entity" => "till",
-                                                                               "values" => [{ "name" => "foo", "sort" => nil }] } }
+              "nil.to_a << nil" => { "value" => nil },
+              "{ till: [:foo] }" => { "entity" => "till", "values" => [{ "name" => "foo", "sort" => nil }] } }
     given.each do |written, term|
-      step = shop("scenario :idle, :clerk, \"to wait\" do\n  step :clerk, \"waits\", if: #{written}\nend\n")["scenarios"][0]["steps"][0]
-      assert_equal [term], step["if"], written
+      assert_equal [term], waits_if(written), written
     end
-    odd = shop("scenario :idle, :clerk, \"to wait\" do\n  step :clerk, \"waits\", if: [{ till: 5 }, [:a], \"it rains\"]\nend\n")
-    assert_equal [["value"], ["value"], ["text"]], odd["scenarios"][0]["steps"][0]["if"].map(&:keys)
+    assert_equal [["value"], ["value"], ["text"]], waits_if('[{ till: 5 }, [:a], "it rains"]').map(&:keys)
   end
 
-  # Whatever a spec that loads may say, the document is made and is JSON: a parser with the usual limit of depth reads it.
+  # Whatever a spec that loads may say, the document is made and is JSON: a parser with the usual limit of depth
+  # reads it.
   def test_no_value_of_a_spec_ends_the_document
     ['[].tap { it << it }', '{}.tap { it[:a] = it }', '4000.times.inject(1) { |all, _| [all] }',
      '4000.times.inject(1) { |all, _| { a: all } }', '"abc".dup.force_encoding("UTF-7")',
@@ -745,7 +809,8 @@ class DataTest < Minitest::Test
       assert JSON.parse(made)["settings"], written
     end
     Encoding.list.each { |encoding| assert_equal Encoding::UTF_8, Plain.text("abc".dup.force_encoding(encoding)).encoding }
-    assert_equal ["abc", "a\u{FFFD}"], ["abc", "a\xFF"].map { Plain.text(it.dup.force_encoding("UTF-7")) }
+    assert_equal ["abc", "a\u{FFFD}", "\u{FFFD}b"],
+                 [*["abc", "a\xFF"].map { it.dup.force_encoding("UTF-7") }, "\xFFb".b].map { Plain.text(it) }
   end
 
   # In a free value an object is always a tag: one key, which says what the value is.
@@ -759,7 +824,13 @@ class DataTest < Minitest::Test
     SPEC
     example = data["rules"].first["examples"].first
     assert_equal({ "of" => { "hash" => [[{ "name" => "name" }, "days"]] }, "at" => { "rational" => [1, 2] } }, example["inputs"])
-    tags = ->(value) { value.is_a?(Hash) ? [value.keys, *value.values.flat_map(&tags)] : (value.is_a?(Array) ? value.flat_map(&tags) : []) }
+    tags = lambda do |value|
+      case value
+      when Hash  then [value.keys, *value.values.flat_map(&tags)]
+      when Array then value.flat_map(&tags)
+      else []
+      end
+    end
     seen = [data["settings"].first["default"], *example["inputs"].values].flat_map(&tags)
     assert_equal [["hash"], ["name"], ["rational"], ["ruby"]], seen.uniq.sort
   end
@@ -770,7 +841,8 @@ class DataTest < Minitest::Test
     held  = Struct.new(:a)
     assert_equal({ ruby: "#<Object>" }, Plain.value(Object.new))
     assert_equal [{ ruby: "#<#<Class>>" }, { ruby: "#<struct a=#<Object>>" }], Plain.value([plain.new, held.new(Object.new)])
-    refute_match(/0x/, Plain.value([-> { 1 }, Class.new, 1.method(:+).unbind, Set[Object.new], Object.new.method(:inspect)]).to_s)
+    others = [-> { 1 }, Class.new, 1.method(:+).unbind, Set[Object.new], Object.new.method(:inspect)]
+    refute_match(/0x/, Plain.value(others).to_s)
     assert_equal({ ruby: "#<BasicObject>" }, Plain.value(BasicObject.new))
   end
 
@@ -783,7 +855,8 @@ class DataTest < Minitest::Test
     assert_equal [[1], [1]], Plain.value([twice, twice]), "the same list next to itself does not hold itself"
     deep = ->(levels) { levels.times.inject(1) { |all, _| [all] } }
     assert_equal deep.(Plain::DEPTH), Plain.value(deep.(Plain::DEPTH))
-    assert_equal (Plain::DEPTH - 1).times.inject([{ ruby: "[...]" }]) { |all, _| [all] }, Plain.value(deep.(Plain::DEPTH + 1))
+    cut = (Plain::DEPTH - 1).times.inject([{ ruby: "[...]" }]) { |all, _| [all] }
+    assert_equal cut, Plain.value(deep.(Plain::DEPTH + 1))
   end
 
   # Each against the statement that introduces the name.
@@ -820,7 +893,16 @@ class DataTest < Minitest::Test
   private
     def read(book) = JSON.parse(book.data)
     def named(records, name) = records.find { it["name"] == name }
-    def said_of(book, action) = book.who(action)[/^Who may:\n(.*?)^Nobody else/m, 1].scan(/^  :.*?  (\S.*?)   \(main/).flatten
+    # What `who` says after each name.
+    def said_of(book, action)
+      book.who(action)[/^Who may:\n(.*?)^Nobody else/m, 1].scan(/^  :.*?  (\S.*?)   \(main/).flatten
+    end
+
+    # The terms of a step outside the system that is taken for this.
+    def waits_if(written)
+      data = shop("scenario :idle, :clerk, \"to wait\" do\n  step :clerk, \"waits\", if: #{written}\nend\n")
+      data["scenarios"][0]["steps"][0]["if"]
+    end
     def syms(names) = names.map { ":#{it}" }.join(", ")
 
     def term(name, sort, entity = nil) = { "name" => name, "sort" => sort, "entity" => entity }
@@ -861,14 +943,117 @@ class DataTest < Minitest::Test
       end
     end
 
-    # Every key of a document but the names of the inputs of an example, which are the spec's own.
-    def keys(value)
+    # Every record of a document, as the keys that lead to it and its own keys. Conditions, free values and the inputs of
+    # an example have forms of their own.
+    def records(value, path = [])
       case value
-      when Hash  then value.keys + value.flat_map { |key, held| keys(key == "inputs" ? held.values : held) }
-      when Array then value.flat_map { keys(it) }
+      when Hash
+        inner = value.except("if", "unless", "inputs", "gives", "default", "amount", "because")
+        [[["document", *path], value.keys], *inner.flat_map { |key, held| records(held, [*path, key]) }]
+      when Array then value.flat_map { records(it, path) }
       else []
       end
     end
+
+    # What the guide says a record holds: all its keys, and those that are always there (a word may take no name or no
+    # sentence, and the guide says so once for all).
+    Told = Data.define(:all, :always)
+    def told(keys)      = Told.new(all: keys, always: keys)
+    def statement(keys) = Told.new(all: keys + table(COMMON).keys, always: keys + table(COMMON).keys - %w[name text])
+    COMMON = "What the record of a statement always holds"
+    BEING  = "What an actor, a place and a thing say of themselves"
+    WAITS  = "Status: what waits"
+
+    # The keys of the record under a key, given the key of the record around it.
+    def in_the_guide(around, key = nil)
+      case [around, key]
+      in ["document", nil]                                         then told(table("The document").keys)
+      in ["document", "product" | "areas" | "externals"]           then statement([])
+      in ["document", "actors"]                                    then statement(own("Actors") + own(BEING))
+      in ["document", "entities"]
+        statement(own("Entities: places and things") + own(BEING))
+      in ["document", "actions"]
+        statement(own("Actions and events") + own("An action"))
+      in ["document", "events"]                                    then statement(own("Actions and events"))
+      in ["document", "scenarios"]
+        statement(own("Scenarios and journeys", "scenario"))
+      in ["document", "journeys"]
+        statement(own("Scenarios and journeys", "journey"))
+      in ["document", "rules" | "limits" | "settings"]             then statement(own(RULES, key.chomp("s")))
+      in ["status", "assumed" | "questions"]
+        statement(own(RULES, "question") + %w[in_progress drafts])
+      in ["status", "in_progress"]                                 then told(row(WAITS, key))
+      in ["status", "drafts"]                                      then told(row(WAITS, "in_progress"))
+      in [_, "questions"]                                          then statement(own(RULES, "question"))
+      in [_, "formulas"]                                           then statement([])
+      in [_, "examples"]                                           then statement(own(RULES, "example"))
+      in ["limits", "per"]                                         then told(row(RULES, key))
+      in [_, "roles"]                                              then statement(own("Actors", "role"))
+      in [_, "accessed_by"]
+        statement(own("Entities: places and things", key))
+      in [_, "kinds"]                                              then told(row("Entities: places and things", key))
+      in [_, "links" | "transitions" | "allow" | "effects" | "steps"] then statement(own(key))
+      in [_, "never"]                                              then statement(row("An action", key))
+      in [_, "starts_as"]                                          then statement(row(BEING, key))
+      in [_, "features"]                                           then statement(own(BEING, "feature"))
+      in [_, "flags"]                                              then statement([])
+      in [_, "states" | "values" | "created_as" | "held" | "linked"] then told(row(BEING, key))
+      in [_, "touching"]                                           then told(row(BEING, key).first(5))
+      in ["touching", _]                                           then told(row(BEING, "touching").drop(5))
+      in ["transitions", "through"]                                then told(row("transitions", key))
+      in [_, "along"]                                              then told(row("Scenarios and journeys", key))
+      in ["document", "status"]                                    then told(table(WAITS).keys)
+      in ["document", "gaps"]                                      then told(%w[kind label found])
+      in [_, "found"]                                              then told(row("Gaps", key))
+      in ["document", "covered"]                                   then told(%w[looked read alone away passed scenarios
+                                                                               actions strangers nameless])
+      in ["covered", "strangers"]                                  then told(%w[scenarios cases])
+      in ["strangers", _]                                          then told(strangers_in_the_guide.fetch(key))
+      in [_, "at"]
+        told(JSON.parse(guide[/^`at` is `(.*?)`/, 1]).keys)
+      in ["covered" | "scenarios" | "actions" | "cases" | "strangers", _] then told(row(COVERED, key))
+      else nil
+      end
+    end
+    RULES   = "Rules, limits, settings and questions"
+    COVERED = "Covered: what the test files name"
+
+    def strangers_in_the_guide
+      table(COVERED)["strangers"].scan(/`(\w+)` \((.*?)\)/).to_h { |key, keys| [key, keys.scan(/\w+/)] }
+    end
+
+    # The keys of a table that stand in its record itself, or in the record of a kind: a row that starts with "In a …:"
+    # is of that kind alone, one that starts with none is of every kind the table is for.
+    def own(table, kind = nil)
+      rows = table(table).transform_values { it[/\AIn (.*?):/, 1] }
+      both = kind.nil? || %w[scenario journey].include?(kind)
+      rows.select { |_, of| of ? kind && of.match?(/\A(?:an? )?(?:line of `)?#{kind}\b/) : both }.keys
+    end
+
+    # The keys that the row of a key names: a record too small for a table of its own.
+    def row(table, key) = table(table).fetch(key)[/\A.*?\.(?= In a )|\A.*/].scan(/`(\w+)`/).flatten - [key, "null"]
+
+    # The tables of the guide whose rows end with where a value comes from, by the record that the line above names or
+    # else by the heading they stand under: each key with its meaning.
+    def table(name) = tables.fetch(name)
+    def tables
+      @tables ||= guide.split(/^\#{2,3} /).drop(1).flat_map do |section|
+        heading, *text = section.lines(chomp: true)
+        parts = text.chunk_while { |line, below| line.start_with?("|") == below.start_with?("|") }
+        parts.each_slice(2).filter_map do |above, rows|
+          next unless rows&.first&.end_with?("| From |")
+
+          named = above.join("\n").strip.split("\n\n").last.to_s
+          label = named[/\AA record of `(\w+)`/, 1] || named[/\A(An action) also holds/, 1] || heading
+          [label, rows.drop(2).flat_map { cells(it) }.to_h]
+        end
+      end.to_h
+    end
+    def cells(row)
+      keys, meaning, = row.delete_prefix("| ").split(" | ")
+      keys.scan(/`(\w+)`/).flatten.map { [it, meaning] }
+    end
+    def guide = @guide ||= File.read(File.join(ROOT, "docs", "data.md"), encoding: Encoding::UTF_8)
 
     # What in a document is neither a list, a record nor a value of JSON: it would be written as its to_s.
     def strangers(value)
