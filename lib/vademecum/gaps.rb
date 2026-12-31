@@ -82,10 +82,9 @@ module Vademecum
 
       def unreachable
         lines(:states).select { life?(it) }.flat_map do |line|
-          entity = line.within.name
-          reached = touching(:changes, entity).flat_map { Vademecum.list(it.opts[:to]) } + born(line.within)
-          (line.args - [initial(line)] - reached).map do |state|
-            gap(:unreachable, state, line, "no action, event or effect has to: :#{state} (a state of :#{entity})")
+          life_of(line.within)&.lost.to_a.map do |state|
+            gap(:unreachable, state, line, "no action, event or effect has to: :#{state} (a state of " \
+                                           ":#{line.within.name})")
           end
         end
       end
