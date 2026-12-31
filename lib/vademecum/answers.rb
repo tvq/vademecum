@@ -325,7 +325,7 @@ module Vademecum
         shown = lists.map { life?(it) ? ":#{initial(it)}" : ":#{initial(it)} (feature :#{it.name})" }
         said = ->(condition) { condition_text(condition, entity, entity.name) }
         other = inner(entity, :starts_as).reject { bare?(it) }.map do |line|
-          found = [*Vademecum.list(line.opts[:if]).map(&said), *except(Vademecum.list(line.opts[:unless]).map(&said))]
+          found = [*Vademecum.list(line.opts[:if]).map(&said), *except(line.opts[:unless], &said)]
           ":#{line.name} (#{found.join(", ")})"
         end
         made = created_as(entity).map { |value, maker| ":#{value} (:#{maker.name} may create it so)" }
@@ -363,7 +363,8 @@ module Vademecum
       def phrase(permit, doing)
         return "no conditions" if always?(permit, doing)
 
-        parts = permit.ifs.map { condition_text(it, doing) } + except(permit.unlesses.map { condition_text(it, doing) })
+        said  = ->(condition) { condition_text(condition, doing) }
+        parts = permit.ifs.map(&said) + except(permit.unlesses, &said)
         if (place = gate_of(permit, doing))
           parts << (permit.also_outside ? "also if they do not belong to :#{place}" :
                                           "only if they belong to :#{place}: #{door_text(place)}")
@@ -390,7 +391,21 @@ module Vademecum
           when :setting then "if the setting :#{condition} is on"
           else "if #{"the new " if crud_of(doing) == :creates}:#{thing} is :#{condition}"
           end
-        in Hash then "if #{condition.map { |other, is| ":#{other} is #{either(is)}" }.join(" and ")}"   # one condition
+        in Hash   # one condition
+          "if #{at_once(condition.map { |other, is| ":#{other} is #{either(is)}" }, choice?(condition))}"
+        end
+      end
+
+      # What holds at once, in words. Where there is a choice in it, a comma ends the choice before "and", so that it
+      # reads one way: ":order is :paid or :void, and :till is :open".
+      def at_once(said, choice) = said.join(choice ? ", and " : " and ")
+
+      # Does a condition, or one of a list of them, leave a choice: another thing in one of several states?
+      def choice?(condition)
+        case condition
+        in Hash  then condition.values.any? { Vademecum.list(it).size > 1 }
+        in Array then condition.any? { choice?(it) }
+        else false
         end
       end
 
@@ -487,15 +502,16 @@ module Vademecum
       end
 
       def when_text(effect, doing)
-        found = [*Vademecum.list(effect.opts[:if]).map { condition_text(it, doing) },
-                 *except(Vademecum.list(effect.opts[:unless]).map { condition_text(it, doing) })]
+        said  = ->(condition) { condition_text(condition, doing) }
+        found = [*Vademecum.list(effect.opts[:if]).map(&said), *except(effect.opts[:unless], &said)]
         found.empty? ? "" : " (#{found.join(", ")})"
       end
 
-      # The conditions under unless:, each put into words as after if:, as one exception: a list holds all at once,
-      # so it reads "unless :order is :paid and the till is open". None: nothing.
-      def except(conditions)
-        conditions.empty? ? [] : ["unless #{conditions.map { it.delete_prefix("if ") }.join(" and ")}"]
+      # The conditions under unless:, each put into words by the block as after if:, as one exception: a list holds
+      # all at once, so it reads "unless :order is :paid and the till is open". None: nothing.
+      def except(conditions, &said)
+        all = Vademecum.list(conditions)
+        all.empty? ? [] : ["unless #{at_once(all.map(&said).map { it.delete_prefix("if ") }, choice?(all))}"]
       end
 
       # How far the actions of the permission cases stand, as covered counts them, in this order.

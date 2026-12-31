@@ -345,6 +345,38 @@ class AnswersTest < Minitest::Test
                                              "(unless :till is :running and :shelf is :free)"
   end
 
+  # Where one of the things said at once is a choice, a comma ends the choice before "and": "a is x or y, and b is z",
+  # which reads one way. The same in every answer; without a choice there is no comma.
+  def test_a_choice_among_conditions_ends_with_a_comma
+    spec = book("", <<~RUBY)
+      define :till, "the shop's till" do
+        states :running, :slow, :closed
+      end
+      define :shelf, "where wrapped orders wait" do
+        states :free, :half, :full
+      end
+      action :hand_over, "to hand an order over", changes: :order do
+        allow :clerk, if: { till: [:running, :slow], shelf: :free }
+        never unless: [{ shelf: [:free, :half] }, :paid]
+        effect "the buyer is told", if: { shelf: :free, till: [:running, :slow] }
+        effect "it is noted", if: { shelf: [:free], till: :slow }
+      end
+      action :call_back, "to call an order back", changes: :order, by: :clerk, if: [{ till: [:running, :slow] }, :paid]
+      scenario :deliver, :clerk, "to deliver an order" do
+        step :clerk, :hand_over
+      end
+    RUBY
+    one, two = "if :till is :running or :slow, and :shelf is :free", "unless :shelf is :free or :half, and :order is :paid"
+    assert_includes spec.who(:hand_over), "  :clerk  #{one}   "
+    assert_includes spec.who(:hand_over), "  never  #{two}   "
+    story = spec.scenario(:deliver)
+    ["when: #{one}", "never: #{two}", "then: the buyer is told (if :shelf is :free, and :till is :running or :slow)",
+     "then: it is noted (if :shelf is :free and :till is :slow)"].each { assert_includes story, it }
+    assert_includes spec.may(:clerk), one
+    # The permission cases leave such a condition to a reading, as it is written.
+    refute_includes spec.cases(:call_back), " or :slow"
+  end
+
   # A journey touches its own hero, also when none of its scenarios has that hero; its events, rules and questions
   # along the way are those of the whole way.
   def test_a_journey_touches_its_own_hero
