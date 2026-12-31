@@ -225,6 +225,8 @@ class NegativeControlsTest < Minitest::Test
      ["allow names at least one actor or role: allow :who"]],
     ["accessed_by without a name", :campfire, "rooms.rb", "accessed_by :member, :bot, through:", "accessed_by through:",
      ["accessed_by names at least one actor or role: accessed_by :who"]],
+    ["in: nil", :accounting, "accounting.rb", "one sells to\", in: :company", "one sells to\", in: nil",
+     ["in: nil says nothing; write what in: takes, or leave it out"]],
     ["allow: a second if:", :campfire, "conversation.rb", "by: [:member, :bot], if: :creator",
      "by: [:member, :bot], if: \"they are awake\", if: :creator",
      ["if: stands twice in one statement or list; only the last would count. Write each key once"]],
@@ -808,6 +810,19 @@ class NegativeControlsTest < Minitest::Test
     refused.(%(define :guest, "a guest book"\nactor :guest, "a guest"\n) +
              %(action :look, "to look", reads: :sale, by: :guest\nscenario :x, :guest, "x" do\n  step :guest, :look\nend),
              [2, ":guest was already introduced at s.rb:11"])
+  end
+
+  # An option given as nil would read as one that is left out. A free value may be nil.
+  def test_an_option_given_as_nil_is_refused
+    PLACES.each do |option, (statement, line)|
+      next unless statement.include?("#{option}: %s") && !%w[b if unless].include?(option)
+
+      said = "s.rb:#{SHOP.lines.size + line}: #{option}: nil says nothing; write what #{option}: takes, or leave it out"
+      said = "s.rb:#{SHOP.lines.size + line}: assumed: takes a quoted sentence that is not empty" if option == "assumed"
+      assert_equal [said], mistakes(SHOP + format(statement, "nil")), statement
+    end
+    assert loads(%(#{SHOP}setting :x, "x", default: nil\nrule :y, "y" do\n  formula ->(a:) { a }\n) +
+                 %(  example a: nil, gives: nil\nend\n))
   end
 
   def test_one_control_for_every_word_and_every_option
