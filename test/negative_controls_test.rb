@@ -1325,6 +1325,54 @@ class NegativeControlsTest < Minitest::Test
     end
   end
 
+  # Where one list asks for more than one such thing, the advice is true for the whole list, or none is given.
+  def test_advice_for_one_or_the_other_is_true_for_the_whole_list
+    spec = <<~'SPEC'
+      define :inv, "an invoice" do
+        states :draft, :paid
+        kinds :bill, :proforma
+      end
+      define :cust, "a customer" do
+        states :new, :gone
+      end
+      define :note, "a note" do
+        states :open, :closed
+        one :inv
+        one :cust
+      end
+    SPEC
+    allow = ->(on, held) { "#{SHOP}#{spec}action :x, \"x\", on: :#{on} do\n  allow :clerk, #{held}\nend\n" }
+    head  = ->(on, held) { "#{SHOP}#{spec}action :x, \"x\", on: :#{on}, by: :clerk, #{held}\n" }
+    told  = ->(text) { mistakes(text).map { it[/; if one of them is enough, write (.*)\z/, 1] } }
+    two   = "[{ inv: :draft, cust: :new }, { inv: :paid, cust: :gone }]"
+
+    [allow, head].each { |of| assert_equal [nil, nil], told.(of.(:inv, "if: [:draft, :paid, :bill, :proforma]")), "two pairs" }
+    assert_equal [nil, nil], told.(allow.(:note, "if: [:open, :closed, { inv: :draft, cust: :new }, { inv: :paid }]"))
+    assert_equal [nil, nil], told.(allow.(:note, "if: [{ inv: :draft, cust: :new }, { inv: :paid }, { cust: :gone }]"))
+    assert_equal [nil, nil], told.(allow.(:inv, "if: [:draft, :paid], unless: [:bill, :proforma]")), "of both options"
+    both = told.(head.(:inv, "if: [:draft, :paid], unless: [:bill, :proforma]"))
+    assert_equal ["one allow for each in the block, in place of by:", "one never if: for each in the block"], both, "each its own"
+
+    # Several names in one { … } hold together, so each { … } has a line of its own; a list in one would hold more.
+    assert_equal ["one allow for each"] * 2, told.(allow.(:note, "if: #{two}"))
+    assert_equal ["one allow for each in the block, in place of by:"] * 2, told.(head.(:note, "if: #{two}"))
+    assert_equal ["one never if: for each in the block"] * 2, told.(head.(:note, "unless: #{two}"))
+    assert_equal [nil] * 2, told.(allow.(:note, "unless: #{two}"))
+    assert_equal ["one allow for each"], told.(allow.(:note, "if: [{ inv: :draft, cust: :new }, { inv: :paid }]"))
+    assert loads("#{SHOP}#{spec}action :x, \"x\", on: :note do\n  allow :clerk, if: { inv: :draft, cust: :new }\n" \
+                 "  allow :clerk, if: { inv: :paid, cust: :gone }\nend\n")
+    assert loads("#{SHOP}#{spec}action :x, \"x\", on: :note, by: :clerk do\n  never if: { inv: :draft, cust: :new }\n" \
+                 "  never if: { inv: :paid, cust: :gone }\nend\n")
+
+    # A pair of the thing itself next to one of another thing: a line for each of the first, with the list in braces.
+    assert_equal ["one allow for each", "{inv: [:draft, :paid]}"],
+                 told.(allow.(:note, "if: [:open, :closed, { inv: :draft }, { inv: :paid }]"))
+    assert loads("#{SHOP}#{spec}action :x, \"x\", on: :note do\n  allow :clerk, if: [:open, { inv: [:draft, :paid] }]\n" \
+                 "  allow :clerk, if: [:closed, { inv: [:draft, :paid] }]\nend\n")
+    assert_equal ["{inv: [:draft, :paid]}", "{cust: [:new, :gone]}"],
+                 told.(allow.(:note, "if: [{ inv: :draft }, { inv: :paid }, { cust: :new }, { cust: :gone }]"))
+  end
+
   # What if: takes is said whole, in the message and in the vocabulary.
   def test_a_value_of_a_feature_is_named_among_what_a_condition_takes
     box = "define :box, \"a box\" do\n  states :look, \"its look\", :plain, :gilt\nend\n"
@@ -1394,11 +1442,16 @@ class NegativeControlsTest < Minitest::Test
       named = said.scan(/\{box: \[?(.*?)\]?\}/).flatten.flat_map { it.split(", ") }.uniq
       "#{said}; if one of them is enough, write {box: [#{named.join(", ")}]}"
     end
+    # Two names in one { … } hold together, so there each { … } has a line of its own.
+    held = "if: [{ box: :shut, jar: :full }, { box: :gone }]"
+    line = never.delete(held).sub(/write .*\z/, "write one ")
     { "action :x, \"x\", on: :bag, by: :clerk, %s" => 24, "action :x, \"x\", on: :bag do\n  allow :clerk, %s\nend" => 25,
       "action :x, \"x\", on: :bag, by: :clerk do\n  never %s\nend" => 25,
       "action :x, \"x\", on: :bag, by: :clerk do\n  effect \"y\", %s\nend" => 25 }.each do |statement, at|
       never.each { |held, said| assert_equal ["s.rb:#{at}: #{said}"], mistakes("#{SHOP}#{box}#{format(statement, held)}\n"), held }
       fine.each { |held| assert loads("#{SHOP}#{box}#{format(statement, held)}\n"), held }
+      word = statement[/^  (\w+) /, 1]&.then { "#{it} for each" } || "allow for each in the block, in place of by:"
+      assert_equal ["s.rb:#{at}: #{line}#{word}"], mistakes("#{SHOP}#{box}#{format(statement, held)}\n"), held
     end
     # The line that lists the values, or a value itself, is refused: that alone is said.
     wrong = "action :x, \"x\", on: :bag, by: :clerk, if: [{ box: :shut }, { box: :goone }]\n"

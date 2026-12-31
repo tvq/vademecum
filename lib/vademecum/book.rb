@@ -640,15 +640,50 @@ module Vademecum
       # Names under an option of which a thing has only one at a time: two of its kinds, two states of its life, two
       # values of one feature.
       def never_at_once(line, option, entity)
-        families(entity, Vademecum.list(line.opts[option])).select { |_, them| them.size > 1 }.map do |list, them|
-          "#{exclusive(line, option, them.map { ":#{it.name}" }, entity, list)}#{one_or_other(line, option)}"
+        pairs(line, option, entity).map do |list, them|
+          "#{exclusive(line, option, them.map { ":#{it.name}" }, entity, list)}#{one_or_other(line, option, entity)}"
+        end
+      end
+
+      def pairs(line, option, entity) = families(entity, Vademecum.list(line.opts[option])).select { _2.size > 1 }
+
+      # The same of conditions on another thing, each of which names one value or a choice of them: all of one line of
+      # that thing, and none that every one of the conditions leaves. One or the other is a choice in braces, but not
+      # where one of the braces names something else too, which holds together with it.
+      def never_of_another(line, option, entity)
+        rivals(line, option, entity).map do |other, list, given, held|
+          said = given.map { Vademecum.literal({ other => it.one? ? it.first : it }) }
+          "#{exclusive(line, option, said, other, list)}" +
+            if held.all?(&:one?)
+              "; if one of them is enough, write #{Vademecum.literal({ other => given.flatten.uniq })}"
+            else one_or_other(line, option, entity).to_s
+            end
+        end
+      end
+
+      # The conditions under an option that rule one another out: the other thing they are about, the line of it that
+      # lists the values, the values each names, and the { … } each stands in.
+      def rivals(line, option, entity)
+        all = Vademecum.list(line.opts[option]).grep(Hash).flat_map do |held|
+          held.map { |other, given| [other, Vademecum.list(given), held] }
+        end
+        all.group_by(&:first).select { |other, _| one_meant?(entity, other) }.flat_map do |other, them|
+          choices = them.group_by do |_, given, _|
+            found = families(other, given)
+            found.keys.first if found.one? && found.values.first.size == given.size
+          end
+          choices.select { |list, some| list && some.map { it[1] }.reduce(:&).empty? }
+            .map { |list, some| [other, list, some.map { it[1] }, some.map(&:last)] }
         end
       end
 
       # How such a list is written when one or the other is meant: a line of the same word for each, each with one of
       # them. Under unless: two lines would each let in what the other keeps out, so there only the header of an action
-      # has a way, as its never lines stand for all that by: names. A step has none: it is taken in one situation.
-      def one_or_other(line, option)
+      # has a way, as its never lines stand for all that by: names. A step has none: it is taken in one situation. Nor
+      # is there one where the lines would have to part more than one such list: then each pair needs a line.
+      def one_or_other(line, option, entity)
+        return if parted(line, line.word == :action ? [option] : %i[if unless], entity).size > 1
+
         said = case [line.word, option]
                in [:action, :if] then "allow for each in the block, in place of by:"
                in [:action, :unless] then "never if: for each in the block"
@@ -658,24 +693,12 @@ module Vademecum
         "; if one of them is enough, write one #{said}"
       end
 
-      # The same of conditions on another thing, each of which names one value or a choice of them: all of one line of
-      # that thing, and none that every one of the conditions leaves.
-      def never_of_another(line, option, entity)
-        parts(line.opts[option]).group_by(&:first).flat_map do |other, all|
-          next [] unless one_meant?(entity, other)
-
-          choices = all.map { [families(other, _2), _2] }.select do |found, given|
-            found.one? && found.values.first.size == given.size
-          end
-          choices.group_by { |found, _| found.keys.first }.filter_map do |list, them|
-            given = them.map(&:last)
-            next if given.reduce(:&).any?
-
-            said = given.map { Vademecum.literal({ other => it.one? ? it.first : it }) }
-            "#{exclusive(line, option, said, other, list)}; if one of them is enough, write " \
-              "#{Vademecum.literal({ other => given.flatten.uniq })}"
-          end
-        end
+      # The lists of conditions under these options that only a line for each can part.
+      def parted(line, options, entity)
+        options.flat_map do |option|
+          pairs(line, option, entity).values.map { |them| [option, them.map(&:name)] } +
+            rivals(line, option, entity).map(&:last).reject { it.all?(&:one?) }.map { [option, it] }
+        end.uniq
       end
 
       def exclusive(line, option, said, entity, list)
