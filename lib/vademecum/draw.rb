@@ -289,6 +289,9 @@ module Vademecum
         end
       end
 
+      # Whether the drawing of a scenario leaves effects out.
+      def cut?(scenario) = scene_of(scenario).steps.any? { it.rest.any? }
+
       # Text on one line of Markdown: each line break, with the space around it, as one space.
       def flat(text) = text.to_s.gsub(/[[:space:]]*\R[[:space:]]*/, " ")
 
