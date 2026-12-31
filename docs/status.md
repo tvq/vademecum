@@ -150,9 +150,10 @@ This is an early version. The vocabulary has gone through four rounds and may st
   still wrap where it has no space, after a hyphen or between Chinese or Japanese characters
   (`a_name_of_some_length_here-of buyer`), a long mark after its `in` or `of`, and a long list of roles after a comma;
   what follows then stands on a row of its own, like a mark. The sketch has no such rows. Mermaid draws no picture of
-  a text over 50,000 characters and shows a notice instead, and the page then hides the sketch: a map of some 250
-  things with names that are not plain words reaches it, as such a name makes a longer id. Campfire's longest drawing
-  has about 2,500 characters.
+  a text over 50,000 characters, for which it shows a notice instead while the page hides the sketch (a map of some
+  250 things with names that are not plain words reaches it, as such a name makes a longer id), nor of a map with more
+  than 500 ties, for which it shows an error, which the page hides, so that the sketch stays. Campfire's longest
+  drawing has about 2,500 characters.
 - In the drawn document a name or a sentence outside the drawings (a heading, a goal, a cell of the table, an effect
   listed under a drawing) stands as written, and an address in it is no link: seen in three Markdown renderers,
   marked, markdown-it and md4c. md4c alone shows the backslash that `draw` sets before a pipe in the name of an
