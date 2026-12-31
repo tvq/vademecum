@@ -120,6 +120,23 @@ class DrawTest < Minitest::Test
     assert_match(/and \d+ more: about post/, note)
   end
 
+  # The calls, the effects in the note and those left out of it are the `then:` lines of the story, step by step.
+  def test_what_a_drawn_step_holds_and_leaves_out_is_what_its_story_says_follows
+    BOOKS.each do |book|
+      book.names(:scenario).each do |name|
+        story = book.scenario(name)[/^Steps:\n(.*?)^Events along the way/m, 1].split(/^(?=\d+\. )/)
+        steps = book.send(:scene_of, book.intro(name)).steps
+        assert_equal story.size, steps.size, name
+        story.zip(steps).each.with_index(1) do |(told, step), i|
+          follows = told.scan(/^     then: (.*)$/).flatten
+          assert_equal follows.size, step.calls.size + step.said.size + step.rest.size, "#{name}, step #{i}"
+          assert_empty step.rest - follows, "#{name}, step #{i}: each in the words of the story"
+          assert_equal step.rest.size, step.more, "#{name}, step #{i}"
+        end
+      end
+    end
+  end
+
   def test_the_life_of_an_entity
     drawn = BOOKS.last.draw(:states, :invoice)
     assert_match(/\AstateDiagram-v2\n/, drawn)
@@ -409,6 +426,152 @@ class DrawTest < Minitest::Test
                   "## Scenarios", "### across areas", "#### checkout # HACK", "As buyer # HACK: to buy # HACK ",
                   "### till # HACK", "#### browse # HACK", "As buyer # HACK: to look",
                   "## Journeys", "### visit # HACK", "As buyer # HACK: to come # HACK"], prose
+  end
+
+  # Under a scenario, the effects its notes leave out: a step that leaves out none, a step outside the system and
+  # a call have no list, and the scenario's own area has its effects in the note first, wherever they are written.
+  def test_the_document_lists_what_a_drawing_leaves_out
+    book = tiny(<<~'SPEC', <<~'AREA')
+      product :shop, "a shop"
+      actor :buyer, "who buys"
+      external :bank, "moves money"
+      define :order, "what was bought" do
+        states :open, :paid
+      end
+      action :pay, "to pay", changes: :order, from: :open, to: :paid, by: :buyer do
+        effect "one"
+        effect "two"
+        effect "the bank is told", via: :bank
+        effect "three"
+        effect "four"
+        effect "five\n# HACK | a", if: "the till\n- is open", because: "the law\r\n# asks"
+        effect "- six\n\n  - HACK\u2028## HACK", about: :order
+      end
+      action :look, "to look", reads: :order, by: :buyer do
+        %w[a b c d e f].each { effect it }
+      end
+    SPEC
+      area :till, "where orders are paid"
+      effect :pay, "of the till"
+      scenario :checkout, :buyer, "to buy" do
+        step :buyer, "walks in"
+        step :buyer, :pay
+        step :buyer, :look
+      end
+      scenario :leave, :buyer, "to leave" do
+        step :buyer, "walks out"
+      end
+    AREA
+    after = book.draw[/^## Scenarios$.*/m].gsub(/^```mermaid\n.*?^```$/m, "(drawing)")
+    assert_equal <<~TEXT, "#{after}\n"
+      ## Scenarios
+
+      ### till
+
+      #### checkout
+
+      As buyer: to buy
+
+      (drawing)
+
+      The drawing leaves out 2 effects of step 2 (`pay`):
+
+      - five # HACK \\| a (if the till - is open); because the law # asks
+      - \\- six - HACK ## HACK; about :order
+
+      The drawing leaves out 1 effect of step 3 (`look`):
+
+      - f
+
+      #### leave
+
+      As buyer: to leave
+
+      (drawing)
+
+    TEXT
+    refute_includes book.draw(:scenario, :checkout), "leaves out"
+  end
+
+  # An item of that list is Markdown: a sentence stands there as its words, never as a rule, a heading, a list in the
+  # list, a link, a tag or a definition of a link, which would show nothing. What Markdown does not read stays as is.
+  def test_a_sentence_in_the_document_is_read_as_its_words
+    written = {
+      "---" => '\---', "***" => '\*\*\*', "===" => '\===', "# x" => '\# x', "- x" => '\- x', "+ x" => '\+ x',
+      "* x" => '\* x', "1. x" => '1\. x', "12) x" => '12\) x', "1) x" => '1\) x', "> x" => '\> x',
+      "    x" => "x", "\tx" => "x", "x  " => "x", "\n- x" => '\- x', "x\\" => 'x\\\\',
+      "```mermaid\nx\n```" => '\`\`\`mermaid x \`\`\`', "~~~" => '\~\~\~', "`x`" => '\`x\`',
+      "*a*" => '\*a\*', "_a_" => '\_a\_', "~~a~~" => '\~\~a\~\~', "a | b" => 'a \| b', "&copy;" => '\&copy;',
+      "[a](http://b)" => '\[a\](http\://b)', "![a](b)" => '!\[a\](b)', "[ ] x" => '\[ \] x',
+      "[paid]: http://x.y" => '\[paid\]: http\://x.y', "<http://x.y>" => '\<http\://x.y\>',
+      "see https://x.y/a_b" => 'see https\://x.y/a\_b', "WWW.x.y/a_b" => 'WWW\.x.y/a\_b',
+      "write to first_last@shop.com" => 'write to first\_last\@shop.com', "a~b@c.co" => 'a\~b\@c.co',
+      "<a@b.co>" => '\<a\@b.co\>', "mailto:a@b.co" => 'mailto:a\@b.co',
+      "a mail to <address> of the buyer" => 'a mail to \<address\> of the buyer',
+      "</details><script>x</script>" => '\</details\>\<script\>x\</script\>', "<!-- x" => '\<!-- x',
+      "an ordinary sentence, “quoted” (and 1. more): 5 - 3 = 2 + 0; #7!" => nil
+    }
+    effects = [*"a".."e", *written.keys].map { "  effect #{it.dump}" }.join("\n")
+    items = tiny(<<~SPEC).draw.lines(chomp: true).drop_while { !it.start_with?("The drawing leaves out") }.drop(2)
+      product :shop, "a shop"
+      actor :buyer, "who buys"
+      define :order, "what was bought"
+      action :pay, "to pay", reads: :order, by: :buyer do
+      #{effects}
+      end
+      scenario :checkout, :buyer, "to buy" do
+        step :buyer, :pay
+      end
+    SPEC
+    assert_equal written.map { |said, source| "- #{source || said}" }, items.reject(&:empty?)
+  end
+
+  # The name of the action above that list is a code span, which nothing in the name can end.
+  def test_a_name_in_the_document_cannot_end_its_code_span
+    names = { "pay|`x`\n## HACK</details>" => "``pay|`x` ## HACK</details>``", "`pay" => "`` `pay ``",
+              "pay``" => "``` pay`` ```", "a``b`c" => "```a``b`c```", "a|b" => "`a|b`", "pay" => "`pay`",
+              " a " => "`  a  `", " a" => "` a`", "a " => "`a `" }
+    names.each do |name, span|
+      after = tiny(<<~SPEC).draw[/^## Scenarios$.*/m].gsub(/^```mermaid\n.*?^```$/m, "(drawing)")
+        product :shop, "a shop"
+        actor :buyer, "who buys"
+        define :order, "what was bought"
+        action #{name.to_sym.inspect}, "to pay", reads: :order, by: :buyer do
+          %w[a b c d e f].each { effect it }
+        end
+        scenario :checkout, :buyer, "to buy" do
+          step :buyer, #{name.to_sym.inspect}
+        end
+      SPEC
+      assert_equal <<~TEXT, "#{after}\n"
+        ## Scenarios
+
+        ### across areas
+
+        #### checkout
+
+        As buyer: to buy
+
+        (drawing)
+
+        The drawing leaves out 1 effect of step 1 (#{span}):
+
+        - f
+
+      TEXT
+    end
+  end
+
+  def test_the_documents_of_the_examples_list_what_their_drawings_leave_out
+    list  = /^The drawing leaves out (\d+) effects of step (\d+) \(`(\w+)`\):\n\n((?:- .*\n)+)\n/
+    found = CAMPFIRE.draw.split(/^#### /).drop(1).flat_map do |part|
+      part.scan(list).map do |count, step, action, items|
+        [part[/\w+/].to_sym, step.to_i, action, count.to_i, items.lines.size]
+      end
+    end
+    assert_equal [[:ask_bot, 1], [:bot_joins_the_team, 2], [:bot_joins_the_team, 3], [:bot_reports, 1],
+                  [:get_notified, 1], [:post_message, 1]].map { [*it, "post", 10, 10] }, found.sort
+    refute_includes BOOKS.last.draw, "The drawing leaves out"
   end
 
   def test_a_sentence_cannot_break_a_diagram

@@ -156,11 +156,15 @@ module Vademecum
          %(<pre class="sketch">\n#{html(sketch(kind, name))}</pre>), "</figure>"].join("\n")
       end
 
-      # A scenario or a journey on the whole page: its title, hero and goal, its drawing, and its story folded.
+      # A scenario or a journey on the whole page: its title, hero and goal, its drawing, and its story: folded, but
+      # open where a note in the drawing of a scenario leaves effects out, so that a cut step is not read as a whole
+      # one. A journey's drawing has no effects at all, and its story stays folded.
       def told(line, kind, heading)
+        open = " open" if kind == :scenario && cut?(line)
         [%(<article id="#{anchor(kind, line.name)}">), "<#{heading}>#{html(named(line))}</#{heading}>",
          "<p>As #{html(line.args[1])}: #{html(line.text)}</p>", figure(:scenario, line.name),
-         "<details><summary>The story</summary>\n#{answer(scenario(line.name))}\n</details>", "</article>"].join("\n")
+         "<details#{open}><summary>The story</summary>\n#{answer(scenario(line.name))}\n</details>",
+         "</article>"].join("\n")
       end
 
       # The scenarios as links to their drawings: name and mark, hero, goal.

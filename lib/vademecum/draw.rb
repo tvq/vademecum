@@ -6,7 +6,8 @@ module Vademecum
   # drawing shows is worked out once (scene_of, legs_of, life_of, chart_of, grid) and only then written as Mermaid;
   # sketch.rb writes the same as plain text. A name or a sentence of the spec goes into Mermaid only through ident (an
   # id), inert or mermaid (a label), so that it stands in a picture as text and starts nothing there; into the Markdown
-  # around the pictures only through flat (a heading or a line) or cell (a table), so that it stays where it is put.
+  # around the pictures only through flat (a heading or a line), sentence (an item of a list), code (a name in a line)
+  # or cell (a table, also in a code span), so that it stays where it is put.
   class Book
     DRAWINGS = %i[scenario states map].freeze
     SHOWN    = 5   # effects listed under one step of a drawn scenario
@@ -21,6 +22,10 @@ module Vademecum
                       "%" => "#37;", "[" => "#91;", "$" => "$#8288;", ":" => ":#8288;", "\\" => "#92;#8288;",
                       "\ufb02" => "\ufb02#8288;" }.freeze
     MERMAID_MARKS = /[#;"<>`]|%(?=%)|\$(?=\$)|\[(?=\[)|(?<=fa|fa[bklrs]):(?=fa-[A-Za-z0-9_-])|\\(?=n)|\ufb02(?=\u00b0)/
+    # What Markdown reads in a sentence as more than text: some characters anywhere, others only at its start.
+    # An address is among them (http://…, www.…, a mail address): as a link it would show the backslashes of the
+    # characters in it, or lead to a part of the address only.
+    MARKDOWN_MARKS = %r{[\\`*_\[\]<>&|~@]|:(?=//)|(?<=www)\.|\A[#+=-]|\A\d+\K[.)]}i
     # A line of a flowchart or a state diagram that holds direction, a space and a way (direction LR) is taken whole
     # as a statement of the direction, in any case and wherever it stands: one letter of the word is written as its
     # code. The spaces are those of JavaScript's \s.
@@ -31,8 +36,10 @@ module Vademecum
     Scene = Data.define(:people, :system, :outside, :steps)
     # One step: who takes it; the action, nil for a step outside the system; what the arrow says, or the step's own
     # words; the outside service the action goes through; the calls to outside services, [service, what it is told];
-    # the first SHOWN of the other effects; how many more there are.
-    Exchange = Data.define(:who, :action, :text, :via, :calls, :said, :more)
+    # the first SHOWN of the other effects; the rest of them, in the same order and in the words of the story.
+    Exchange = Data.define(:who, :action, :text, :via, :calls, :said, :rest) do
+      def more = rest.size
+    end
     # The life of an entity: its states, where it starts (the initial state first), the moves [from, to, label] with
     # from nil for any state, and the states nothing leads to.
     Life = Data.define(:states, :starts, :moves, :lost)
@@ -72,22 +79,21 @@ module Vademecum
       end
 
       # One step: the request, the calls to outside services, and what follows. A long list of effects is cut after
-      # SHOWN lines, those of the scenario's own area first; `scenario NAME` prints all of them.
+      # SHOWN lines, those of the scenario's own area first; the rest is kept for the text under the drawing (left_out).
       def exchange(step, scenario)
         who, action = step.args
         unless action.is_a?(Symbol)
-          return Exchange.new(who:, action: nil, text: step.text, via: nil, calls: [], said: [], more: 0)
+          return Exchange.new(who:, action: nil, text: step.text, via: nil, calls: [], said: [], rest: [])
         end
 
         doing = intro(action)
         kind  = step.opts[:if] && " (#{Vademecum.list(step.opts[:if]).join(", ")})"
         told  = ->(effect) { "#{effect.text}#{when_text(effect, doing)}" }
-        after = effects(doing).reject { beside?(it.opts[:if], it.opts[:unless], step, doing) }
-        calls, said = after.partition { it.opts[:via] }
+        calls, said = follows(step).partition { it.opts[:via] }
         said  = said.sort_by.with_index { |effect, i| [effect.area == scenario.area && !effect.within ? 0 : 1, i] }
         Exchange.new(who:, action:, text: "#{action}#{kind}: #{doing.text}#{" — #{step.text}" if step.text}",
                      via: doing.opts[:via], calls: calls.map { [it.opts[:via], told.(it)] },
-                     said: said.first(SHOWN).map(&told), more: [said.size - SHOWN, 0].max)
+                     said: said.first(SHOWN).map(&told), rest: said.drop(SHOWN).map { outcome(it, doing) })
       end
 
       # A journey: its scenarios in order, each with its steps as [who, what, action or nil outside the system].
@@ -264,7 +270,7 @@ module Vademecum
         goal    = ->(line) { "As #{flat(line.args[1])}: #{flat(line.text)}" }
         stories = lines(:scenario).group_by(&:area).flat_map do |area, found|
           ["### #{flat(area || "across areas")}", "",
-           *found.flat_map { ["#### #{flat(it.name)}", "", goal.(it), "", *fence.(sequence(it))] }]
+           *found.flat_map { ["#### #{flat(it.name)}", "", goal.(it), "", *fence.(sequence(it)), *left_out(it)] }]
         end
         trips = lines(:journey).flat_map { ["### #{flat(it.name)}", "", goal.(it), "", *fence.(strip(it))] }
         ["# #{flat(product.name)}: diagrams", "",
@@ -278,8 +284,34 @@ module Vademecum
          *(["## Journeys", "", *trips] if trips.any?)].join("\n")
       end
 
+      # Under the drawing of a scenario: for each step whose note is cut, the effects it leaves out, as the story words
+      # them.
+      def left_out(scenario)
+        scene_of(scenario).steps.each.with_index(1).reject { |step, _| step.rest.empty? }.flat_map do |step, i|
+          ["The drawing leaves out #{step.more} effect#{"s" unless step.more == 1} of step #{i} " \
+           "(#{code(step.action)}):", "", *step.rest.map { "- #{sentence(it)}" }, ""]
+        end
+      end
+
+      # Whether the drawing of a scenario leaves effects out.
+      def cut?(scenario) = scene_of(scenario).steps.any? { it.rest.any? }
+
       # Text on one line of Markdown: each line break, with the space around it, as one space.
       def flat(text) = text.to_s.gsub(/[[:space:]]*\R[[:space:]]*/, " ")
+
+      # A sentence as Markdown text on a line of its own: flat, no space at either end, a backslash before each
+      # character that Markdown reads.
+      def sentence(text) = flat(text).strip.gsub(MARKDOWN_MARKS) { "\\#{it}" }
+
+      # A name as a code span in a line of Markdown: between more backticks than stand together in the name, so that
+      # none of them ends it, and with a space inside each end where the name itself starts or ends with one, or has
+      # a space at both ends, of which Markdown drops one each.
+      def code(name)
+        text = flat(name)
+        ends = "`" * (text.scan(/`+/).map(&:size).max.to_i + 1)
+        edge = " " if text.match?(/\A`|`\z|\A .*[^ ].* \z/)
+        "#{ends}#{edge}#{text}#{edge}#{ends}"
+      end
 
       # Text in a cell of a Markdown table, where a pipe would end the cell, also inside a code span.
       def cell(text) = flat(text).gsub("|") { "\\|" }

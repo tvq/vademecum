@@ -153,12 +153,22 @@ class PageTest < Minitest::Test
         kind = line.word == :journey ? "journey" : "scenario"
         told = answers.select { it.in?("article##{anchor(kind, line.name)}") }
         assert_equal ["\n#{book.scenario(line.name)}"], told.map(&:text), "#{spec}: the story of #{line.name}"
-        assert told.first.in?("details"), "#{spec}: the story is folded on the whole page"
+        assert told.first.in?("details"), "#{spec}: the story can be folded on the whole page"
       end
       assert_equal "#{product.name}: the spec", page.find { it.name == "title" }.text, spec
       assert_equal product.name.to_s, page.find { it.name == "h1" }.text, spec
       assert_equal product.text, page.find { it.attrs["class"] == "product" }.text, spec
     end
+  end
+
+  # Folded, a story under a drawing that leaves effects out would let a cut step pass for a whole one.
+  def test_the_story_is_open_where_the_drawing_leaves_effects_out
+    open = WHOLE.transform_values do |page|
+      elements(page).select { it.name == "details" && it.attrs.key?("open") }.map { it.within.last }
+    end
+    cut  = %w[ask_bot bot_joins_the_team bot_reports get_notified post_message].map { "article#scenario-#{it}" }
+    assert_equal cut, open.fetch(:campfire).sort
+    assert_empty open.except(:campfire).values.flatten, "no drawing of the other specs leaves an effect out"
   end
 
   def test_who_may_do_what_is_the_table_of_the_drawn_document
@@ -344,7 +354,7 @@ class PageTest < Minitest::Test
                   "content" => [POLICY, "no-referrer", "width=device-width, initial-scale=1", "light dark"],
                   "name" => %w[referrer viewport color-scheme], "src" => [MERMAID[:url]],
                   "integrity" => [MERMAID[:integrity]], "crossorigin" => %w[anonymous],
-                  "class" => %w[product made offline drawing mermaid sketch answer] }
+                  "class" => %w[product made offline drawing mermaid sketch answer], "open" => [""] }
       return assert_match(/\A[a-z]+(-[A-Za-z0-9_-]+)?\z/, value) if name == "id"
       return assert_match(/\A#[a-z]+(-[A-Za-z0-9_-]+)?\z/, value) if name == "href"
 
@@ -352,19 +362,22 @@ class PageTest < Minitest::Test
     end
 
     # The page read as HTML that a strict parser takes: the doctype first; every element of the template, closed in
-    # order but for meta; attributes in double quotes, each once; text with no <, >, quote or apostrophe of its own and
-    # & only in the five escapes; no block inside a paragraph or a heading; list items, rows and cells only where they
-    # belong. Returns every element in the order they open, with the raw text inside it.
+    # order but for meta; attributes in double quotes, each once, and open without a value on details alone; text with
+    # no <, >, quote or apostrophe of its own and & only in the five escapes; no block inside a paragraph or a heading;
+    # list items, rows and cells only where they belong. Returns every element in the order they open, with the raw text
+    # inside it.
     def elements(page)
       scanner = StringScanner.new(page)
       assert scanner.scan(/<!DOCTYPE html>\n/), "the page starts with its doctype"
       open, found = [], []
       until scanner.eos?
-        if scanner.scan(/<([a-z][a-z0-9]*)((?: [a-z-]+="[^"<>]*")*)>/)
+        if scanner.scan(/<([a-z][a-z0-9]*)((?: [a-z-]+="[^"<>]*")*)( open)?>/)
           name, raw = scanner[1], scanner[2]
+          assert_equal "details", name, "only a story stands open" if scanner[3]
           pairs = raw.scan(/ ([a-z-]+)="([^"]*)"/)
           attrs = pairs.to_h
           assert_equal pairs.size, attrs.size, "an attribute twice: #{scanner.matched}"
+          attrs["open"] = "" if scanner[3]
           attrs.each_value { assert_match(/\A(?:[^&]|&(?:amp|lt|gt|quot|#39);)*\z/, it) }
           within = open.map { |el| el[:id] ? "#{el[:name]}##{el[:id]}" : el[:name] }
           parent = open.last&.fetch(:name)

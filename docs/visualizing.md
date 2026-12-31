@@ -41,8 +41,11 @@ takes it. Calls to outside services (`via:`) are arrows from the system. What fo
 arrow.
 
 An action can have many effects, and a picture with twenty notes is not a picture any more. So a note lists at
-most five effects, those written by the scenario's own area first, and says how many it left out. The full list is
-one command away: `vademecum scenario NAME`.
+most five effects, those written by the scenario's own area first, and says how many it left out. In the drawn
+document (`vademecum draw`) these are listed under the drawing, step by step; on the page of the whole spec the story
+under such a drawing stands open. `vademecum scenario NAME` prints every effect of each step. The note itself points
+to `about ACTION`, which lists every effect of the action, not only those of this step: a step taken for one kind or
+state leaves out the effects said for another.
 
 We chose a sequence diagram over a flowchart because a flowchart loses who is acting, and over Mermaid's own
 `journey` chart because that chart needs a satisfaction score for every step, which a spec does not have and
@@ -146,11 +149,12 @@ With one argument after `page`, that argument is the directory only when it is w
 
 The page is made of what the other commands answer and of nothing else. The whole spec: what the product is
 (`about` the product), what waits (`status`), the map, the table of who may do what, the life of each thing with
-states, and each scenario and journey with its drawing and, folded under it, its story (`scenario NAME`). The page of
-a scenario or a journey holds its drawing and its story; that of an area or a place, its map, and the drawing of its
-states if it has them; that of a thing with states, that drawing; then what `about` says of the name. Any other name
-gets what `about` says. Like the drawn document, the page is written again after a change of the spec, never edited;
-it says when it was written and from how many files and statements.
+states, and each scenario and journey with its drawing and, folded under it, its story (`scenario NAME`), which
+stands open where a note in the drawing of a scenario leaves effects out. The page of a scenario or
+a journey holds its drawing and its story; that of an area or a place, its map, and the drawing of its states if it
+has them; that of a thing with states, that drawing; then what `about` says of the name. Any other name gets what
+`about` says. Like the drawn document, the page is written again after a change of the spec, never edited; it says
+when it was written and from how many files and statements.
 
 Each drawing stands twice: as the Mermaid text `draw` prints, and as its sketch. Mermaid draws the pictures in the
 browser. The page fetches Mermaid's one-file build from jsDelivr when it is opened, at the exact version written in
