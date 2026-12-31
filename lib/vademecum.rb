@@ -242,6 +242,11 @@ module Vademecum
                   "The spec does not know it. Do not guess and do not add it yourself: ask the owner of the spec.")
     end
 
+    # What Ruby raised, on one line: its class and the first line of its message, where it has one and does not refuse;
+    # and what it says alone, or its class.
+    def raised(error) = [kind_of(error), said_by(error)].uniq.reject(&:empty?).join(": ")
+    def told(error)   = said_by(error).then { it.empty? ? kind_of(error) : it }
+
     # An exact number as it is, never rounded: a finite decimal as one ("0.23"), any other fraction as it is ("1/3").
     def exact(number)
       twos, fives = [2, 5].map { |prime| number.denominator.digits(prime).index(&:nonzero?) }   # how often it is in it
@@ -281,6 +286,13 @@ module Vademecum
     end
 
     private
+      def kind_of(error) = error.class.to_s.gsub(Plain::ADDRESS, "")
+      def said_by(error)
+        Plain.text(error.message.to_s).lines.first.to_s.strip
+      rescue Exception   # an error of the spec's own may refuse to say anything
+        ""
+      end
+
       # The path of a file below the directory of the spec, as UTF-8 whatever the locale says.
       def below(file, root) = file.b.delete_prefix(File.join(root, "").b).force_encoding(Encoding::UTF_8).scrub.freeze
 
@@ -443,16 +455,16 @@ module Vademecum
           elsif error.is_a?(NameError) && !Vocabulary.method_defined?(error.name)
             no_word(error.name)
           elsif error.is_a?(ArgumentError)
-            "a name, a sentence or a number is missing, or there is something extra (#{error.message})"
-          else error.message
+            "a name, a sentence or a number is missing, or there is something extra (#{told(error)})"
+          else told(error)
           end
         raise Error, "#{@below.fetch(file)}:#{line}: #{message}"
       rescue SyntaxError => error
         raise Error, error.message
-      rescue StandardError, ScriptError, SystemStackError, SystemExit => error   # Ruby that is no sentence of a spec
+      rescue Exception => error   # Ruby that is no sentence of a spec may raise anything
         line = error.backtrace_locations&.find { it.path == file }&.lineno
         raise Error, "#{@below.fetch(file)}:#{line}: this line cannot be read as a statement of a spec " \
-                     "(#{error.class}: #{error.message.lines.first&.strip})"
+                     "(#{raised(error)})"
       end
 
       # The value, in a list of one, that a method Ruby does not find was called on, as in "a".nope; nil for a word with

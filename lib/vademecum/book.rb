@@ -804,11 +804,15 @@ module Vademecum
         ["#{example.at}: the formula of :#{rule.name} gives #{Vademecum.literal(got)}, but the example says " \
          "#{Vademecum.literal(gives)}"]
       rescue ArgumentError => error
-        ["#{example.at}: the formula of :#{rule.name} does not take these inputs: #{error.message}"]
-      # A formula is code: whatever it raises is said at the example, also what would end the program.
-      rescue StandardError, ScriptError, SystemStackError, SystemExit => error
-        ["#{example.at}: the formula of :#{rule.name} could not calculate this example " \
-         "(#{error.class}: #{error.message.lines.first&.strip})"]
+        ["#{example.at}: the formula of :#{rule.name} does not take these inputs: #{Vademecum.told(error)}"]
+      # A formula is code: whatever it raises is said at the example, also what would end the program. A signal is
+      # whoever runs the tool, stopping it: no other example is tried after it.
+      rescue Exception => error
+        said = "#{example.at}: the formula of :#{rule.name} could not calculate this example " \
+               "(#{Vademecum.raised(error)})"
+        raise Error, said if error.is_a?(SignalException)
+
+        [said]
       end
   end
 end

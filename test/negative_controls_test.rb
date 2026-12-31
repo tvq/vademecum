@@ -892,9 +892,29 @@ class NegativeControlsTest < Minitest::Test
     { ["a", "[1].tap { it << it }", "1"] => "gives [1, [...]], but the example says 1",
       ["1", "1", "[1].tap { it << it }"] => "gives 1, but the example says [1, [...]]",
       ["exit", "1", "1"] => "could not calculate this example (SystemExit: exit)",
-      ["raise(NotImplementedError)", "1", "1"] => "could not calculate this example (NotImplementedError: NotImplementedError)",
+      ["raise(NotImplementedError)", "1", "1"] => "could not calculate this example (NotImplementedError)",
       ["b = ->(c) { b.(c) + 1 }; b.(1)", "1", "1"] => "could not calculate this example (SystemStackError: stack level too deep)"
     }.each { |written, said| assert_equal ["#{at} #{said}"], mistakes(SHOP + format(rule, *written)), written }
+  end
+
+  # Whatever the Ruby in a formula or in a block raises, also what a program does not commonly rescue, is one error at
+  # its line. A signal ends the loading there: whoever stops the tool does not wait for the next example.
+  def test_whatever_ruby_raises_is_one_error_at_its_line
+    odd = "Class.new(Exception) { def message = raise(Exception, \"no\") }"
+    { 'raise Exception, "x"' => "Exception: x", "raise Class.new(Exception), \"x\\ny\"" => "#<Class>: x", "raise #{odd}" => "#<Class>",
+      "raise NoMemoryError" => "NoMemoryError", "raise SecurityError, \"a\\xFF\"" => "SecurityError: a\u{FFFD}",
+      "raise Interrupt, \"\"" => "Interrupt", "raise SignalException, \"TERM\"" => "SignalException: SIGTERM" }.each do |written, said|
+      rule = "rule :x, \"x\" do\n  formula ->(a:) { #{written} }\n  example a: 1, gives: 1\nend\n"
+      assert_equal ["s.rb:13: the formula of :x could not calculate this example (#{said})"], mistakes(SHOP + rule), written
+      assert_equal ["s.rb:12: this line cannot be read as a statement of a spec (#{said})"],
+                   mistakes("#{SHOP}scenario :x, :clerk, \"x\" do\n  #{written}\nend\n"), written
+    end
+    silent = "raise Class.new(ArgumentError) { def message = raise }"
+    assert_equal ["s.rb:13: the formula of :x does not take these inputs: #<Class>"],
+                 mistakes("#{SHOP}rule :x, \"x\" do\n  formula ->(a:) { #{silent} }\n  example a: 1, gives: 1\nend\n")
+    assert_match(/\As\.rb:12: .*#<Class>/, mistakes("#{SHOP}scenario :x, :clerk, \"x\" do\n  #{silent}\nend\n").first)
+    two = ->(raised) { mistakes("#{SHOP}rule :x, \"x\" do\n  formula ->(a:) { raise #{raised}, \"x\" }\n  example a: 1, gives: 1\n  example a: 2, gives: 1\nend\n").size }
+    assert_equal [2, 1], [two.("Exception"), two.("Interrupt")]
   end
 
   # Text that is not UTF-8 is refused where it is said, a free value included: a drawing would end on it with a backtrace.
