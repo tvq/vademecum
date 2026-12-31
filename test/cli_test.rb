@@ -218,6 +218,17 @@ class CliTest < Minitest::Test
     assert_equal [1, true], [status.exitstatus, err.start_with?("The spec does not load:")], err.scrub
   end
 
+  # An empty name, as a variable of a script that is not set gives it, is seen in the message.
+  def test_an_empty_name_is_shown_as_one
+    { "" => ':""', ":" => ':""', " " => ':" "' }.each do |given, shown|
+      [%w[about], %w[who], %w[covered], %w[draw scenario]].each do |command|
+        _, err, status = capture(RbConfig.ruby, *UTF8, PROGRAM, *command, given, EXAMPLE)
+        assert_equal 2, status.exitstatus, err
+        assert err.start_with?("#{shown} is not a"), err
+      end
+    end
+  end
+
   # A name with a line break is asked for as it is written, or with a space for the break, as every answer shows it.
   def test_a_name_with_a_line_break_is_found
     spec = File.join(@dir, "main.rb").tap { File.write(it, %(product :shop, "a shop"\nactor :"night\\nclerk", "sells"\n)) }

@@ -232,7 +232,7 @@ module Vademecum
     end
 
     def unknown(value, among, what)
-      Unknown.new(":#{one_line(value)} is not #{what}.#{hint(value, among)}\n" \
+      Unknown.new("#{sentence?(value.to_s) ? ":#{one_line(value)}" : literal(value)} is not #{what}.#{hint(value, among)}\n" \
                   "The spec does not know it. Do not guess and do not add it yourself: ask the owner of the spec.")
     end
 
