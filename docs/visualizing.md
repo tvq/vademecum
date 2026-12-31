@@ -233,10 +233,12 @@ backtick, the first of `%%` or `[[`, a letter of `direction LR` and its kin; in 
 reads a label as Markdown, also `*`, `\`, an `_` that does not stand inside a word, and a `:` before another or at the
 end) as Mermaid's entity codes, sets a word joiner, which shows as nothing, inside `$$`, `fa:fa-NAME`, `\n` and
 Mermaid's own spelling of a code, writes a line break as a space, and gives a name that is not a plain word an id of
-its own. On the map the spaces inside a name, also inside a mark, are no-break ones: Mermaid wraps a long label at its
-spaces, and the end of a name (`… of buyer`) would stand on a row of its own like a mark. A few texts still look
-otherwise than written ([`status.md`](status.md#known-weaknesses)). The tests of this repository check every line of
-the text against what `draw` writes, on both examples and on specs that try; they do not run Mermaid.
+its own. In the same way `&lt;` stands as written, and Mermaid neither drops a `wrap:` at the start of a text nor cuts
+a line that reads as a style (`style x fill:#fff;`). On the map the spaces inside a name, also inside a mark, are
+no-break ones: Mermaid wraps a long label at its spaces, and the end of a name (`… of buyer`) would stand on a row of
+its own like a mark. A few texts still look otherwise than written ([`status.md`](status.md#known-weaknesses)). The
+tests of this repository check every line of the text against what `draw` writes, on both examples and on specs that
+try; they do not run Mermaid.
 
 ## What we advise against
 

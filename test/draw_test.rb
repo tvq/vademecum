@@ -145,7 +145,7 @@ class DrawTest < Minitest::Test
   def test_the_texts_of_a_scenario_are_cut_into_short_rows
     BOOKS.each do |book|
       book.names(:scenario).each do |name|
-        labels = book.draw(:scenario, name).lines(chomp: true).filter_map { it[/\A  (?:Note [^:]*|\w+->>\w+): (.*)/, 1] }
+        labels = book.draw(:scenario, name).scan(/^  (?:Note [^:]*|\w+->>\w+): (.*)$/).flatten
         labels.flat_map { it.split("<br/>") }.each do |row|
           assert row.size <= 30 || !row.delete_prefix("• ").include?(" "), "#{name}: #{row}"
         end
@@ -871,7 +871,7 @@ class DrawTest < Minitest::Test
      "as post   link p_shop: Home", "… and 1 more: about pay link p_x: Home",
      "because the #lt;i#gt;law#lt;/i#gt;#59; click p_x href #quot;https://e.x/why#quot; #37;%{init:",
      "because it is #lt;u#gt;heavy#lt;/u#gt; link p_shop: Why @ https://e.x/r#59; about :stall#quot;]",
-     %(["zone#lt;i#gt;   click a_z href), "<br/>in stall#quot;]   style n_x fill:red<br/>of buyer   click p_buyer href"]
+     %(["zone#lt;i#gt;   click a_z href), "<br/>in stall#quot;]   styl#101; n_x fill:red<br/>of buyer   click p_buyer href"]
       .each { assert_includes all, it, "a name or a sentence stands as text" }
     assert_match(/^  note right of s__\h+: nothing leads here$/, all)
     drawn_once = drawn.first.scan(/^ +(n_\w+)[\[(]/).flatten
@@ -974,6 +974,93 @@ class DrawTest < Minitest::Test
                  drawn.scan(/^  s_\w+ --> s_\w+: (.*)$/).flatten
   end
 
+  # Mermaid puts the labels of a map, a life and a journey into the picture as HTML, where &lt; is one character, and so
+  # is &copy without its semicolon. The & is a code there, with a word joiner after it, so that it starts no reference
+  # however often the text is decoded. In a scenario a label is text, and the & stays as it is.
+  def test_a_reference_to_an_entity_stands_as_written
+    book = tiny(<<~'SPEC')
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      define :"a&amp;b", "a thing" do
+        states :"&lt;b&gt;", :"&#38;"
+      end
+      define :jar, "a jar", in: :"a&amp;b" do
+        one :"&copy", "whose it is", is: :buyer
+      end
+      define :"q&", "a thing whose name holds no reference"
+      action :"R&D", "to look &lt;i&gt;", changes: :"a&amp;b", from: :"&lt;b&gt;", to: :"&#38;", by: :buyer
+      scenario :look, :buyer, "to see a&amp;b" do
+        step :buyer, :"R&D"
+      end
+      journey :visit, :buyer, "to come", through: [:look]
+    SPEC
+    every_drawing(book).each { assert_inert it }
+    { book.draw(:map) => ['["a~amp#59;b"]', '["jar<br/>in a~amp#59;b"]', '-- "one ~copy" -->', '["q&"]'],
+      book.draw(:states, :"a&amp;b") => ['"~lt#59;b~gt#59;" as ', '"~#35;38#59;" as ', ": R~D"],
+      book.draw(:scenario, :visit) => ["1. look: to see a~amp#59;b", "buyer: to look ~lt#59;i~gt#59;"],
+      book.draw(:scenario, :look) => ["R&D: to look &lt#59;i&gt#59;"] }.each do |drawn, texts|
+      texts.each { assert_includes drawn.gsub("look<br/>", "look "), it.gsub("~", "#38;#8288;") }
+    end
+  end
+
+  # Mermaid takes wrap: and nowrap: at the start of a text of a scenario for a setting of its own and drops them: an
+  # action named wrap would lose its name. Elsewhere in a text they are text.
+  def test_a_text_that_starts_with_wrap_keeps_its_first_word
+    drawn = tiny(<<~'SPEC').draw(:scenario, :gift)
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      external :"nowrap:post", "a post office"
+      define :order, "what was bought"
+      action :wrap, "to pack", changes: :order, by: :buyer do
+        effect "wrap: a ribbon is added"
+        effect "nowrap: it is sent", via: :"nowrap:post"
+      end
+      scenario :gift, :buyer, "to give" do
+        step :buyer, :wrap
+        step :buyer, " :wrap: it, then wrap: it"
+      end
+    SPEC
+    assert_inert drawn
+    assert_equal ["wrap#58; to pack", "nowrap#58; it is sent", ":wrap#58; it, then wrap: it"],
+                 drawn.scan(/^  (?:\w+->>\w+|Note over \w+): (.*)$/).flatten
+    assert_includes drawn, " as nowrap#58;post\n"
+    assert_includes drawn, "• wrap: a ribbon is added"
+  end
+
+  # Mermaid takes a line that holds style or classDef and then a colon, a code and a semicolon for a style, and takes its
+  # last semicolon away: the code before it breaks, and in a scenario the rest of the line is gone. The word may stand
+  # far from the colon, and in the id of a name too.
+  def test_a_line_that_reads_as_a_style_loses_nothing
+    book = tiny(<<~'SPEC')
+      product :shop, "a shop"
+      actor :buyer, "somebody who buys"
+      actor :style_maker, "somebody who chooses"
+      define :"style x fill:#fff;", "a thing" do
+        states :"classDef a:#b;", :paid
+      end
+      define :order, "a thing" do
+        states :new, :old
+      end
+      action :choose, "to choose", changes: :order, from: :new, to: :old, by: :style_maker do
+        effect "the style is kept", if: { order: :old }, because: "it is asked for", about: :order
+      end
+      action :plain, "to keep a style", changes: :"style x fill:#fff;", from: :"classDef a:#b;", to: :paid, by: :buyer
+      scenario :look, :buyer, "to see" do
+        step :style_maker, :choose, "the hat (:one); quickly"
+        step :buyer, :plain
+      end
+      journey :visit, :buyer, "to come", through: [:look]
+    SPEC
+    every_drawing(book).each { assert_inert it }
+    assert_includes book.draw(:map), '["styl#101;~x~fill:#35;fff#59;"]'.tr("~", "\u00a0")
+    assert_includes book.draw(:states, :"style x fill:#fff;"), '"classDe#102; a:#35;b#59;" as '
+    drawn = book.draw(:scenario, :look)
+    assert_includes drawn, "• the styl#101; is kept"
+    assert_includes drawn, ": plain: to keep a style", "a line that does not read so keeps its words"
+    refute_includes drawn, "p_style", "an id with the word in it would make the line of its arrow a style"
+    assert_includes drawn, " as style_maker\n"
+  end
+
   # Mermaid wraps a long label at its spaces: a name that wrapped before "of buyer" would show a row like a mark.
   def test_no_name_on_the_map_wraps_into_a_row_that_reads_as_a_mark
     map = tiny(<<~'SPEC').draw(:map)
@@ -1034,6 +1121,12 @@ class DrawTest < Minitest::Test
       decoded = text.gsub(/#(\d+);/) { $1.to_i.chr(Encoding::UTF_8) }
       refute_match(/\$\$|fa[bklrs]?:fa-/, decoded, "no math and no icon once Mermaid has decoded its codes")
       refute_match(/\\n|\ufb02\u00b0/, decoded, "no row of a label but draw's own, once decoded too")
+      refute_match(/(?:style|classDef).*:\S*#.*;/, text, "no line that Mermaid takes for a style")
+      if text.start_with?("sequenceDiagram")   # what is a setting at the start of a text there
+        refute_match(/^  (?:\w+ \w+ as |\w+->>\w+: |Note [^:]+: )\s*:?(?:no)?wrap:/, text, "no setting of a wrap")
+      else
+        refute_match(/&[#[:alpha:]]/, decoded, "no reference to an entity, once decoded too")
+      end
       labels = text.scan(/^  (?:state "([^"]*)" as |\w+ --> \w+: (.*)$)/).flatten.compact
       refute_match(/^  \w+ --> \w+: .*:(?::|\s*$)/, text, "no colon that ends the text of a move")
       labels.each { refute_match(/[*\\]|(?<!\w)_|_(?!\w)/, it, "no Markdown in the picture of a life") }

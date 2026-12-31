@@ -5,7 +5,7 @@ module Vademecum
   # render inside Markdown: the pictures need no build step and are drawn again whenever the spec changes. What a
   # drawing shows is worked out once (scene_of, legs_of, life_of, chart_of, grid) and only then written as Mermaid;
   # sketch.rb writes the same as plain text. A name or a sentence of the spec goes into Mermaid only through ident (an
-  # id), inert, unmarked, unbroken or mermaid (a label), so that it stands in a picture as text and starts nothing
+  # id), inert, spelled, unmarked or unbroken (a label), so that it stands in a picture as text and starts nothing
   # there; into the Markdown around the pictures only through sentence (a heading, a line, an item of a list,
   # a cell of a table), code (a name in a line) or cell (a name in a code span in a table), so that it stays where it
   # is put.
@@ -51,6 +51,16 @@ module Vademecum
     # colon or at the end, where the text of a move ends and the picture fails. In a scenario these are text, and a code
     # there would only make the box of a note wider.
     LIFE_MARKS = /[*\\]|(?<![[:alnum:]])_|_(?![[:alnum:]])|:(?=:|[[:space:]]*\z)/
+
+    # wrap: and nowrap: at the start of a text of a scenario, which Mermaid takes for a setting and drops.
+    WRAPPED = /\A[[:space:]\ufeff]*:?(?:no)?wrap\K:/
+    # A reference to an entity (&lt;, also &lt), which is one character where Mermaid puts a label into the picture as
+    # HTML: on a map, in a life and in a journey.
+    REFERENCE = /&(?=[#A-Za-z])/
+    # A line that Mermaid takes for a style: it takes the last semicolon away, which breaks the code before it, and in
+    # a scenario the rest of the line goes with it. One letter of the word is written as its code, only in such a line.
+    STYLED     = /(?:style|classDef).*:\S*#.*;/
+    STYLE_WORD = /(?<=styl)e|(?<=classDe)f/
 
     # A scenario: the actors who take a step (the hero last, next to the system), the system, the outside services
     # it calls, and its steps.
@@ -201,18 +211,18 @@ module Vademecum
         [SETTINGS, "sequenceDiagram", *scene.people.map { "  actor p_#{ident(it)} as #{inert(it)}" },
          "  participant p_#{ident(system)} as #{inert(system)}",
          *scene.outside.map { "  participant p_#{ident(it)} as #{inert(it)}" },
-         *scene.steps.flat_map { arrows(it, system) }].join("\n")
+         *scene.steps.flat_map { arrows(it, system) }].then { picture(it) }
       end
 
       # One step: the request, the calls to outside services, and one note with what follows.
       def arrows(step, system)
-        return ["  Note over p_#{ident(step.who)}: #{mermaid(step.text, SHORT)}"] unless step.action
+        return ["  Note over p_#{ident(step.who)}: #{rows(inert(step.text), SHORT)}"] unless step.action
 
         note = [*step.said.map { "• #{it}" }, *("… and #{step.more} more: about #{step.action}" if step.more > 0)]
-          .map { mermaid(it, SHORT) }
-        ["  p_#{ident(step.who)}->>p_#{ident(system)}: #{mermaid(step.text, SHORT)}",
-         *("  p_#{ident(system)}->>p_#{ident(step.via)}: #{mermaid(step.via, SHORT)}" if step.via),
-         *step.calls.map { |to, text| "  p_#{ident(system)}->>p_#{ident(to)}: #{mermaid(text, SHORT)}" },
+          .map { rows(inert(it), SHORT) }
+        ["  p_#{ident(step.who)}->>p_#{ident(system)}: #{rows(inert(step.text), SHORT)}",
+         *("  p_#{ident(system)}->>p_#{ident(step.via)}: #{rows(inert(step.via), SHORT)}" if step.via),
+         *step.calls.map { |to, text| "  p_#{ident(system)}->>p_#{ident(to)}: #{rows(inert(text), SHORT)}" },
          *("  Note right of p_#{ident(system)}: #{note.join("<br/>")}" unless note.empty?)]
       end
 
@@ -222,16 +232,17 @@ module Vademecum
         legs  = legs_of(journey)
         boxes = legs.each.with_index(1).flat_map do |(part, steps), i|
           shapes = steps.each_with_index.map do |(who, what, action), j|
-            text = mermaid("#{who}: #{what}")
+            text = rows(spelled("#{who}: #{what}"), ROW)
             ["j_#{ident(part.name)}_#{j}", action ? %(["#{text}"]) : %((["#{text}"]))]
           end
-          [%(  subgraph g_#{ident(part.name)}["#{i}. #{mermaid("#{part.name}: #{part.text}")}"]), "    direction TB",
+          title = rows(spelled("#{part.name}: #{part.text}"), ROW)
+          [%(  subgraph g_#{ident(part.name)}["#{i}. #{title}"]), "    direction TB",
            *shapes.map { |id, shape| "    #{id}#{shape}" },
            *shapes.map(&:first).each_cons(2).map { "    #{_1} --> #{_2}" },
            "  end"]
         end
         order = legs.map { ident(it[0].name) }.each_cons(2).map { "  g_#{_1} --> g_#{_2}" }
-        ["flowchart TB", *boxes, *order].join("\n")
+        picture(["flowchart TB", *boxes, *order])
       end
 
       def life(entity)
@@ -243,7 +254,7 @@ module Vademecum
          *life.moves.map do |from, to, label|
            "  #{from ? "s_#{ident(from)}" : "any"} --> s_#{ident(to)}: #{unmarked(label)}"
          end,
-         *life.lost.map { "  note right of s_#{ident(it)}: nothing leads here" }].join("\n")
+         *life.lost.map { "  note right of s_#{ident(it)}: nothing leads here" }].then { picture(it) }
       end
 
       # The map runs across and an area down: what no arrow joins, Mermaid sets beside that way, so the areas stand one
@@ -259,11 +270,11 @@ module Vademecum
            body = found.map { node(it) }
            next body unless area
 
-           [%(  subgraph a_#{ident(area)}["#{inert(area)}"]), "    direction TB", *body.map { "  #{it}" }, "  end"]
+           [%(  subgraph a_#{ident(area)}["#{spelled(area)}"]), "    direction TB", *body.map { "  #{it}" }, "  end"]
          end,
          *map.ties.map do |from, to, label, dotted|
-           %(  n_#{ident(from)} #{dotted ? "-." : "--"} "#{inert(label)}" #{dotted ? ".->" : "-->"} n_#{ident(to)})
-         end].join("\n")
+           %(  n_#{ident(from)} #{dotted ? "-." : "--"} "#{spelled(label)}" #{dotted ? ".->" : "-->"} n_#{ident(to)})
+         end].then { picture(it) }
       end
 
       # An entity on the map: its name and, each on a row of its own, that it is a place, its roles and its marks. A role
@@ -342,10 +353,13 @@ module Vademecum
       # a backslash before each pipe. A name that has one there itself cannot be written so, and stands as text.
       def cell(name) = flat(name).include?("\\|") ? sentence(name) : code(name).gsub("|") { "\\|" }
 
-      # A sentence as a label, inert, broken between words into rows of at most so many characters.
-      def mermaid(text, row = ROW)
-        inert(text).split.each_with_object([+""]) do |word, rows|
-          fits = rows.last.empty? || rows.last.size + word.size < row
+      # A drawing from its lines, none of which reads as a style.
+      def picture(lines) = lines.map { it.match?(STYLED) ? it.gsub(STYLE_WORD) { "##{it.ord};" } : it }.join("\n")
+
+      # A label broken between words into rows of at most so many characters.
+      def rows(label, most)
+        label.split.each_with_object([+""]) do |word, rows|
+          fits = rows.last.empty? || rows.last.size + word.size < most
           fits ? rows.last << (rows.last.empty? ? "" : " ") << word : rows << +word
         end.join("<br/>")
       end
@@ -353,18 +367,29 @@ module Vademecum
       # Text that Mermaid shows as written and that starts nothing: no line break (a carriage return alone among them)
       # to start a line of its own, then nothing Mermaid reads as more than text (MERMAID_MARKS, DIRECTED), each
       # written as Mermaid's entity code.
-      def inert(text) = text.to_s.gsub(/\R/, " ").gsub(MERMAID_MARKS, MERMAID_CODES).gsub(DIRECTED) { "##{it.ord};" }
+      def inert(text)
+        text.to_s.gsub(/\R/, " ").gsub(MERMAID_MARKS, MERMAID_CODES).gsub(DIRECTED) { "##{it.ord};" }
+            .sub(WRAPPED, "#58;")
+      end
 
-      # A name in the picture of a life, inert, and what is more than text there alone as Mermaid's entity codes too.
-      def unmarked(text) = inert(text).gsub(LIFE_MARKS) { "##{it.ord};" }
+      # The same in a label that is HTML in the picture, where a & starts no reference to an entity: it is a code, and
+      # a word joiner after it keeps it from the letters that follow, however often the text is decoded.
+      def spelled(text) = inert(text).gsub(REFERENCE, "#38;#8288;")
 
-      # A name in a node of the map, inert, each space a no-break one: Mermaid wraps a long label at its spaces, and
+      # A name in the picture of a life, spelled, and what is more than text there alone as Mermaid's entity codes too.
+      def unmarked(text) = spelled(text).gsub(LIFE_MARKS) { "##{it.ord};" }
+
+      # A name in a node of the map, spelled, each space a no-break one: Mermaid wraps a long label at its spaces, and
       # the end of a name would stand on a row of its own, as a mark does.
-      def unbroken(text) = inert(text).gsub(/[[:space:]\u200b]/, "\u00a0")
+      def unbroken(text) = spelled(text).gsub(/[[:space:]\u200b]/, "\u00a0")
 
       # A name as part of a Mermaid id. A word of letters, digits and _ that starts with a letter stays as written; any
       # other name is written as _ and its bytes in hex, which no such word can be, so that two names never share an id
-      # and no name can end the id and add a statement of its own.
-      def ident(name) = name.to_s.match?(/\A[A-Za-z][A-Za-z0-9_]*\z/) ? name.to_s : "_#{name.to_s.unpack1("H*")}"
+      # and no name can end the id and add a statement of its own. So is a word that would make its line read as a style
+      # (STYLED), since an id holds no code.
+      def ident(name)
+        word = name.to_s
+        word.match?(/\A[A-Za-z][A-Za-z0-9_]*\z/) && !word.match?(/style|classDef/) ? word : "_#{word.unpack1("H*")}"
+      end
   end
 end
