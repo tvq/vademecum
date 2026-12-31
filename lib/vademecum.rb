@@ -25,7 +25,8 @@ module Vademecum
                question].freeze
   INSIDE  = { actor: [:role, *BEING], place: [:accessed_by, :kinds, *BEING], define: [:kinds, *BEING],
               action: %i[allow never effect], event: %i[effect], scenario: %i[step], rule: %i[formula example] }.freeze
-  # What each word takes besides because: and about:, which every word takes.
+  REASONS = %i[because about].freeze   # the options that go with every word
+  # What each word takes besides them.
   OPTIONS = { role: %i[is], place: %i[in], define: %i[in of], accessed_by: %i[through], one: %i[is optional],
               many: %i[is], starts_as: %i[if unless], action: CRUD + %i[from to by if unless also_outside via],
               event: CRUD + %i[from to via], allow: %i[if unless also_outside], never: %i[if unless],
@@ -35,7 +36,7 @@ module Vademecum
   # The marks of a scenario that the system does not do (yet). A scenario without status: is done: the system does it.
   MARKS   = { draft: "not agreed with the owner yet; the system does not do it",
               in_progress: "agreed, the owner said to build it; the system does not do it yet" }.freeze
-  FREE    = %i[kinds states example].freeze   # their keywords are values or inputs, not options
+  FREE    = %i[kinds states example].freeze   # their other keywords are values or inputs, not options
   FIXED   = %i[creator own].freeze            # condition words that are not names of the spec
   GEMS    = %i[gem gem_original_require].freeze   # what RubyGems adds to Ruby's own; bin/vademecum leaves it out
   MAIN    = "main.rb"                         # in a spec of several files: the one that describes the product
@@ -52,11 +53,14 @@ module Vademecum
     # The lines it takes, quoted from the file, read as UTF-8 as Ruby reads the file itself, whatever the locale says.
     def code = File.readlines(file, encoding: Encoding::UTF_8)[(line - 1)..(last_line - 1)].join
 
+    # The sentences of the values that kinds and states list, by the name of the value; none for another word.
+    def sentences = %i[kinds states].include?(word) ? opts.except(*REASONS) : {}
+
     # The statement as it reads in the spec. A formula is code, so it is its first line as it is written.
     def source
       return code.lines.first.strip if word == :formula
 
-      plain = FREE.include?(word) ? args - opts.keys : args
+      plain = args - sentences.keys
       "#{word} #{[*plain.map { Vademecum.literal(it) }, *opts.map { "#{_1}: #{Vademecum.literal(_2)}" }].join(", ")}"
     end
   end
@@ -74,8 +78,8 @@ module Vademecum
     def define(name, text, **, &)              = Vademecum.say(:define, [name, text], **, &)
     def one(name, text = nil, **, &)           = Vademecum.say(:one, [name, text].compact, **, &)
     def many(name, text = nil, **, &)          = Vademecum.say(:many, [name, text].compact, **, &)
-    def kinds(*names, **defined, &)            = Vademecum.say(:kinds, names + defined.keys, **defined, &)
-    def states(*names, **defined, &)           = Vademecum.say(:states, names + defined.keys, **defined, &)
+    def kinds(*names, **defined, &)            = Vademecum.say(:kinds, names + (defined.keys - REASONS), **defined, &)
+    def states(*names, **defined, &)           = Vademecum.say(:states, names + (defined.keys - REASONS), **defined, &)
     def starts_as(value, **, &)                = Vademecum.say(:starts_as, [value], **, &)
     def flag(name, text, **, &)                = Vademecum.say(:flag, [name, text], **, &)
     def action(name, text, **, &)              = Vademecum.say(:action, [name, text], **, &)
@@ -321,10 +325,10 @@ module Vademecum
                        "is not empty"
         end
 
-        reason = opts[:because] unless FREE.include?(word)
+        reason = opts[:because] unless word == :example
         raise Error, "#{here}: because: takes a quoted sentence that is not empty" unless
           reason.nil? || (reason.is_a?(String) && !reason.empty?)
-        known = OPTIONS.fetch(word, []) + %i[because about]
+        known = OPTIONS.fetch(word, []) + REASONS
         (FREE.include?(word) ? [] : opts.keys - known).each do |key|
           raise Error, "#{here}: #{word} does not take #{key}:.#{hint(key, known).sub(/:(\w+)\?/, '\1:?')} " \
                        "It takes: #{known.map { "#{it}:" }.join(", ")}"

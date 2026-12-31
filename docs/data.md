@@ -155,19 +155,19 @@ An actor also holds every key under
 | `accessed_by` | Who belongs to a place: records with `who` and `through`. `[]` for a thing. | written |
 | `who` | In a line of `accessed_by`: the actors and roles that may belong. | written |
 | `through` | In a line of `accessed_by`: the thing that one has to have to belong, or `null`. | written |
-| `kinds` | The kinds, each `name`, `text` and `at`, the place of the line that lists them. | written |
+| `kinds` | The kinds, each `name`, `text`, `because`, `about` and `at`; the last three are those of the line that lists them. | written |
 
 ### What an actor, a place and a thing say of themselves
 
 | Key | Meaning | From |
 |---|---|---|
 | `links` | The `one` and `many` lines, in the keys below. | written |
-| `states` | The states of its life, each `name`, `text`, `initial` and `at`, the place of the line that lists them. | written |
+| `states` | The states of its life, each `name`, `text`, `because`, `about`, `initial` and `at`; `because`, `about` and `at` are those of the line that lists them. | written |
 | `initial` | In a state or a value of a feature: it starts as this one when no condition says otherwise. | computed |
 | `starts_as` | The `starts_as` lines: `value`, `if`, `unless`. | written |
 | `value` | In a line of `starts_as`: the state, or the value of a feature, that it starts as. | written |
 | `features` | The features (`states` with a name and a sentence), each with its `values`. | written |
-| `values` | In a feature: its values, each `name`, `text` and `initial`. | written |
+| `values` | In a feature: its values, each `name`, `text`, `because`, `about` and `initial`; `because` and `about` are those of the feature. | written |
 | `flags` | The flags. | written |
 | `starts` | The states its life may start in, the initial one first: also those of a `starts_as` with a condition, and those an action creates it in. | computed |
 | `lost` | The states that nothing leads to and that it does not start in. | computed |
@@ -371,7 +371,8 @@ The order of states, kinds and values is written: the first state is the initial
 
 Some statements appear in more than one place: an effect, an `allow` and a `never` line under their action and in the
 steps that use it, a question under `questions`, `along`, `status` and `gaps`, a possibility in the header of an action
-(`by`, `if`, `unless`, `also_outside`) and in `allow`. Count each once. An effect added in another file is a change of
+(`by`, `if`, `unless`, `also_outside`) and in `allow`, the `because` and `about` of a `kinds` or `states` line in every
+value it lists. Count each once. An effect added in another file is a change of
 that effect, not of the header of its action. To show the consequences too, compare the keys left out, apart from the
 changed statements.
 
