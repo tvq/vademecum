@@ -675,8 +675,8 @@ module Vademecum
         in Symbol if misnamed?(condition, entity) then []
         in Symbol
           among = values(entity) + names(:setting)
-          ["#{line.at}: :#{condition} is not a state, a kind, a flag or a role in :#{entity}, nor a setting, " \
-           "nor the word :creator or :own.#{Vademecum.hint(condition, among)}"]
+          ["#{line.at}: :#{condition} is not a state, a kind, a value of a feature, a flag or a role in :#{entity}, " \
+           "nor a setting, nor the word :creator or :own.#{Vademecum.hint(condition, among)}"]
         else ["#{line.at}: the condition #{Vademecum.literal(condition)} is neither a name nor a sentence"]
         end
       end

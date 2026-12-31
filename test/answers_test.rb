@@ -749,7 +749,7 @@ class AnswersTest < Minitest::Test
       book("", "define :parcel, \"a parcel\" do\n  kinds :small, :big, because: \"so\"\nend\n" \
                "action :weigh, \"to weigh\", reads: :parcel, by: :clerk, if: :because\n")
     end
-    assert_includes error.message, "main.rb:12: :because is not a state, a kind, a flag or a role in :parcel"
+    assert_includes error.message, "main.rb:12: :because is not a state, a kind, a value of a feature, a flag or a role in :parcel"
   end
 
   # A name is a name: a state called :because is one, and the reason of its line is not its sentence.

@@ -142,11 +142,11 @@ Units of a limit: `seconds`, `minutes`, `hours`, `days`, `characters`, `kilobyte
 | `from: :draft, to: :issued` | With `changes:`: a change of state. |
 | `sets: :unread`, `clears: :unread` | With `effect` that has `changes:`: the effect sets or clears a flag of that thing. |
 | `by: :owner` | Who does it: in the header of an action and with `setting`. Naming an actor names every role of it; naming a role names the roles that are also it (`is:`). |
-| `if: :issued` | The thing of this action is in this state, of this kind, has this flag or this role. With `creates:`: the new thing is such, so a state named this way is one the thing may start in. |
+| `if: :issued` | The thing of this action is in this state, of this kind, has this value of a feature, this flag or this role. With `creates:`: the new thing is such, so a state named this way is one the thing may start in. |
 | `if: :outgoing_mail` | This setting is on. |
 | `if: :creator` | Whoever acts is the one who created this thing: performed the action that creates it (`creates:`), directly or by an effect. So every thing created by an action has exactly one creator. |
 | `if: :own` | Whoever acts is the one whose thing it is (`of:`), or is that thing itself. |
-| `if: { user: :active }` | Another thing is in this state, of this kind or has this flag. |
+| `if: { user: :active }` | Another thing is in this state, of this kind, has this value of a feature or this flag. |
 | `if: { customer: [:new, :active] }` | Another thing is in one of these states, of one of these kinds or has one of these flags. |
 | `if: "sentence"` | A condition that cannot be named with one word. |
 | `if: [:a, "sentence"]`, `unless: …` | All the conditions at once. `unless:` means “except when”. |

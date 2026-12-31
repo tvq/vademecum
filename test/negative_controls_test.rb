@@ -247,7 +247,7 @@ class NegativeControlsTest < Minitest::Test
      "never  if: \"it is a voice note\", unless: :voice_notes", "never  about: :voice_notes",
      ["never needs if: or unless:"]],
     ["if: an unknown kind", :campfire, "rooms.rb", "never  if: :direct,", "never  if: :drect,",
-     [":drect is not a state, a kind, a flag or a role in :room, nor a setting", "Did you mean :direct?"]],
+     [":drect is not a state, a kind, a value of a feature, a flag or a role in :room, nor a setting", "Did you mean :direct?"]],
     ["unless: an unknown setting", :campfire, "conversation.rb", "unless: :voice_notes", "unless: :voice_note",
      ["nor a setting, nor the word :creator or :own", "Did you mean :voice_notes?"]],
     ["if: with an unknown other thing", :campfire, "identity.rb", "by: :guest, if: { user: :active } do",
@@ -1118,6 +1118,20 @@ class NegativeControlsTest < Minitest::Test
     assert_equal 1, mistakes(SHOP + broken).size
   end
 
+  # What if: takes is said whole, in the message and in the vocabulary.
+  def test_a_value_of_a_feature_is_named_among_what_a_condition_takes
+    box = "define :box, \"a box\" do\n  states :look, \"its look\", :plain, :gilt\nend\n"
+    act = "action :x, \"x\", on: %s, by: :clerk, if: %s\n"
+    [[":box", ":plain"], [":sale", "{ box: :gilt }"]].each { |on, held| assert loads(SHOP + box + format(act, on, held)) }
+    assert_equal ["s.rb:14: :plan is not a state, a kind, a value of a feature, a flag or a role in :box, nor a setting, " \
+                  "nor the word :creator or :own. Did you mean :plain?"], mistakes(SHOP + box + format(act, ":box", ":plan"))
+    words = File.read(File.join(__dir__, "..", "docs", "words.md"), encoding: Encoding::UTF_8)
+    assert_includes words, "| `if: :issued` | The thing of this action is in this state, of this kind, has this value " \
+                           "of a feature, this flag or this role. "
+    assert_includes words, "| `if: { user: :active }` | Another thing is in this state, of this kind, has this value " \
+                           "of a feature or this flag. |"
+  end
+
   # A word that takes any number of values by position would drop one that is extra or in the wrong place.
   def test_no_value_given_by_position_is_dropped
     step = "scenario :x, :clerk, \"x\" do\n  step %s\nend\n"
@@ -1210,7 +1224,7 @@ class NegativeControlsTest < Minitest::Test
              [2, "flag: the name is a symbol (:name), and the sentence after it is a quoted string that is not empty"])
     refused.(%(#{format(crate, 'kinds :small, "big"')}rule :r, "a rule", about: :big), [2, "kinds#{list}"])
     refused.(format(crate, "kinds :small, :large"),
-             [4, ":big is not a state, a kind, a flag or a role in :crate, nor a setting, nor the word :creator or :own."])
+             [4, ":big is not a state, a kind, a value of a feature, a flag or a role in :crate, nor a setting, nor the word :creator or :own."])
     # Who may take a step, when the action or the role does not hold.
     step = %(scenario :x, :clerk, "x" do\n  step :clerk, :look\nend\n)
     who  = "is not an actor or a role."
