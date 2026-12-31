@@ -39,6 +39,7 @@ module Vademecum
   FREE    = %i[kinds states example].freeze   # their other keywords are values or inputs, not options
   LOOSE   = { setting: %i[default], rule: %i[source] }.freeze   # options whose value may be of any of these kinds:
   PLAIN   = [NilClass, TrueClass, FalseClass, Symbol, String, Integer, Float, Rational, Array, Hash].freeze
+  BREAK   = /[[:space:]]*\R[[:space:]]*/   # a line break in a name or a sentence, and the space around it
   FIXED   = %i[creator own].freeze            # condition words that are not names of the spec
   GEMS    = %i[gem gem_original_require].freeze   # what RubyGems adds to Ruby's own, where it is loaded
   # The libraries of Ruby's own that the tool uses, Prism apart; digest/sha2 is loaded by digest, when it is needed.
@@ -134,6 +135,9 @@ module Vademecum
       place = caller_locations.find { it.path == @file }
       line = place&.lineno
       here = "#{@below.fetch(@file)}:#{line}"
+      stands!(word, here)
+      plain!(word, args, opts, here)
+      args, opts = one_line(args), one_line(opts, free(word, opts))
       placed!(word, args, opts, here)
       raise Error, "#{here}: #{word} does not open a block (do … end); these do: #{INSIDE.keys.join(", ")}" if
         block && !INSIDE.key?(word)
@@ -190,6 +194,17 @@ module Vademecum
     # A quoted sentence that says something: not an empty one, nor one of spaces.
     def sentence?(value) = String === value && !value.match?(/\A[[:space:]]*\z/)
 
+    # A name, or what holds names (a list, a hash; free: keys whose values stay as written), with each line break
+    # in a name, and the space around it, read as one space: a name stands on one line wherever it is shown.
+    def one_line(value, free = [])
+      case value
+      when Symbol then value.name.match?(BREAK) ? value.name.gsub(BREAK, " ").to_sym : value
+      when Array  then value.map { one_line(it) }
+      when Hash   then value.to_h { |key, held| [one_line(key), free.include?(key) ? held : one_line(held)] }
+      else value
+      end
+    end
+
     # A likely meant name: a near spelling, or else a longer name it starts (:admin, :administrator). The spelling
     # checker is required here, where it is used: without RubyGems Ruby does not load it at the start. A Ruby that
     # cannot load it gives no hint, and nothing else changes.
@@ -217,7 +232,7 @@ module Vademecum
     end
 
     def unknown(value, among, what)
-      Unknown.new(":#{value} is not #{what}.#{hint(value, among)}\n" \
+      Unknown.new(":#{one_line(value)} is not #{what}.#{hint(value, among)}\n" \
                   "The spec does not know it. Do not guess and do not add it yourself: ask the owner of the spec.")
     end
 
@@ -409,16 +424,18 @@ module Vademecum
                      "(#{error.class}: #{error.message.lines.first&.strip})"
       end
 
-      # Is the word where it may stand, with a name, a sentence and options it knows?
-      def placed!(word, args, opts, here)
+      # Is the word where it may stand?
+      def stands!(word, here)
         outer   = @open.last&.word
         allowed = outer ? INSIDE.fetch(outer, []) : TOP
         where   = outer ? "inside #{outer}" : "at the top level"
         raise Error, "#{here}: #{word} does not stand #{where}; these do: #{allowed.join(", ")}" unless
           allowed.include?(word)
         raise Error, "#{here}: area stands once, as the first statement of the file" if word == :area && !@first
+      end
 
-        plain!(word, args, opts, here)
+      # Does it have a name, a sentence and options it knows?
+      def placed!(word, args, opts, here)
         named = %i[scenario journey].include?(word) ? [args[0], args[1]] : [args[0]]
         sentence = %i[scenario journey].include?(word) ? args[2] : args[1]
         if NAMING.include?(word) && !(named.all?(Symbol) && sentence?(sentence))
@@ -469,7 +486,7 @@ module Vademecum
       # { … } of them, and data has a form for each; anything else stops here, before a check reads or shows it. So do
       # a range and a list without an end, but not in the values that are free (LOOSE, the inputs of an example).
       def plain!(word, args, opts, here)
-        free = word == :example ? opts.keys - REASONS : LOOSE.fetch(word, [])
+        free = free(word, opts)
         [[word, args], [word, opts.keys], *opts].each do |said, value|
           loose = free.include?(said)
           wrong = (loose ? bounds(value) : atoms(value)).filter_map { foreign(it, code: word == :formula) }.first ||
@@ -477,6 +494,9 @@ module Vademecum
           raise Error, "#{here}: #{said}: holds #{wrong}" if wrong
         end
       end
+
+      # The options of a statement whose values are free: any value of the kinds a spec is made of.
+      def free(word, opts) = word == :example ? opts.keys - REASONS : LOOSE.fetch(word, [])
 
       # Why something in a value is no name, sentence or number of a spec, in words, or nil when it is one.
       def foreign(value, code: false)

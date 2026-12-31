@@ -484,7 +484,7 @@ class SketchTest < Minitest::Test
       files = { "main.rb" => main, "zone.rb" => zone, "bare.rb" => bare }
       book  = tiny(files.transform_values { |text| text.gsub("@") { ending } })
       with  = ending == " " ? ending : %("#{ending}").undump
-      asked.map { |kind, name| book.sketch(*kind, *name&.sub("@") { with }&.to_sym) }
+      asked.map { |kind, name| book.sketch(*kind, *name&.sub("@") { with }&.then { Vademecum.one_line(it.to_sym) }) }
     end
     plain = shown.(" ")
     ["first buyer  second seller  the shop → the bank", "… and 2 more: about pay now", "back yard (area)",

@@ -26,7 +26,7 @@ which version is installed.
   `null`; yes and no are `true` and `false`.
 - **Order.** Records stand in the order in which the spec is loaded: `main.rb` first, then the other files by path, and
   each file from top to bottom. Where another order holds, the key says so.
-- **Names** are strings without the colon: `:invoice` is `"invoice"`. **Sentences** are strings exactly as written,
+- **Names** are strings without the colon: `:invoice` is `"invoice"`. A line break in a name is a space. **Sentences** are strings exactly as written,
   never shortened or put in other words.
 - **Text is UTF-8.** A spec with any other text does not load. In the name of a file, a byte that is not valid
   UTF-8 becomes U+FFFD, the replacement character.

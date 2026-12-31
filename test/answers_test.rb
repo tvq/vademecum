@@ -377,6 +377,52 @@ class AnswersTest < Minitest::Test
     refute_includes spec.cases(:call_back), " or :slow"
   end
 
+  # A name with a line break stands on one line, the break as a space, in every answer that words it and in every error;
+  # and in data: the loader reads the break as a space, as the drawings write it. So every answer is that of the same
+  # spec with a space there.
+  def test_a_name_with_a_line_break_stands_on_one_line
+    text = <<~RUBY
+      product :"shop~", "a shop"
+      actor :"host~", "a host" do
+        role :"lead~", "leads"
+      end
+      define :"order~", "what is bought" do
+        states :open, :"paid~"
+        flag :"late~", "it is late"
+      end
+      define :"till~", "a till", in: :"order~"
+      setting :"credit~", "one may pay later", by: :"lead~", default: true
+      action :"buy~", "to buy", changes: :"order~", from: :open, to: :"paid~", by: :"lead~", if: { "order~": :"late~" }
+      action :"look~", "to look", reads: :"order~", by: :"host~", if: [:"paid~", :"credit~"]
+      event :"closing~", "the shop closes", changes: :"order~", to: :"paid~"
+      scenario :"open_shop~", :"host~", "to open" do
+        step :"lead~", :"buy~", if: :"late~"
+      end
+      scenario :"shut~", :"host~", "to shut", status: :draft do
+        step :"lead~", "locks the door"
+      end
+      journey :"day~", :"host~", "a day", through: :"open_shop~"
+      question "why?", about: :"order~"
+    RUBY
+    load = ->(more, written = text) { alone(written.gsub("~", more)) }
+    asked = lambda do |book|
+      all = book.names(*Vademecum::NAMING)
+      [book.summary, book.gaps_report, book.status, book.stats, book.cases, book.sketch, book.draw, book.data, book.covered(*book.names(:scenario).first(1)),
+       *[*all, *book.locals.map(&:name)].map { book.about(it) }, *book.names(:action, :event).map { book.who(it) },
+       *book.names(:actor, :role).map { book.may(it) }, *book.names(:scenario, :journey).map { book.scenario(it) },
+       *book.names(:scenario, :journey, :action).map { book.cases(it) }]
+    end
+    broken = load.(' \n x')
+    asked.(load.(" x")).zip(asked.(broken)).each { |spaced, got| assert_equal spaced, got }
+
+    said = ->(error, &block) { assert_raises(error, &block).message.lines.first.chomp }
+    assert_equal ":orde x is not a name in the spec. Did you mean :order x?", said.(Vademecum::Unknown) { broken.about(:"orde \r\n x") }
+    assert_equal "main.rb:12: :ordr x is not a place, a thing or an actor. Did you mean :order x?",
+                 said.(Vademecum::Error) { load.(' \n x', text.sub('reads: :"order~"', 'reads: :"ordr~"')) }
+    assert_equal "main.rb:9: :order x was already introduced at main.rb:5",
+                 said.(Vademecum::Error) { load.(' \n x', text.sub(':"till~", "a till", in: :"order~"', ':"order~", "a till"')) }
+  end
+
   # A journey touches its own hero, also when none of its scenarios has that hero; its events, rules and questions
   # along the way are those of the whole way.
   def test_a_journey_touches_its_own_hero
@@ -861,6 +907,14 @@ class AnswersTest < Minitest::Test
     # Where a line of SHOP and what follows it (WRAP unless said) stands in main.rb.
     def at(fragment, after = WRAP)
       "main.rb:#{(SHOP.sub("  # order\n", "") + after).lines.index { it.include?(fragment) } + 1}"
+    end
+
+    # A spec of one file, with nothing of the shop in it.
+    def alone(text)
+      Dir.mktmpdir("vademecum-answers") do |dir|
+        File.write(File.join(dir, "main.rb"), text)
+        Vademecum.load(dir)
+      end
     end
 
     def book(order, after, **more)

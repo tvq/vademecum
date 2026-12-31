@@ -337,7 +337,7 @@ module Vademecum
       def cut?(scenario) = scene_of(scenario).steps.any? { it.rest.any? }
 
       # Text on one line of Markdown: each line break, with the space around it, as one space.
-      def flat(text) = text.to_s.gsub(/[[:space:]]*\R[[:space:]]*/, " ")
+      def flat(text) = text.to_s.gsub(BREAK, " ")
 
       # A name or a sentence as Markdown text, on a line of its own, in a heading or in a cell of a table: flat, no
       # space at either end, a backslash before each character that Markdown reads. A plain word stays as written.

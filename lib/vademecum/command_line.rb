@@ -132,8 +132,9 @@ module Vademecum
     end
 
     # An argument as a name of a spec, with or without its colon. A byte that is no UTF-8 stands in no name, and Ruby
-    # makes no symbol of one: it is replaced, and the spec does not know the name.
-    def self.asked(given) = Plain.text(given.delete_prefix(":")).to_sym
+    # makes no symbol of one: it is replaced, and the spec does not know the name. A line break is a space, as in
+    # the names of a loaded spec.
+    def self.asked(given) = Vademecum.one_line(Plain.text(given.delete_prefix(":")).to_sym)
 
     # When a name that was read as a name only for want of a slash is also a file or directory here: how to give it as
     # the directory of the spec instead.

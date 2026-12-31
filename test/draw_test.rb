@@ -922,10 +922,10 @@ class DrawTest < Minitest::Test
     all = spaced(drawn.join("\n"))
     all = "#{all}\n#{all.gsub("<br/>", " ")}"
     ["#lt;a href=https://e.x/s#gt;", "#lt;b#gt;now#lt;/b#gt;", "#37;%{init:", "#lt;/pre#gt;", "pay link p_x: Home",
-     "as post   link p_shop: Home", "… and 1 more: about pay link p_x: Home",
+     "as post link p_shop: Home", "… and 1 more: about pay link p_x: Home",
      "because the #lt;i#gt;law#lt;/i#gt;#59; click p_x href #quot;https://e.x/why#quot; #37;%{init:",
      "because it is #lt;u#gt;heavy#lt;/u#gt; link p_shop: Why @ https://e.x/r#59; about :stall#quot;]",
-     %(["zone#lt;i#gt;   click a_z href), "<br/>in stall#quot;]   styl#101; n_x fill:red<br/>of buyer   click p_buyer href"]
+     %(["zone#lt;i#gt; click a_z href), "<br/>in stall#quot;] styl#101; n_x fill:red<br/>of buyer click p_buyer href"]
       .each { assert_includes all, it, "a name or a sentence stands as text" }
     assert_match(/^  note right of s__\h+: nothing leads here$/, all)
     drawn_once = drawn.first.scan(/^ +(n_\w+)[\[(]/).flatten

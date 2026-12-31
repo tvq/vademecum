@@ -218,6 +218,16 @@ class CliTest < Minitest::Test
     assert_equal [1, true], [status.exitstatus, err.start_with?("The spec does not load:")], err.scrub
   end
 
+  # A name with a line break is asked for as it is written, or with a space for the break, as every answer shows it.
+  def test_a_name_with_a_line_break_is_found
+    spec = File.join(@dir, "main.rb").tap { File.write(it, %(product :shop, "a shop"\nactor :"night\\nclerk", "sells"\n)) }
+    ["night\nclerk", ":night \r\n clerk", "night clerk"].each do |name|
+      out, err, status = capture(RbConfig.ruby, *UTF8, PROGRAM, "about", name, spec)
+      assert_equal [0, ""], [status.exitstatus, err], name.inspect
+      assert out.start_with?(":night clerk — actor (main.rb:2)\n"), out
+    end
+  end
+
   # Under the C locale, usual in containers and CI, Ruby would take the path of the spec and the names asked for as
   # bytes. Started by the launcher, it takes them as UTF-8: a spec in a directory whose name is not ASCII keeps its
   # lines, and a name that is not ASCII is found, or said to be unknown with the name that was meant.
