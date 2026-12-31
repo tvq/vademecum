@@ -1026,6 +1026,45 @@ class DrawTest < Minitest::Test
       .each { assert_includes all, it, "a name or a sentence stands as text" }
   end
 
+  # Mermaid writes the start of a code as U+FB02 and one or two degree signs, and its end as a pilcrow and a sharp s,
+  # while it reads a text, and turns both back when it is done, wherever they came from: "law¶ß2" showed as "law;2".
+  def test_mermaids_own_spelling_of_a_code_stands_as_written
+    ["law\u00b6\u00df2", "\u00b6\u00df", "\u00b6\u00b6\u00df\u00df", "a\u00b6\u00df\u00b6\u00df", "\ufb02\u00b0x\u00b6\u00df",
+     "\ufb02\u00b0\u00b035\u00b6\u00df", "#\u00b6\u00df;", "\ufb02#\u00b0;\u00b6\u00df", "\ufb02\ufb02\u00b0lt\u00b6\u00df b"].each do |said|
+      drawn = every_drawing(tiny(<<~SPEC, <<~AREA))
+        product :"#{said} p", "a shop"
+        actor :"#{said} u", "somebody who buys" do
+          role :"#{said} r", "a buyer who comes often"
+        end
+        external :"#{said} b", "a bank"
+        define :"#{said} t", "a thing" do
+          states :"#{said}", :shut
+          one :"#{said} l", "whose it is", is: :"#{said} u"
+        end
+        action :"#{said} a", "#{said}", changes: :"#{said} t", from: :"#{said}", to: :shut, by: :"#{said} u" do
+          effect "#{said}"
+          effect "#{said}", via: :"#{said} b"
+        end
+        scenario :"#{said} s", :"#{said} u", "#{said}" do
+          step :"#{said} u", :"#{said} a", "#{said}"
+          step :"#{said} u", "#{said}"
+        end
+        journey :visit, :"#{said} u", "to come", through: [:"#{said} s"]
+      SPEC
+        area :"#{said} z", "an area"
+        define :tin, "a tin", of: :"#{said} u"
+      AREA
+      drawn.each { assert_inert it }
+      map, _, look, visit, life = drawn.map { spaced(shown(it)) }
+      ["(#{said} u as #{said} r)", "#{said} t", "one #{said} l", "of #{said} u", "#{said} z"]
+        .each { |text| assert_includes map.delete('[]"'), text }
+      ["as #{said} p\n", ": #{said} a: #{said} — #{said}\n", ": • #{said}\n", ": #{said}\n", "as #{said} b\n"]
+        .each { |text| assert_includes look, text }
+      ["1. #{said} s: #{said}", "#{said} u: #{said}"].each { |text| assert_includes visit, text }
+      [%("#{said}" as ), ": #{said} a\n"].each { |text| assert_includes "#{life}\n", text }
+    end
+  end
+
   # Mermaid reads the label of a state and of a move as Markdown: * and _ around a word would set it bold or slanted and
   # go, and a backslash before a mark would go too. An underscore inside a word is no mark, and stays as it is.
   def test_no_name_of_a_life_is_read_as_markdown
@@ -1260,6 +1299,7 @@ class DrawTest < Minitest::Test
       decoded = text.gsub(/#(\d+);/) { $1.to_i.chr(Encoding::UTF_8) }
       refute_match(/\$\$|fa[bklrs]?:fa-[\w-]/, decoded, "no math and no icon once Mermaid has decoded its codes")
       refute_match(/\\n|\ufb02\u00b0/, decoded, "no row of a label but draw's own, once decoded too")
+      refute_match(/\u00b6\u00df/, text, "nothing Mermaid takes for the end of one of its codes")
       refute_match(/(?:style|classDef).*:\S*#.*;/, text, "no line that Mermaid takes for a style")
       if text.start_with?("sequenceDiagram")   # what is a setting at the start of a text there
         refute_match(/^  (?:\w+ \w+ as |\w+->>\w+: |Note [^:]+: )\s*:?(?:no)?wrap:/, text, "no setting of a wrap")

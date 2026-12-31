@@ -37,13 +37,15 @@ module Vademecum
     # label early; < and > are markup, a backtick a Markdown string; %% opens a directive, [[ a choice, a fork or
     # a join of states: each as its entity code, of a pair the first. $$ is math, fa:fa-NAME an icon and \n a line
     # break, which would start a row of its own, a forged mark, under a name; and Mermaid's own spelling of a code
-    # while it reads (U+FB02 and a degree sign for &) would come out as that code. It looks for these after it has
-    # decoded its codes in a label that holds a line break, so there a code is no help: a word joiner (U+2060, which
-    # shows as nothing) stands after the first $ of a pair, the colon of an icon, the backslash and the U+FB02.
+    # while it reads (U+FB02 and a degree sign for &, a pilcrow and a sharp s for the semicolon) would come out as that
+    # code. It looks for these after it has decoded its codes in a label that holds a line break, so there a code is no
+    # help: a word joiner (U+2060, which shows as nothing) stands after the first $ of a pair, the colon of an icon, the
+    # backslash, the U+FB02 and the pilcrow.
     MERMAID_CODES = { "#" => "#35;", ";" => "#59;", '"' => "#quot;", "<" => "#lt;", ">" => "#gt;", "`" => "#96;",
                       "%" => "#37;", "[" => "#91;", "$" => "$#8288;", ":" => ":#8288;", "\\" => "#92;#8288;",
-                      "\ufb02" => "\ufb02#8288;" }.freeze
-    MERMAID_MARKS = /[#;"<>`]|%(?=%)|\$(?=\$)|\[(?=\[)|(?<=fa|fa[bklrs]):(?=fa-[A-Za-z0-9_-])|\\(?=n)|\ufb02(?=\u00b0)/
+                      "\ufb02" => "\ufb02#8288;", "\u00b6" => "\u00b6#8288;" }.freeze
+    MERMAID_MARKS = /[#;"<>`]|%(?=%)|\$(?=\$)|\[(?=\[)|(?<=fa|fa[bklrs]):(?=fa-[A-Za-z0-9_-])|\\(?=n)|
+                     \ufb02(?=\u00b0)|\u00b6(?=\u00df)/x
     # What Markdown reads in a sentence as more than text: some characters anywhere, others only at its start; and the
     # hashes at its end, which a heading would drop.
     # An address is among them (http://…, www.…, a mail address): as a link it would show the backslashes of the
