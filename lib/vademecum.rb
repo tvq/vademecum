@@ -547,17 +547,26 @@ module Vademecum
         end
       end
 
-      # A name that stands twice in one list, also in one inside { … }. The names that kinds and states introduce have
+      # A name that stands twice in one list, also in one inside { … }, or a condition that does. The names that kinds and states introduce have
       # an error of their own, and so has a list where one name goes; a journey may go through one scenario twice.
       def repeated!(word, args, opts, here)
         named = %i[accessed_by allow].include?(word) ? { word => args } : {}
         named = named.merge(FREE.include?(word) ? opts.slice(*REASONS) : opts.except(*LOOSE.fetch(word, [])))
         named.except(*SINGLE).each do |said, value|
           lists = [value, *list(value).grep(Hash).flat_map(&:values)].grep(Array)
-          twice = lists.filter_map { |all| all.grep(Symbol).tally.find { _2 > 1 } }.first or next
-          raise Error, "#{here}: #{said}: #{literal(twice.first)} stands twice in one statement or list; only one of " \
-                       "them would count. Write each name once"
+          twice = lists.filter_map do |all|   # a list right under if: or unless: holds conditions, not names alone
+            conditions = %i[if unless].include?(said) && word != :step && all.equal?(value)
+            all.select { conditions ? condition?(it) : Symbol === it }.tally.find { _2 > 1 }
+          end.first&.first or next
+          kind = { Symbol => "name", String => "sentence", Hash => "condition" }.fetch(twice.class)
+          raise Error, "#{here}: #{said}: #{literal(twice)} stands twice in one statement or list; only one of " \
+                       "them would count. Write each #{kind} once"
         end
+      end
+
+      # Has it one of the forms of a condition? What has none is said by the check that knows them.
+      def condition?(value)
+        Symbol === value || sentence?(value) || (Hash === value && value.any? && value.values.none? { nothing?(it) })
       end
 
       # On kinds and states every other key is a value, and on an example an input, so a misspelt because: or about:

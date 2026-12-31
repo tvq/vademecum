@@ -788,6 +788,22 @@ class NegativeControlsTest < Minitest::Test
       assert_equal ["s.rb:#{line}: #{what} stands twice in one statement or list; only one of them would count. Write each name once"],
                    mistakes("#{SHOP}#{statement}\n")
     end
+    # A sentence, or a condition on another thing, twice in one list of conditions.
+    { "if: [\"a\", \"a\"]" => ["if: \"a\"", "sentence"], "unless: [\"a\", :open, \"a\"]" => ["unless: \"a\"", "sentence"],
+      "if: [{ sale: :open }, { sale: :open }]" => ["if: {sale: :open}", "condition"] }.each do |held, (what, kind)|
+      said = "#{what} stands twice in one statement or list; only one of them would count. Write each #{kind} once"
+      ["#{act}, %s", "action :x, \"x\", on: :sale do\n  allow :clerk, %s\nend", "#{act} do\n  never %s\nend",
+       "#{act} do\n  effect \"y\", %s\nend", "define :x, \"x\" do\n  states :a, :b\n  starts_as :b, %s\nend"].each do |statement|
+        found = mistakes("#{SHOP}#{format(statement, held)}\n")
+        assert_equal [said], found.map { it.sub(/\As\.rb:\d+: /, "") }, statement
+      end
+    end
+    # Where only names go, a sentence is the mistake, and it is said, not that it stands there twice.
+    assert_equal ["s.rb:11: \"clerk\" is not a name; a symbol goes here"],
+                 mistakes("#{SHOP}action :x, \"x\", on: :sale, by: [\"clerk\", \"clerk\"]\n")
+    assert_equal ["s.rb:11: a condition is a name or a sentence that is not empty"],
+                 mistakes("#{SHOP}#{act}, if: [\"\", \"\"]\n")
+    assert loads("#{SHOP}rule :x, \"x\", source: [\"a\", \"a\"]\nsetting :y, \"y\", default: [\"a\", \"a\"]\n")
     day = "scenario :y, :clerk, \"to sell\" do\n  step :clerk, :sell\nend\njourney :day, :clerk, \"a day\", through: [:y, :y]\n"
     assert_includes loads(SHOP + day).scenario(:day), "2. :y: to sell"
     assert loads("#{SHOP}setting :x, \"x\", default: [:a, :a]\n"), "a free value is as it is"
