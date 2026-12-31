@@ -244,7 +244,7 @@ class NegativeControlsTest < Minitest::Test
     ["if: with an unknown other thing", :campfire, "identity.rb", "by: :guest, if: { user: :active } do",
      "by: :guest, if: { usr: :active } do", [":usr is not a place, a thing or an actor", "Did you mean :user?"]],
     [":creator at a thing nobody creates", :campfire, "rooms.rb", "by: :member, if: :own do",
-     "by: :member, if: :creator do", [":creator means nothing for :membership: no action with creates: creates it"],
+     "by: :member, if: :creator do", [":creator means nothing for :membership: no action creates it, directly or by an effect (creates:)"],
      55],
     [":own at a thing that is nobody's", :campfire, "conversation.rb", "by: [:member, :bot], if: :creator",
      "by: [:member, :bot], if: :own",
@@ -768,7 +768,7 @@ class NegativeControlsTest < Minitest::Test
     refused.(%(#{jar}#{format(drop, ":creator")}action :fill, "to fill a jar", creates: [:jar], by: :clerk),
              [3, "creates: takes one name, not a list; write one action for each thing"])
     refused.(%(#{jar}#{format(drop, ":creator")}),
-             [2, ":creator means nothing for :jar: no action with creates: creates it"])
+             [2, ":creator means nothing for :jar: no action creates it, directly or by an effect (creates:)"])
     refused.(%(#{jar}#{format(drop, ":own")}define :jar, "a jar", in: :till, of: :clerk),
              [3, ":jar was already introduced at s.rb:11"])
     # The thing of an action, for the conditions in its block and the steps that take it.

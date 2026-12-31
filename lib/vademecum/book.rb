@@ -73,7 +73,11 @@ module Vademecum
     end
     # Who acts: each actor that has no roles, and each role, in the order of the spec.
     def acting = @acting ||= lines(:actor).flat_map { roles(it.name).empty? ? [it.name] : roles(it.name) }.freeze
-    def creator?(thing)          = creating(thing).any?
+    # The actions whose performer is the creator of a thing: those with creates: of it, and those with an effect that
+    # creates it, wherever the effect stands. An event has no performer.
+    def makers(thing)
+      touching(:creates, thing).filter_map { doing_of(it) }.select { it.word == :action }.uniq.map(&:name)
+    end
     def ownable?(thing)          = sort(thing) == :actor || intro(thing)&.opts&.key?(:of)
     def effects(doing)
       inner(doing, :effect) + (@apart ||= grouped(lines(:effect).reject(&:within), &:name)).fetch(doing.name, [])
@@ -285,8 +289,8 @@ module Vademecum
       def entity?(name)            = introduced?(name, ENTITY)
       def twice?(name)             = @intro.fetch(name, []).size > 1
 
-      # Does an action create what is no entity, say a misspelt one? Then nobody can tell what nothing creates.
-      def makes_unknown? = lines(:action).any? { it.opts[:creates] && !entity?(it.opts[:creates]) }
+      # Does an action or an effect create what is no entity, say a misspelt one? Then nobody can tell what nothing creates.
+      def makes_unknown? = lines(:action, :effect).any? { it.opts[:creates] && !entity?(it.opts[:creates]) }
 
       # The checks below that read one statement to judge another say nothing when the one they read is itself refused:
       # they would call a true statement wrong. The refused one is said at its own line.
@@ -568,9 +572,9 @@ module Vademecum
           end
         in Symbol unless entity?(entity) then []
         in :creator
-          return [] if creator?(entity) || makes_unknown?
+          return [] if makers(entity).any? || makes_unknown?
 
-          ["#{line.at}: :creator means nothing for :#{entity}: no action with creates: creates it"]
+          ["#{line.at}: :creator means nothing for :#{entity}: no action creates it, directly or by an effect (creates:)"]
         in :own
           return [] if ownable?(entity) || twice?(entity)
 

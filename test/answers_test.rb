@@ -688,6 +688,28 @@ class AnswersTest < Minitest::Test
     assert_equal ["done\n", ""], [out, err]
   end
 
+  # Whoever acts is the creator when they performed the action that creates the thing, directly or by an effect, also
+  # one said in another area. What happens by itself is performed by nobody.
+  def test_the_creator_is_whoever_performed_the_action_that_creates_it_also_by_an_effect
+    label = %(define :label, "a label on an order"\naction :peel, "to peel it off", deletes: :label, by: :clerk, if: :creator\n)
+    pack  = ->(more) { %(action :pack, "to pack", on: :order, by: :clerk do\n  effect "a label", #{more}\nend\n) }
+    said  = ->(book) { book.who(:peel)[/if they created it themselves \(.*?\)/] }
+    assert_equal "if they created it themselves (:pack)", said.(book("", label + pack.("creates: :label")))
+    both = %(action :print, "to print it", creates: :label, by: :clerk\n)
+    assert_equal "if they created it themselves (:pack, :print)", said.(book("", label + pack.("creates: :label") + both))
+    other = book("", label + pack.("because: \"it is so\""), "b.rb": %(area :b, "b"\neffect :pack, "a label", creates: :label\n))
+    assert_equal "if they created it themselves (:pack)", said.(other)
+    assert_includes other.cases(:peel), "peel.clerk.not_creator.refused"
+
+    refused = "main.rb:10: :creator means nothing for :label: no action creates it, directly or by an effect (creates:)"
+    drop = %(event :night, "the night comes", on: :order do\n  effect "a label", creates: :label\nend\n)
+    [pack.("changes: :label"), drop].each do |more|
+      assert_equal refused, assert_raises(Vademecum::Error) { book("", label + more) }.message
+    end
+    typo = assert_raises(Vademecum::Error) { book("", label + pack.("creates: :labl")) }.message
+    assert_equal "main.rb:12: :labl is not a place, a thing or an actor. Did you mean :label?", typo
+  end
+
   private
     # A spec that asks one question twice on one line; only :sale is along the way of its draft.
     def twice_about(name)

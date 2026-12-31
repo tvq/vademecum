@@ -224,7 +224,6 @@ module Vademecum
     private
       def syms(names) = names.map { ":#{it}" }.join(", ")
       def either(names) = Vademecum.either(Vademecum.list(names).map { ":#{it}" })   # ":a, :b or :c"
-      def makers(thing) = creating(thing).map(&:name)
       def label(who)  = heirs(who).empty? ? ":#{who}" : ":#{who} (also #{syms(heirs(who))})"
 
       # The name, the word and the sentence, then (more) what the caller adds, then the rest of the header in words: who
@@ -334,7 +333,8 @@ module Vademecum
       end
 
       FIXED_SAID = { creator: "a word of the vocabulary, not a name of the spec: if: :creator means that whoever acts is " \
-                              "the one who created this thing, that is, performed the action that creates it (creates:)",
+                              "the one who created this thing, that is, performed the action that creates it (creates:), " \
+                              "directly or by an effect",
                      own: "a word of the vocabulary, not a name of the spec: if: :own means that whoever acts is the one " \
                           "whose thing it is (of:), or is that thing itself" }.freeze
 

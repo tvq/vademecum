@@ -213,8 +213,8 @@ class CasesTest < Minitest::Test
                     "  edit_room.member.outside.refused  :member may not when they do not belong to :room   " \
                     "(rooms.rb:38)\n" \
                     "  edit_room.member.creator.direct.refused\n" \
-                    "      :member may not when they created it themselves (:create_room) and :room is :direct: " \
-                    "never\n      wins   (rooms.rb:40)\n"
+                    "      :member may not when they created it themselves (:create_room, :set_up) and :room is " \
+                    ":direct:\n      never wins   (rooms.rb:40)\n"
     assert_match(/^  create_room\.guest\.refused +:guest may not: no allow line names them$/, book.cases(:create_room))
     assert_includes book.cases(:request_password_reset),
                     "  request_password_reset.guest.not_member.refused\n" \

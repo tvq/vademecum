@@ -739,7 +739,6 @@ class CoveredTest < Minitest::Test
     end
   end
 
-
   private
     # The invented shop, loaded once per test.
     def shop

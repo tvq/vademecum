@@ -159,7 +159,6 @@ class PositionsTest < Minitest::Test
     end
   end
 
-
   private
     # Yields a directory with these files, by their paths below it.
     def in_files(files)
