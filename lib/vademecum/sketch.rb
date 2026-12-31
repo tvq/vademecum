@@ -171,9 +171,9 @@ module Vademecum
                when :place then "#{line.name} (place)"
                else line.name.to_s
                end
-        told = marks(line).map { it.split.join(" ") }
+        told = marks(line).map { pieces(it).join(" ") }
         told = [*told[...-1].map { "#{it}," }, *told.last(1)]
-        [*name.split, *("—" if told.any?), *told.flat_map { it.size > room ? it.split : [it] }]
+        [*pieces(name), *("—" if told.any?), *told.flat_map { it.size > room ? pieces(it) : [it] }]
       end
 
       def tie((from, to, label, dotted), depth, named: false)
@@ -217,7 +217,7 @@ module Vademecum
       # Text, or the pieces of one, in rows that fit WIDE: the first after lead, the others after indent spaces, by
       # default as many as lead has. A word longer than its row stands alone and runs over.
       def hang(lead, text, indent = lead.size)
-        rows = (text.is_a?(Array) ? text : text.to_s.split).each_with_object([]) do |word, done|
+        rows = (text.is_a?(Array) ? text : pieces(text)).each_with_object([]) do |word, done|
           room = WIDE - (done.size == 1 ? lead.size : indent)
           done.any? && done.last.size + word.size < room ? done[-1] = "#{done.last} #{word}" : done << word
         end
@@ -225,5 +225,8 @@ module Vademecum
 
         rows.each_with_index.map { |row, i| "#{i.zero? ? lead : " " * indent}#{row}" }
       end
+
+      # The words of a text, between which its rows may end. A line break of any kind is a space, as in the drawing.
+      def pieces(text) = flat(text).split
   end
 end

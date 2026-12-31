@@ -397,30 +397,41 @@ class SketchTest < Minitest::Test
     end
   end
 
-  # A line break in an effect, its reason or what it is about starts no row that reads as one of the
-  # sketch's own.
-  def test_no_effect_or_reason_adds_a_row_to_a_sketch
-    book = tiny("main.rb" => <<~'SPEC')
+  # A line break of any kind in a sentence, in a name on the map or in a mark is a space, as in the drawing: it
+  # starts no row that reads as one of the sketch's own, and no such character reaches a terminal.
+  def test_every_line_break_in_a_text_is_a_space_in_a_sketch
+    spec = <<~'SPEC'
       product :shop, "a shop"
       actor :buyer, "somebody who buys"
       external :bank, "moves money"
-      define :"order\n   • paid", "what was bought"
-      action :pay, "to pay", changes: :"order\n   • paid", by: :buyer do
-        effect "a receipt\n2. is sent", because: "the law\r\n   • asks\r   → bank", about: :"order\n   • paid"
-        effect "the bank is told", via: :bank, because: "it moves\n   → money", about: :"order\n   • paid"
+      define :"order@• paid", "what was bought", of: :buyer
+      define :"lid@──▶ cup", "what closes it", in: :"order@• paid" do
+        one :"order@• paid"
       end
-      scenario :checkout, :buyer, "to buy" do
-        step :buyer, :pay
+      action :pay, "to pay@2. again", changes: :"order@• paid", by: :buyer do
+        effect "a receipt@2. is sent", because: "the law@• asks@→ bank", about: :"order@• paid"
+        effect "the bank is told", via: :bank, because: "it moves@→ money", about: :"order@• paid"
       end
+      scenario :checkout, :buyer, "to buy@1. now" do
+        step :buyer, :pay, "in cash@• or not"
+        step :buyer, "walks@3. away"
+      end
+      journey :visit, :buyer, "to come@1. in", through: [:checkout]
     SPEC
-    assert_equal <<~TEXT.chomp, book.sketch(:scenario, :checkout)
-      checkout: as buyer I want to buy
+    plain = tiny("main.rb" => spec.gsub("@", " "))
+    assert_equal <<~TEXT.chomp, plain.sketch(:scenario, :checkout)
+      checkout: as buyer I want to buy 1. now
          buyer     shop → bank
-      1. pay: to pay
+      1. pay: to pay 2. again — in cash • or not
                    → bank: the bank is told; because it moves → money; about :order • paid
                    • a receipt 2. is sent; because the law • asks → bank; about :order • paid
+      2. outside the system — walks 3. away
       The conditions of each step and what stands along the way: vademecum scenario checkout
     TEXT
+    ['\n', '\r', '\r\n', '\v', '\f', '\u0085', '\u2028', '\u2029'].each do |ending|
+      broken = tiny("main.rb" => spec.gsub("@") { ending })
+      assert_equal plain.sketch, broken.sketch, "#{ending} in every sketch"
+    end
   end
 
   # The sketches docs/visualizing.md shows are what the tool prints for them today.
