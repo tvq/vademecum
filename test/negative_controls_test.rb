@@ -53,6 +53,8 @@ class NegativeControlsTest < Minitest::Test
      ["in: takes one name, not a list; a thing lives in exactly one place or thing"]],
     ["in: a list of one", :campfire, "conversation.rb", "an emoji\", in: :message", "an emoji\", in: [:message]",
      ["in: takes one name, not a list"]],
+    ["in: an empty list", :campfire, "conversation.rb", "an emoji\", in: :message", "an emoji\", in: []",
+     ["in: takes one name, not a list"]],
     ["of: not at an actor", :campfire, "rooms.rb", "of: :user do", "of: :room do", [":room is not an actor"]],
     ["of: with a typo in a list", :accounting, "accounting.rb", "of: [:owner, :accountant]", "of: [:owner, :acountant]",
      [":acountant is not an actor", "Did you mean :accountant?"], 14],
