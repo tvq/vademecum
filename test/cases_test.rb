@@ -620,22 +620,16 @@ class CasesTest < Minitest::Test
         never if: :held
         never if: [:held, :retail]
       end
-      action :pack, "to pack an order", changes: :order, by: :clerk do
-        never if: :held
-        never if: :held
-      end
       action :stack, "to stack an order", changes: :order, by: :clerk do
         never if: :held
         never if: [:held, :retail]
       end
     RUBY
     assert_equal %w[ship.clerk.retail.allowed ship.clerk.not_retail.refused ship.clerk.retail.held.refused
-                    pack.clerk.allowed pack.clerk.held.refused stack.clerk.allowed stack.clerk.held.refused
-                    stack.clerk.held.retail.refused], all(book)
+                    stack.clerk.allowed stack.clerk.held.refused stack.clerk.held.retail.refused], all(book)
     assert_equal ":clerk may when :order is :retail and :order is not :held", said(book, "ship.clerk.retail.allowed")
     assert_equal %w[main.rb:8 main.rb:9], kase(book, "ship.clerk.retail.held.refused").lines.map(&:at)
-    assert_equal ":clerk may when :order is not :held", said(book, "pack.clerk.allowed")
-    assert_equal %w[main.rb:12 main.rb:13], kase(book, "pack.clerk.held.refused").lines.map(&:at)
+
     assert_equal ":clerk may when :order is not :held", said(book, "stack.clerk.allowed"),
                  "the never that can hold only where another does is said by that one"
     refute_includes book.cases, "Names that cannot be used"

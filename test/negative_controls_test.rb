@@ -876,6 +876,27 @@ class NegativeControlsTest < Minitest::Test
     assert_equal 2, mistakes(act.(":clark", ":clark")).size, "a name that is refused is not said to stand twice"
   end
 
+  # A never line twice in one action. On another action it is another statement.
+  def test_a_never_line_twice_with_the_same_conditions_is_refused
+    act  = lambda do |*lines|
+      "#{SHOP}action :x, \"x\", on: :sale, by: :clerk do\n#{lines.map { "  never #{it}\n" }.join}end\n"
+    end
+    said = "s.rb:13: never stands twice with the same conditions (s.rb:12); only one of them would count. " \
+           "Write each never once"
+    [["if: :open", "if: :open"], ["if: \"x\"", "if: [\"x\"], because: \"so\""], ["unless: :open", "unless: :open"],
+     ["if: [:open, \"x\"]", "if: [\"x\", :open], about: :sell"],
+     ["if: \"x\", unless: :open", "unless: :open, if: \"x\""]].each do |lines|
+      assert_equal [said], mistakes(act.(*lines)), lines.inspect
+    end
+    [["if: :open", "unless: :open"], ["if: :open", "if: :closed"], ["if: :open", "if: [:open, \"x\"]"]].each do |lines|
+      assert loads(act.(*lines)), lines.inspect
+    end
+    assert loads("#{act.("if: \"x\"")}action :y, \"y\", on: :sale, by: :clerk do\n  never if: \"x\"\nend\n")
+    assert_equal 2, mistakes(act.("if: :opne", "if: :opne")).size, "a condition that is refused is not said to repeat"
+    three = mistakes(act.("if: \"x\"", "if: \"x\"", "if: \"x\""))
+    assert_equal [said, said.sub("s.rb:13", "s.rb:14")], three
+  end
+
   # An example gives its inputs by name, so a formula that takes one by its position would get all of them as one hash.
   def test_a_formula_takes_its_inputs_by_name
     said = "s.rb:12: formula takes its inputs by name, as an example gives them: ->(a:, b:) { … }"

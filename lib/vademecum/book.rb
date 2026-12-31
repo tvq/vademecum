@@ -487,15 +487,20 @@ module Vademecum
 
       # A name that an allow line above it in the block has too, with the same conditions, in whatever order.
       def again(line)
-        same = lambda do |allow|
-          %i[if unless].map { Vademecum.list(allow.opts[it]).sort_by(&:hash) } << allow.opts[:also_outside]
-        end
-        earlier = inner(line.within, :allow).take_while { !it.equal?(line) }.select { same.(it) == same.(line) }
+        earlier = alike(line)
         line.args.select { introduced?(it, SORTS.fetch(:who).first) }.filter_map do |who|
           first = earlier.find { it.args.include?(who) } or next
           "#{line.at}: allow: :#{who} stands twice with the same conditions (#{first.at}); only one of them would " \
             "count. Write each name once"
         end
+      end
+
+      # The lines of its word above it in the block that have the same conditions, in whatever order.
+      def alike(line)
+        said = lambda do |one|
+          %i[if unless].map { Vademecum.list(one.opts[it]).sort_by(&:hash) } << one.opts[:also_outside]
+        end
+        inner(line.within, line.word).take_while { !it.equal?(line) }.select { said.(it) == said.(line) }
       end
 
       def door(place)
@@ -602,7 +607,12 @@ module Vademecum
       def never(line)
         return ["#{line.at}: never needs if: or unless:"] unless line.opts.key?(:if) || line.opts.key?(:unless)
 
-        conditions(line, thing_of(line.within))
+        found = conditions(line, thing_of(line.within))
+        first = alike(line).first if found.empty?
+        return found unless first
+
+        ["#{line.at}: never stands twice with the same conditions (#{first.at}); only one of them would count. " \
+         "Write each never once"]
       end
 
       # if: and unless: take a value of the thing (kind, state, flag, role), a setting, :creator, :own,
