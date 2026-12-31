@@ -111,8 +111,6 @@ This is an early version. The vocabulary has gone through four rounds and may st
 - A limit counts only in a fixed list of units.
 - `if: :creator` speaks about the thing of the action. "The creator of the room may add people to it" (where the
   action creates a membership) has to be a sentence.
-- Two answers print awkwardly: a condition on several other things under `unless:`, and a setting used as
-  a condition of `starts_as`.
 - `recommended:` and `assumed:` are the word of whoever wrote them, like a mark, and so is the report of what the
   agent asked and decided: the tool counts what is written, and cannot tell whether a question was put to anybody or
   what the code does. A decision the agent did not notice it was making is in no record.

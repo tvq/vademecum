@@ -323,7 +323,7 @@ module Vademecum
       def starts(entity)
         lists = inner(entity, :states)
         shown = lists.map { life?(it) ? ":#{initial(it)}" : ":#{initial(it)} (feature :#{it.name})" }
-        said = ->(condition) { condition.is_a?(Symbol) ? "if :#{entity.name} is :#{condition}" : condition_text(condition, entity) }
+        said = ->(condition) { condition_text(condition, entity, entity.name) }
         other = inner(entity, :starts_as).reject { bare?(it) }.map do |line|
           found = [*Vademecum.list(line.opts[:if]).map(&said), *except(Vademecum.list(line.opts[:unless]).map(&said))]
           ":#{line.name} (#{found.join(", ")})"
@@ -376,8 +376,8 @@ module Vademecum
         access.opts[:through] ? "they have :#{access.opts[:through]}" : "they are #{Vademecum.either(access.args.map { ":#{it}" })}"
       end
 
-      def condition_text(condition, doing)
-        thing = thing_of(doing)
+      # A condition in words, as it is said of the thing of an action or event, or of an entity itself (starts_as).
+      def condition_text(condition, doing, thing = thing_of(doing))
         case condition
         in String then "if #{condition}"
         in Symbol

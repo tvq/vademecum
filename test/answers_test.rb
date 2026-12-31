@@ -4,6 +4,7 @@
 # a statement says in `about` on its name, what the product's overview lists, and the story of a scenario and `who`.
 # Run: ruby test/answers_test.rb   (TMPDIR decides where the files go)
 
+require "json"
 require "minitest/autorun"
 require "open3"
 require "rbconfig"
@@ -708,6 +709,20 @@ class AnswersTest < Minitest::Test
     end
     typo = assert_raises(Vademecum::Error) { book("", label + pack.("creates: :labl")) }.message
     assert_equal "main.rb:12: :labl is not a place, a thing or an actor. Did you mean :label?", typo
+  end
+
+  # A condition of starts_as reads as the same condition does on an action, also where it is no value of the entity: a
+  # setting is on, whoever acts created it or owns it. data says the same of each name.
+  def test_a_condition_of_starts_as_reads_as_on_an_action
+    after = %(setting :credit, "pay later", default: true\n)
+    assert_equal "#{FIRST}; :paid (if the setting :credit is on)", starts("  starts_as :paid, if: :credit\n", after)
+    assert_equal "#{FIRST}; :paid (if :box is :big, unless the setting :credit is on and it rains)",
+                 starts("  starts_as :paid, if: { box: :big }, unless: [:credit, \"it rains\"]\n",
+                        %(#{after}define :box, "a box" do\n  kinds :big, :small\nend\n))
+    made = %(action :make, "to make", creates: :order, by: :buyer\n)
+    assert_equal "#{FIRST}; :paid (if they created it themselves (:make))", starts("  starts_as :paid, if: :creator\n", made)
+    term = JSON.parse(book("  starts_as :paid, if: :credit\n", after).data)["entities"][0]["starts_as"][0]["if"]
+    assert_equal [{ "name" => "credit", "sort" => "setting", "entity" => nil }], term
   end
 
   private
