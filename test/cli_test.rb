@@ -618,6 +618,41 @@ class CliTest < Minitest::Test
     assert_includes err, "a\\u202Eb\\ec"
   end
 
+  # Whatever ends the writing early, an error or a signal, right after the file is made, once it is written or as it
+  # takes its own name: the file under the other name goes, and the page that was there stays as it was. What ends it
+  # is raised from a trace of Ruby's own calls, so no signal is sent.
+  def test_a_page_cut_short_leaves_no_file_behind
+    here = project
+    assert_equal 0, ask(PAGE, here:).first
+    page   = Dir[File.join(@dir, "cache", "vademecum", "*", "index.html")].first
+    before = text(page)
+    left   = -> { Dir.glob(File.join(@dir, "**", ".index.html.*"), File::FNM_DOTMATCH) }
+    File.write(File.join(here, "vademecum", "main.rb"), "#{NOTES}question \"why?\"\n")
+    { "made" => [:c_return, :initialize, File], "written" => [:c_return, :write, File],
+      "renamed" => [:c_call, :rename, File.singleton_class] }.each do |what, (event, name, owner)|
+      cut = lambda do |error|
+        hit = 0
+        trace = TracePoint.new(event) { (hit += 1; raise error) if it.method_id == name && owner === it.self }
+        answer = trace.enable(target_thread: Thread.current) { ask(PAGE, here:) }
+        [answer, hit]
+      ensure
+        assert_operator hit, :>, 0, "#{what}: the trace has to cut the writing"
+      end
+      (code, out, err), = cut.(Errno::ENOSPC)
+      assert_equal [73, "", 2], [code, out, err.scan(": No space left on device\n").size], "#{what}: #{err}"
+      assert err.start_with?("vademecum cannot write the page: no directory takes it. This is not a mistake"), err
+      assert_equal [[], before], [left.(), text(page)], what
+      [Interrupt, SignalException.new("TERM"), NoMemoryError].each do |error|
+        if error == NoMemoryError then assert_equal 69, cut.(error).first.first, what
+        else assert_raises(error.is_a?(Class) ? error : error.class) { cut.(error) }
+        end
+        assert_equal [[], before], [left.(), text(page)], "#{what}: #{error}"
+      end
+    end
+    assert_equal 0, ask(PAGE, here:).first
+    refute_equal before, text(page), "and the next one is written"
+  end
+
   # An answer that cannot be printed is not a place that could not be written: the page is written once, and the
   # failure is the output's, as it is for every other command.
   def test_a_broken_output_writes_the_page_once

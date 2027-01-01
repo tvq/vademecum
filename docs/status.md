@@ -70,9 +70,10 @@ This is an early version. The vocabulary has gone through four rounds and may st
   as text by a small parser in the test: every drawing stands as `draw` prints it, next to its sketch; every text is
   the answer it was made from; nothing a spec says adds a tag, an attribute or a script to the page's HTML; the policy
   and the one script are as written. Where the page goes, the fallback to the temporary directory, a planted link or
-  file, a directory of another user's, a broken output and exit code 73 are tested in scratch directories. The page
-  has been opened only in headless Chromium, with both examples: every drawing was drawn (29 on the Campfire page, 1 on
-  a scenario of accounting), and again once the scenarios carried settings, on the same pages and on that of one
+  file, a directory of another user's, a broken output, a write that an error or a signal cuts short (no half-made file
+  stays, and the page of before does) and exit code 73 are tested in scratch directories. The page has been opened only
+  in headless Chromium, with both examples: every drawing was drawn (29 on the Campfire page, 1 on a scenario of
+  accounting), and again once the scenarios carried settings, on the same pages and on that of one
   Campfire scenario. Not looked at in Firefox or Safari, nor on a phone. New, and untried in use.
 - **What a spec says, in a drawing** (`draw`, and so the page): no name or sentence adds to the Mermaid text a line, a
   row of a label, a link, markup, a Markdown string, math, an icon, a choice of states, a directive or a direction of

@@ -221,20 +221,23 @@ module Vademecum
 
     # The page as base/own/leaf/index.html. base is made when it is missing; own and leaf are made one at a time and
     # taken only as real directories of this user that nobody else may enter, so that nothing is written through a link
-    # or where somebody else could change it. The page goes in under another name, then takes its own at once.
+    # or where somebody else could change it. The page goes in under another name, then takes its own at once; whatever
+    # ends this early, a signal too, takes the file under the other name away.
     def self.put(html, base, own, leaf)
       made(base)
       dir  = [own, leaf].reduce(base) { |above, name| File.join(above, name).tap { mine(it) } }
-      temp, opened = File.join(dir, ".index.html.#{Process.pid}"), false
-      File.open(temp, File::WRONLY | File::CREAT | File::EXCL, 0o600) do |io|
-        opened = true   # from here on the file under the other name is this one's own, to take away if it fails
-        io.write(html)
+      temp = File.join(dir, ".index.html.#{Process.pid}")
+      begin
+        ours = true   # before it is opened: a signal may come between its making and the next line
+        File.open(temp, File::WRONLY | File::CREAT | File::EXCL, 0o600) { it.write(html) }
+      rescue Errno::EEXIST
+        ours = false   # what was there already is not this one's to take away
+        raise
       end
       File.rename(temp, File.join(dir, "index.html"))
       File.join(dir, "index.html")
-    rescue StandardError
-      File.delete(temp) if opened && File.exist?(temp)
-      raise
+    ensure
+      File.delete(temp) if ours && File.exist?(temp)   # once it has its own name, nothing is left under the other
     end
 
     # The directory that vademecum's own stand in (the cache or the temporary one), made with what is missing above it.
