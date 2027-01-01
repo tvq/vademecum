@@ -491,16 +491,19 @@ module Vademecum
         line.args.select { introduced?(it, SORTS.fetch(:who).first) }.filter_map do |who|
           first = earlier.find { it.args.include?(who) } or next
           "#{line.at}: allow: :#{who} stands twice with the same conditions (#{first.at}); only one of them would " \
-            "count. Write each name once#{(reason(first, line) if first.args.tally == line.args.tally)}"
+            "count. Write each name once#{(kept(first, line) if first.args.tally == line.args.tally)}"
         end
       end
 
-      # What to do with the reason of a line that says what one above it says, where that one does not have it.
-      def reason(first, line)
-        was, is = [first, line].map { it.opts[:because] }
-        return if is.nil? || is == was
-
-        was ? ", with both reasons in one because:" : ", with its reason"
+      # Where the reason of a line that says what one above it says goes, and the names it is about, where that one does
+      # not have them: one because: holds one sentence, one about: a list of names, none of them twice.
+      def kept(first, line)
+        was, is    = [first, line].map { it.opts[:because] }
+        had, names = [first, line].map { Vademecum.list(it.opts[:about]) }
+        reason = was ? "both reasons in one because:" : "its reason" unless is.nil? || is == was
+        about  = (had - names).empty? ? "its about:" : "the names of both in one about:, each once" if
+          (names - had).any?
+        ", with #{[reason, about].compact.join(" and ")}" if reason || about
       end
 
       # The lines of its word above it in the block that have the same conditions, in whatever order.
@@ -620,7 +623,7 @@ module Vademecum
         return found unless first
 
         ["#{line.at}: never stands twice with the same conditions (#{first.at}); only one of them would count. " \
-         "Write each never once#{reason(first, line)}"]
+         "Write each never once#{kept(first, line)}"]
       end
 
       # if: and unless: take a value of the thing (kind, state, flag, role), a setting, :creator, :own,
