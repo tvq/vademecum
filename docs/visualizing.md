@@ -135,11 +135,12 @@ exceptions, both in a scenario: the mark of a scenario the system does not do ye
 step does to the state of a thing, after the name of its action (`issue (invoice: draft → issued)`). The conditions
 of the steps stay out, and the last line says where they are.
 
-A line has at most 100 characters, and a line break of any kind in a name or a sentence is a space. A terminal gives a
-wide character, such as a Chinese or Japanese one, two columns, so a sketch in such a language comes out wider. A
-scenario with one or two actors has a column for each, the hero first, and each step is written under whoever takes
-it; from three actors on, each row starts with its actor instead. Calls to outside services (`→`) and what follows
-(`•`) stand in the column of the system. In a life, `──▶` before a state marks where the thing starts:
+A line has at most 100 characters, and a line break of any kind in a name or a sentence is a space, or nothing at the
+start or the end of a sentence. A terminal gives a wide character, such as a Chinese or Japanese one, two columns, so
+a sketch in such a language comes out wider. A scenario with one or two actors has a column for each, the hero first,
+and each step is written under whoever takes it; from three actors on, each row starts with its actor instead. Calls
+to outside services (`→`) and what follows (`•`) stand in the column of the system. In a life, `──▶` before a state
+marks where the thing starts:
 
 ```
 $ vademecum sketch scenario get_paid examples/accounting
@@ -238,10 +239,11 @@ icon, directive or direction: `draw` writes what Mermaid would take as more than
 backtick, the first of `%%` or `[[`, a letter of `direction LR` and its kin; in the life of a thing, where Mermaid
 reads a label as Markdown, also `*`, `\`, an `_` that does not stand inside a word, and a `:` before another or at the
 end) as Mermaid's entity codes, sets a word joiner, which shows as nothing, inside `$$`, `fa:fa-NAME`, `\n` and both
-halves of Mermaid's own spelling of a code (`ﬂ°`, `¶ß`), writes a line break as a space, and gives a name that is not
-a plain word an id of its own. In the same way `&lt;` stands as written, and Mermaid neither drops a `wrap:` at the
-start of a text nor cuts a line that reads as a style (`style x fill:#fff;`). On the map the spaces inside a name,
-also inside a mark, are no-break ones: Mermaid wraps a long label at its spaces, and the end of a name (`… of buyer`)
+halves of Mermaid's own spelling of a code (`ﬂ°`, `¶ß`), writes a line break as a space (at the start or the end
+of a sentence as nothing), and gives a name that is not a plain word an id of its own. In the same way `&lt;` stands
+as written, and Mermaid neither drops a `wrap:` at the start of a text nor cuts a line that reads as a style
+(`style x fill:#fff;`). On the map the spaces inside a name, also inside a mark, are
+no-break ones: Mermaid wraps a long label at its spaces, and the end of a name (`… of buyer`)
 would stand on a row of its own like a mark. Wherever a text of a spec is shown, in a drawing, a sketch, the drawn
 document or the page, it stands in the order it was written: the characters that embed, override or isolate a
 direction of writing (U+202A to U+202E, U+2066 to U+2069) are left out, the marks that a text written from right to

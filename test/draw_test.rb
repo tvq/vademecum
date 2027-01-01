@@ -791,6 +791,31 @@ class DrawTest < Minitest::Test
                   "## Journeys", "### visit # HACK", "As buyer # HACK: to come # HACK"], prose
   end
 
+  # A line break at the start or the end of a sentence is nothing, with the space around it, also where the sentence is
+  # a part of a text: in the list of the effects a note leaves out. Inside a sentence it is one space, and spaces at an
+  # edge without a break stay.
+  def test_a_line_break_at_an_edge_leaves_no_space
+    drawn = lambda do |last|
+      tiny(<<~SPEC).draw.lines(chomp: true).grep(/\A- /)
+        product :shop, "a shop"
+        actor :buyer, "who buys"
+        define :order, "what was bought"
+        action :pay, "to pay", creates: :order, by: :buyer do
+          #{(1..5).map { "effect \"note #{it}\"" }.join("\n  ")}
+          #{last}
+        end
+        scenario :checkout, :buyer, "to buy" do
+          step :buyer, :pay
+        end
+      SPEC
+    end
+    ['\n', '\r\n', '\r', ' \n  \n '].each do |more|
+      assert_equal ["- note 6 (if x y); because so 6"],
+                   drawn.(%(effect "note 6#{more}", if: "#{more}x#{more}y#{more}", because: "#{more}so 6#{more}")), more
+    end
+    assert_equal ["- note 6  (if  x ); because  so 6"], drawn.('effect "note 6 ", if: " x ", because: " so 6 "')
+  end
+
   # Every place of the document outside the drawings where a name or a sentence stands, each written in HTML and in the
   # marks of Markdown: a heading, a goal with its hero and every cell say it as its words. A name that is a plain word
   # stays as it is, also with an underscore inside.

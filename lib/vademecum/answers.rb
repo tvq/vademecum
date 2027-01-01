@@ -123,9 +123,14 @@ module Vademecum
        *("Questions about the whole product (#{whole}): vademecum about #{product}" if whole.positive?)].join("\n")
     end
 
-    # Where a rule comes from: a sentence as it is written, anything else as the spec writes it.
+    # Where a rule comes from: a sentence as it is written, or as the block shows it; anything else as the spec writes
+    # it.
     def source(rule)
-      Vademecum.list(rule.opts[:source]).map { it.is_a?(String) ? it : Vademecum.literal(it) }.join(", ")
+      Vademecum.list(rule.opts[:source]).map do |one|
+        next Vademecum.literal(one) unless one.is_a?(String)
+
+        block_given? ? yield(one) : one
+      end.join(", ")
     end
 
     # Where things stand: how many questions are open, and which scenarios the system does not do yet. The questions
@@ -236,7 +241,8 @@ module Vademecum
         about = Vademecum.list(line.opts[:about])
         [":#{line.name} — #{line.word}#{place} (#{line.at})", "  #{flat(line.text)}", *mark_line(line), *more,
          *("  #{set(line)}" if line.word == :setting), *("  amount: #{amount(line)}" if line.word == :limit),
-         *("  source: #{flat(source(line))}" if line.opts.key?(:source)), *("  about: #{syms(about)}" if about.any?),
+         *("  source: #{source(line) { flat(it) }}" if line.opts.key?(:source)),
+         *("  about: #{syms(about)}" if about.any?),
          *("  because: #{flat(line.opts[:because])}" if line.opts[:because])].join("\n")
       end
 

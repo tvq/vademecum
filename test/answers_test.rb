@@ -475,8 +475,9 @@ class AnswersTest < Minitest::Test
   end
 
   # A line break in a sentence, a carriage return among them, is one space in every answer, as in the drawings: each
-  # answer is that of the same spec with a space there. Only a quoted statement shows the break, as Ruby writes it, and
-  # the data keeps it.
+  # answer is that of the same spec with a space there. At the start and at the end of a sentence it is nothing, with
+  # the space around it: each answer is that of the spec without it. Only a quoted statement shows the break, as Ruby
+  # writes it, and the data keeps it.
   def test_a_sentence_with_a_line_break_stands_on_one_line
     text = <<~RUBY
       product :shop, "a~shop", because: "so~it is"
@@ -532,6 +533,16 @@ class AnswersTest < Minitest::Test
       assert_includes JSON.parse(broken.delete(:data))["actions"].map { it["text"] }, "to#{"\"#{more}\"".undump}sell"
       broken.each do |what, got|
         assert_equal spaced.fetch(what), got.gsub(/ *#{Regexp.escape(more.strip)} */, " "), "#{what} #{more}"
+      end
+
+      edged = alone(text.gsub("~", " ").gsub(/"([^"]*)"/) { "\"#{more}#{$1}#{more}\"" }, &asked)
+      assert_includes JSON.parse(edged.delete(:data))["actions"].map { it["text"] }, "\"#{more}to sell#{more}\"".undump
+      edged.each do |what, got|
+        # A quoted condition is longer by its breaks, so the rows of what cases leaves to a reading may end elsewhere.
+        whole, got = [spaced.fetch(what), got.gsub(/ *#{Regexp.escape(more.strip)} */, "")].map do |answer|
+          answer.sub(/^Left to a reading.*/m) { it.split.join(" ") }
+        end
+        assert_equal whole, got, "#{what} #{more} at the edges"
       end
     end
 
