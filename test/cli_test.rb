@@ -762,7 +762,8 @@ class CliTest < Minitest::Test
   # Memory that has run out is the machine's, no mistake in the spec: one line says so, with the code of a vademecum
   # that cannot run here and, when it ran out in Ruby of the spec, the file and the line; no backtrace. It is raised
   # here, never used up. Ruby may raise it without a backtrace ([]): then the line is that of the formula, or of the
-  # statement whose block was running, or else the file stands alone.
+  # statement whose block was running, or else the file stands alone. One that is frozen, or whose backtrace says no
+  # file, stays as it is, and the line says no place.
   def test_memory_that_ran_out_is_one_line
     spec = File.join(@dir, "small", "")
     FileUtils.mkdir_p(File.join(spec, "sales"))
@@ -772,14 +773,17 @@ class CliTest < Minitest::Test
       "rule :vat, \"x\" do\n  formula ->(net:) {\n    #{raised}\n  }\n  example net: 1, gives: 1\nend\n"
     end
     block  = ->(raised) { "scenario :day, :clerk, \"x\" do\n  step :clerk, \"opens\"\n  #{raised}\nend\n" }
-    { rule.(out_of.()) => ":3", rule.(out_of.(", []")) => ":2",
+    frozen = 'raise(NoMemoryError.new("failed").freeze)'
+    { rule.(frozen) => nil, block.(frozen) => nil, "question #{frozen}\n" => nil, rule.(out_of.(", [\"\"]")) => nil,
+      rule.(out_of.()) => ":3", rule.(out_of.(", []")) => ":2",
       block.(out_of.()) => ":3", block.(out_of.(", []")) => ":1",
       "question #{out_of.()}\n" => ":1", "question #{out_of.(", []")}\n" => "" }.each do |statement, line|
       File.write(File.join(spec, "sales", "vat.rb"), statement)
       [%w[check], %w[about shop], %w[data]].each do |args|
         out, err, status = launch(*args, spec, path: [stubs])
-        assert_equal [69, "", "vademecum cannot run here: Ruby ran out of memory at sales/vat.rb#{line}. This is not " \
-                              "a mistake in the spec.\n"], [status.exitstatus, out, err], "#{args}: #{statement}"
+        place = " at sales/vat.rb#{line}" if line
+        assert_equal [69, "", "vademecum cannot run here: Ruby ran out of memory#{place}. This is not a mistake in " \
+                              "the spec.\n"], [status.exitstatus, out, err], "#{args}: #{statement}"
       end
     end
     one = File.join(spec, "sales", "vat.rb")
