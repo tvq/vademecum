@@ -16,12 +16,12 @@ You do not need to change anything in this repository. Read, in this order:
 
 The tool is `bin/vademecum`. It needs no gems beyond what comes with Ruby and finds its own Ruby: the Ruby 4.0 that mise
 has installed, or else `ruby` on the path, 3.4 or newer. Exit code 69 means vademecum cannot run here, and the message
-says why (no Ruby 3.4 or newer, a `ruby` on the path that does not start, no Prism, its own files not found); it is
-neither a mistake in the spec nor a fault to work around in the spec (see the [README](README.md#install)). Inside a
-project `DIR` can be left out: the tool reads `vademecum/` in the current directory (`vademecum check`). In `covered`,
-in `cases` and `page` with one argument, and in `draw map` or `sketch map` with one argument after `map`, the last
-argument is `DIR` only when written as a path (`./vademecum`); otherwise it is a name. Run it without arguments for
-help.
+says why (no Ruby 3.4 or newer, a `ruby` on the path that does not start, no Prism, its own files not found, memory that
+has run out); it is neither a mistake in the spec nor a fault to work around in the spec (see the
+[README](README.md#install)). Inside a project `DIR` can be left out: the tool reads `vademecum/` in the current
+directory (`vademecum check`). In `covered`, in `cases` and `page` with one argument, and in `draw map` or `sketch map`
+with one argument after `map`, the last argument is `DIR` only when written as a path (`./vademecum`); otherwise it is
+a name. Run it without arguments for help.
 
 A plugin you install with `claude plugin install` from inside the running session is not loaded in it: it loads once
 the person types `/reload-plugins` or starts a new session, which you cannot do for them. Ask them for one of the two
@@ -53,7 +53,8 @@ yes to the exact text, and with nothing from their project in it.
 - **Errors name the file and the line**, the file by its path below the directory of the spec, as every answer does.
   They say what is wrong and, where a name is near, which one was meant. A spec that does not load exits with 1;
   a name the spec does not know exits with 2 and tells the reader not to guess;
-  vademecum that cannot run here exits with 69, says why, and is never worded as a mistake in the spec; an answer that
+  vademecum that cannot run here exits with 69, says why, and is never worded as a mistake in the spec; so does
+  memory that has run out, with the file and the line where a formula or a block of the spec was running; an answer that
   cannot be written to the output (a full disk, a closed output) exits with 74 and one line that says why, while a pipe
   closed by its reader (`| head -1`) ends the tool without a word.
   A check that reads one statement to judge another says nothing when the one it reads is itself refused, and

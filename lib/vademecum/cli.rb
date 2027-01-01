@@ -27,6 +27,9 @@ begin
   require_relative "command_line"
 
   exit Vademecum::CommandLine.run(ARGV)
+rescue NoMemoryError   # while the program starts; after that the command line says it, with the place in the spec
+  $stderr.puts "vademecum cannot run here: Ruby ran out of memory. This is not a mistake in the spec."
+  exit 69
 rescue SignalException => error
   begin
     trap(error.signo, "SYSTEM_DEFAULT")

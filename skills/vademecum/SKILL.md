@@ -99,9 +99,10 @@ vademecum --version                 which version of vademecum this is
 
 Exit codes: 0 answered (also "not stated"), 1 the spec does not load (the message names the file and line), 2 the
 spec does not know the name, 64 wrong usage, 69 vademecum cannot run here (the message says why: no Ruby 3.4 or
-newer, a `ruby` on the path that does not start, no Prism, its own files not found). On 69, show the person the
-message and let them decide (`mise install ruby@4.0` once, or a Ruby 3.4 or newer on the path); it is neither a
-mistake in the spec nor a fault to work around in the spec, and the spec has not been read. 73 means that no
+newer, a `ruby` on the path that does not start, no Prism, its own files not found, memory that has run out). On 69,
+show the person the message and let them decide (`mise install ruby@4.0` once, or a Ruby 3.4 or newer on the path; for
+memory, to free some); it is neither a mistake in the spec nor a fault to work around in the spec, and nothing has been
+answered. 73 means that no
 directory took the page (the message names each with its reason); the spec was read and is not at fault. 74 means that
 the answer could not be written to the output (a full disk, say; the message says why): what came out is not whole.
 

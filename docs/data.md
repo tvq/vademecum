@@ -13,7 +13,8 @@ vademecum data DIR              # a spec elsewhere
 ```
 
 It writes no file. The exit codes are those of every command: 0 with the document on standard output; 1 when the spec
-does not load, with nothing on standard output and the reason on standard error; 69 when vademecum cannot run here;
+does not load, with nothing on standard output and the reason on standard error; 69 when vademecum cannot run here
+(also when memory has run out);
 74 when the document could not be written to standard output, so that what came out is not whole.
 
 **A vademecum that is too old** (before 0.0.4) does not know the command: it exits with 64, prints nothing on

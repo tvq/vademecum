@@ -724,6 +724,48 @@ class CliTest < Minitest::Test
     end
   end
 
+  # Memory that has run out is the machine's, no mistake in the spec: one line says so, with the code of a vademecum
+  # that cannot run here and, when it ran out in Ruby of the spec, the file and the line; no backtrace. It is raised
+  # here, never used up. Ruby may raise it without a backtrace ([]): then the line is that of the formula, or of the
+  # statement whose block was running, or else the file stands alone.
+  def test_memory_that_ran_out_is_one_line
+    spec = File.join(@dir, "small", "")
+    FileUtils.mkdir_p(File.join(spec, "sales"))
+    File.write(File.join(spec, "main.rb"), "product :shop, \"a shop\"\nactor :clerk, \"a clerk\"\n")
+    out_of = ->(more = "") { "raise(NoMemoryError, \"failed to allocate memory\"#{more})" }
+    rule   = lambda do |raised|
+      "rule :vat, \"x\" do\n  formula ->(net:) {\n    #{raised}\n  }\n  example net: 1, gives: 1\nend\n"
+    end
+    block  = ->(raised) { "scenario :day, :clerk, \"x\" do\n  step :clerk, \"opens\"\n  #{raised}\nend\n" }
+    { rule.(out_of.()) => ":3", rule.(out_of.(", []")) => ":2",
+      block.(out_of.()) => ":3", block.(out_of.(", []")) => ":1",
+      "question #{out_of.()}\n" => ":1", "question #{out_of.(", []")}\n" => "" }.each do |statement, line|
+      File.write(File.join(spec, "sales", "vat.rb"), statement)
+      [%w[check], %w[about shop], %w[data]].each do |args|
+        out, err, status = launch(*args, spec, path: [stubs])
+        assert_equal [69, "", "vademecum cannot run here: Ruby ran out of memory at sales/vat.rb#{line}. This is not " \
+                              "a mistake in the spec.\n"], [status.exitstatus, out, err], "#{args}: #{statement}"
+      end
+    end
+    one = File.join(spec, "sales", "vat.rb")
+    File.write(one, "product :shop, \"a shop\"\nquestion #{out_of.()}\n")
+    assert_equal [69, "", "vademecum cannot run here: Ruby ran out of memory at vat.rb:2. This is not a mistake in " \
+                          "the spec.\n"], ask("check", one, here: @dir), "a spec of one file"
+  end
+
+  # Nor is it a mistake where no Ruby of the spec runs: while the program starts, and while it checks and answers.
+  def test_memory_that_ran_out_is_no_backtrace_wherever_it_comes
+    before = File.join(@dir, "early.rb")
+    { "starting" => [":class", "it.path.end_with?(\"command_line.rb\")"],
+      "answering" => [":call", "it.method_id == :about"],
+      "checking" => [":call", "it.method_id == :check!"] }.each do |what, (event, here)|
+      File.write(before, "at = TracePoint.new(#{event}) { (at.disable; raise NoMemoryError) if #{here} }\nat.enable\n")
+      out, err, status = capture(RbConfig.ruby, *UTF8, "-r", before, PROGRAM, "about", "invoice", EXAMPLE)
+      assert_equal [69, "", "vademecum cannot run here: Ruby ran out of memory. This is not a mistake in the spec.\n"],
+                   [status.exitstatus, out, err], what
+    end
+  end
+
   def test_what_is_not_written
     here = project
     assert_equal 0, ask(PAGE, here:).first

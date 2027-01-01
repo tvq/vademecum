@@ -126,6 +126,12 @@ module Vademecum
         err.puts error.message
         64
       end
+    # Memory that has run out is the machine's, wherever it came: said in one line, with the place in the spec where
+    # Ruby of the spec was running.
+    rescue NoMemoryError => error
+      place = Vademecum.origin(error, expand(dir || SPEC, here))&.then { " at #{Vademecum.harmless(it)}" }
+      err.puts "vademecum cannot run here: Ruby ran out of memory#{place}. This is not a mistake in the spec."
+      69
     end
 
     # An answer for a terminal, on which no text of the spec may move the cursor or turn a line round. Its
