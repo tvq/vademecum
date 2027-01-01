@@ -313,6 +313,25 @@ module Vademecum
       Symbol === key ? { key => 0 }.inspect.delete_prefix("{").delete_suffix("0}") : "#{literal(key, around)} => "
     end
 
+    # Memory that has run out may come from Ruby without a backtrace: then it is given the one line that is known, of
+    # the spec that was running. Any other error stays as it is.
+    def placed(error, file, line)
+      error.set_backtrace([[file, *line].join(":")]) if NoMemoryError === error && error.backtrace.to_a.empty?
+    end
+
+    # The place in the spec at path that an error came from, as every error of a spec says it ("main.rb:3", or the file
+    # alone where the line is not known), or nil when no Ruby of the spec was running.
+    def origin(error, path)
+      path = File.expand_path(path)
+      root = File.directory?(path) ? path : File.dirname(path)
+      error.backtrace.to_a.each do |at|
+        file, line = at.b.match(/\A(.+?)(?::(\d+)(?::in .*)?)?\z/mn).captures
+        ours = root == path ? file.start_with?(File.join(root, "").b) && file.end_with?(".rb") : file == path.b
+        return [below(file, root), *line].join(":") if ours
+      end
+      nil
+    end
+
     private
       def kind_of(error) = error.class.to_s.gsub(Plain::ADDRESS, "")
       def said_by(error)
@@ -490,7 +509,8 @@ module Vademecum
         raise Error, "#{@below.fetch(file)}:#{line}: #{message}"
       rescue SyntaxError => error
         raise Error, error.message
-      rescue *ENDING
+      rescue *ENDING => error
+        placed(error, file, @open.last&.line)
         raise
       rescue Exception => error   # Ruby that is no sentence of a spec may raise anything
         line = error.backtrace_locations&.find { it.path == file }&.lineno

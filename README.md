@@ -300,7 +300,7 @@ POSIX `sh`: it takes the Ruby 4.0 that [mise](https://mise.jdx.dev) has installe
 installs nothing, tells mise not to install anything, and leaves out the Ruby settings of the project around it
 (`RUBYOPT`, `RUBYLIB`, `GEM_HOME`, `GEM_PATH` and Bundler's). Without a new enough Ruby, `mise install ruby@4.0` adds
 one next to the Rubies you have and changes no default. When the tool cannot run, it exits with code 69 and the
-message says why; that is a setup step, not a mistake in the spec.
+message says why; that is a setup step, or memory that has run out, not a mistake in the spec.
 
 Without the plugin, the tool is `bin/vademecum` in a clone: `git clone https://github.com/tvq/vademecum`.
 

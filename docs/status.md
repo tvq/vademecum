@@ -21,7 +21,8 @@ This is an early version. The vocabulary has gone through four rounds and may st
   Ruby it takes, that it tells mise not to install, that the project's Ruby settings and `CDPATH` stay out, that it
   reaches the program through links, and that arguments and exit codes pass through. Whether a `ruby` on the path
   that does not start, or a missing file of the tool, gives code 69 with its own message is tested too,
-  and so are an answer that a full disk or a closed output does not take (code 74) and a pipe that its reader has
+  and so are memory that has run out (code 69 and one line; the error is raised in the test, memory is never used up),
+  an answer that a full disk or a closed output does not take (code 74) and a pipe that its reader has
   closed. No text of a spec moves the cursor or turns a line round in a terminal: an answer shows a control character
   as a space and a line break in a sentence (a carriage return alone too) as one space, as the drawings do, and leaves
   out the characters that set what follows them in another order; an error shows them as Ruby writes them (`\u202E`),

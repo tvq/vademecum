@@ -30,8 +30,8 @@ vademecum covered          which scenarios and cases the test files of the proje
 
 The tool needs no gems beyond what comes with Ruby and finds its own Ruby (the Ruby 4.0 that mise has installed, or else
 `ruby` on the path, 3.4 or newer). Exit code 69 means it cannot run here, and the message says why (no Ruby 3.4 or
-newer, a `ruby` on the path that does not start, no Prism, its own files not found): neither a mistake in the spec nor a
-fault to work around in the spec, and nothing has been read yet.
+newer, a `ruby` on the path that does not start, no Prism, its own files not found, memory that has run out): neither
+a mistake in the spec nor a fault to work around in the spec, and nothing has been answered.
 
 ## Three kinds of answers
 

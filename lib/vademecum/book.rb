@@ -997,7 +997,8 @@ module Vademecum
 
         ["#{example.at}: the formula of :#{rule.name} gives #{Vademecum.literal(got)}, but the example says " \
          "#{Vademecum.literal(gives)}"]
-      rescue *ENDING
+      rescue *ENDING => error
+        (line || example).then { Vademecum.placed(error, it.file, it.line) }   # a signal may come before line is known
         raise
       # A formula is code: whatever else it raises is said at the example, also what would end the program.
       rescue Exception => error
