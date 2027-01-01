@@ -128,8 +128,9 @@ module Vademecum
       end
     end
 
-    # An answer for a terminal, on which no text of the spec may move the cursor or turn a line round. A carriage return
-    # stands for a line break, and does not lead back over what the line says.
+    # An answer for a terminal, on which no text of the spec may move the cursor or turn a line round. Its
+    # sentences are on one line each already; a carriage return that is left, in a quoted line of a formula, stands for
+    # a line break, and does not lead back over what the line says.
     def self.shown(answer) = Vademecum.legible(answer).gsub(/\r\n?/, "\n")
 
     # [command, names as symbols, DIR or nil, the last argument when only the want of a slash made it a name], or nil

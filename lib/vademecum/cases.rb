@@ -578,7 +578,7 @@ module Vademecum
       def block(permission)
         doing, found = permission.doing, permission.cases
         width, column = column(found, doing)
-        [*fit("", ":#{doing.name} — #{doing.text}; #{does(doing)}", 4, doing.at),
+        [*fit("", ":#{doing.name} — #{flat(doing.text)}; #{does(doing)}", 4, doing.at),
          *STANDINGS[standing(doing.name)]&.then { fit("    ", it.last, 6) },
          *no_case(permission)&.then { "    #{it}" },
          *(fit("    ", none_allowed(permission), 6) if found.any? && found.none?(&:allowed)),
@@ -643,7 +643,7 @@ module Vademecum
                                   *items(tallies, "(", "):")], 6)
                 end
         [*own.flat_map do |question|
-           [*fit("    ", "question about this name: #{question.text}", 6, question.at),
+           [*fit("    ", "question about this name: #{flat(question.text)}", 6, question.at),
             *answer_lines(question).flat_map { fit("      ", it, 8) }]
          end,
          *(more.any? ? [*tally, *commands(hit.map { "vademecum about #{it}" })] : [])]

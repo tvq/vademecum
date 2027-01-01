@@ -569,8 +569,8 @@ class CliTest < Minitest::Test
   end
 
   # A text of a spec cannot act on the terminal: an answer shows it as a drawing does, without the characters that turn
-  # its order round and with a space for a control character; a carriage return is the line break it stands for. The
-  # data keeps every value as it was written, and an error shows such a character as it is written in Ruby.
+  # its order round and with a space for a control character, and one for a line break, a carriage return among them.
+  # The data keeps every value as it was written, and an error shows such a character as it is written in Ruby.
   def test_no_text_of_a_spec_moves_the_cursor_or_turns_a_line_round
     acts = /[\u202a-\u202e\u2066-\u2069]|[[:cntrl:]&&[^\n]]/
     odd  = "\u202ey\\u2066\\e[2J\\a\\r\\u0085z"
@@ -606,7 +606,7 @@ class CliTest < Minitest::Test
       refute_match acts, err, args.inspect
     end
     _, out, = ask("about", "sell", spec, here: @dir)
-    assert_equal ":sell — action (main.rb:8)\n  to sell y [2J \n z\n", out.lines.first(3).join
+    assert_equal ":sell — action (main.rb:8)\n  to sell y [2J  z\n", out.lines.first(2).join
     assert_equal ":no\\u202E\\e is not a name in the spec.", ask("about", "no\u202e\e", spec, here: @dir)[2].lines(chomp: true).first
     assert_includes JSON.parse(ask("data", spec, here: @dir)[1])["actions"].map { it["text"] },
                     "to sell \u202ey\u2066\e[2J\a\r\u0085z"

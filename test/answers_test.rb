@@ -474,6 +474,80 @@ class AnswersTest < Minitest::Test
                  said.(Vademecum::Error) { load.(' \n x', text.sub(':"till~", "a till", in: :"order~"', ':"order~", "a till"')) }
   end
 
+  # A line break in a sentence, a carriage return among them, is one space in every answer, as in the drawings: each
+  # answer is that of the same spec with a space there. Only a quoted statement shows the break, as Ruby writes it, and
+  # the data keeps it.
+  def test_a_sentence_with_a_line_break_stands_on_one_line
+    text = <<~RUBY
+      product :shop, "a~shop", because: "so~it is"
+      actor :clerk, "who~sells", because: "so~it is"
+      external :bank, "a~bank"
+      place :counter, "where~it is sold" do
+        accessed_by :clerk
+      end
+      define :sale, "what~is sold" do
+        states :open, paid: "money~came"
+        flag :late, "it~is late"
+      end
+      setting :credit, "pay~later", by: :clerk, default: "a~b"
+      action :sell, "to~sell", creates: :sale, because: "so~it is" do
+        allow :clerk, if: "it~is open", unless: "it~is late", because: "so~it is"
+        never if: "it~is night", because: "so~it is"
+        effect "the bank~is told", via: :bank, if: "it~is open", because: "so~it is"
+        effect "the sale~is paid", changes: :sale, to: :paid
+      end
+      event :closing, "the shop~closes", changes: :sale, to: :paid do
+        effect "all~go home", because: "so~it is"
+      end
+      scenario :day, :clerk, "to~sell", because: "so~it is" do
+        step :clerk, :sell, "at~noon", because: "so~it is"
+        step :clerk, "goes~home", because: "so~it is"
+      end
+      scenario :night, :clerk, "to~rest", status: :draft do
+        step :clerk, "goes~home"
+      end
+      journey :week, :clerk, "a~week", through: [:day, :night]
+      rule :vat, "the~tax", source: ["the~act", "a~letter"], about: :sale, because: "so~it is" do
+        formula ->(net:) {
+          net * 2
+        }
+        example net: 1, gives: 2
+      end
+      limit :most, "how~many", 3, :requests, per: [1, :days], because: "so~it is"
+      question "what~now?", about: :sell, recommended: "wait~a day", because: "so~it is"
+      question "and~then?", about: :sale, assumed: "go~on", because: "so~it is"
+      question "why~so?"
+    RUBY
+    asked = lambda do |book|
+      all = [*book.names(*Vademecum::NAMING), *book.locals.map(&:name)]
+      { summary: book.summary, gaps: book.gaps_report, status: book.status, stats: book.stats, cases: book.cases,
+        sketch: book.sketch, draw: book.draw, data: book.data, **all.to_h { [[:about, it], book.about(it)] },
+        **book.names(:action, :event).to_h { [[:who, it], book.who(it)] }, may: book.may(:clerk),
+        **book.names(:scenario, :journey).to_h { [[:scenario, it], book.scenario(it)] },
+        **book.names(:scenario, :journey, :action).to_h { [[:cases, it], book.cases(it)] } }
+    end
+    spaced = alone(text.gsub("~", " "), &asked)
+    ['\n', '\r\n', '\r', ' \n  '].each do |more|
+      broken = alone(text.gsub("~", more), &asked)
+      assert_includes JSON.parse(broken.delete(:data))["actions"].map { it["text"] }, "to#{"\"#{more}\"".undump}sell"
+      broken.each do |what, got|
+        assert_equal spaced.fetch(what), got.gsub(/ *#{Regexp.escape(more.strip)} */, " "), "#{what} #{more}"
+      end
+    end
+
+    assert_includes spaced.fetch(%i[about vat]), "\n    formula ->(net:) {   (main.rb:"
+    assert_equal ["formula ->(net:) {\n    net * 2\n  }"],
+                 JSON.parse(spaced.fetch(:data))["rules"][0]["formulas"].map { it["text"] }
+  end
+
+  # The name of an area and the sentence of one in a file of its own: the overview of the product says both.
+  def test_an_area_s_sentence_with_a_line_break_stands_on_one_line
+    shop = book("", "", "sales.rb": "area :sales, \"what\\nis sold\"\nquestion \"why\\rso?\", about: :order\n")
+    assert_includes shop.about(:shop), "\n    :sales — what is sold (sales.rb: actions 0"
+    assert_includes shop.about(:sales), "\n  what is sold"
+    assert_includes shop.status, "  why so?   about :order"
+  end
+
   # A journey touches its own hero, also when none of its scenarios has that hero; its events, rules and questions
   # along the way are those of the whole way.
   def test_a_journey_touches_its_own_hero
@@ -989,7 +1063,7 @@ class AnswersTest < Minitest::Test
     def alone(text)
       Dir.mktmpdir("vademecum-answers") do |dir|
         File.write(File.join(dir, "main.rb"), text)
-        Vademecum.load(dir)
+        Vademecum.load(dir).then { block_given? ? yield(it) : it }   # a formula is quoted from the file
       end
     end
 

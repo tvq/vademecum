@@ -340,7 +340,8 @@ module Vademecum
       # Whether the drawing of a scenario leaves effects out.
       def cut?(scenario) = scene_of(scenario).steps.any? { it.rest.any? }
 
-      # Text as it is shown (legible) on one line: each line break, with the space around it, as one space.
+      # Text as it is shown (legible) on one line, in a drawing and in an answer: each line break, with the space around
+      # it, as one space.
       def flat(text) = Vademecum.legible(text.to_s.gsub(BREAK, " "))
 
       # A name or a sentence as Markdown text, on a line of its own, in a heading or in a cell of a table: flat, no

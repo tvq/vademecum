@@ -2,7 +2,8 @@
 
 module Vademecum
   # Answers to vademecum. Three kinds: what the spec says; "not stated" (the name is there, nothing is said about
-  # this); Unknown, raised when the name is not in the spec at all: whoever asked must not guess.
+  # this); Unknown, raised when the name is not in the spec at all: whoever asked must not guess. A sentence of the spec
+  # stands on one line in each, as in a drawing (flat); a quoted statement stays as the spec writes it.
   class Book
     DOES = { creates: "creates", reads: "reads", changes: "changes", deletes: "deletes", on: "acts on" }.freeze
     WHO  = { creates: "Who creates it", reads: "Who reads it", changes: "Who changes it", deletes: "Who deletes it",
@@ -39,7 +40,7 @@ module Vademecum
     # rules, limits and questions about the product, and the questions about no name at all.
     def overview(product)
       count = ->(word, area) { lines(word).count { it.area == area } }
-      row = ->(line, more = nil) { "    :#{line.name} — #{line.text}#{" (#{more})" if more}" }
+      row = ->(line, more = nil) { "    :#{line.name} — #{flat(line.text)}#{" (#{more})" if more}" }
       actors = lines(:actor).map do |actor|
         row.(actor, (roles(actor.name).any? ? "roles: #{syms(roles(actor.name))}" : nil))
       end
@@ -102,7 +103,7 @@ module Vademecum
       steps = parts.each.with_index(1).flat_map do |part, i|
         story = steps_of(part)
         tag = " (status: :#{mark(part)})" if mark(part)
-        line.word == :scenario ? story : ["#{i}. :#{part.name}#{tag}: #{part.text} (#{part.at})",
+        line.word == :scenario ? story : ["#{i}. :#{part.name}#{tag}: #{flat(part.text)} (#{part.at})",
                                           *story.map { "   #{it}" }]
       end
       along(line) => { events:, rules:, questions: asked }
@@ -110,15 +111,15 @@ module Vademecum
       whole = lines(:question).count { Vademecum.list(it.opts[:about]).then { it.empty? || it.include?(product) } }
       areas = areas_of(line)
       [headline(line), "  areas: #{areas.empty? ? "the whole product" : syms(areas)}",
-       "Story: as :#{line.args[1]} (#{intro(line.args[1])&.text}) I want #{line.text}.",
+       "Story: as :#{line.args[1]} (#{flat(intro(line.args[1])&.text)}) I want #{flat(line.text)}.",
        line.word == :scenario ? "Steps:" : "Scenarios in order:", *steps,
        "Events along the way (#{events.size}):",
        *events.flat_map do |event|
-         ["   :#{event.name}: #{event.text}; #{does(event)}", *effects(event).map { then_line(it, event) }]
+         ["   :#{event.name}: #{flat(event.text)}; #{does(event)}", *effects(event).map { then_line(it, event) }]
        end,
        "Rules and limits along the way (#{rules.size}):", *rules.map { "    #{it}" },
        "Questions along the way (#{asked.size}):",
-       *asked.flat_map { ["    #{it.text}   (#{it.at})", *answer_lines(it).map { |line| "      #{line}" }] },
+       *asked.flat_map { ["    #{flat(it.text)}   (#{it.at})", *answer_lines(it).map { |line| "      #{line}" }] },
        *("Questions about the whole product (#{whole}): vademecum about #{product}" if whole.positive?)].join("\n")
     end
 
@@ -141,8 +142,8 @@ module Vademecum
                .join("\n")
       end
 
-      row = ->(it) { "  :#{it.line.name}, as :#{it.line.args[1]} — #{it.line.text}; questions along the way " \
-                     "(#{it.questions.size})   (#{it.line.at})" }
+      row = ->(it) { "  :#{it.line.name}, as :#{it.line.args[1]} — #{flat(it.line.text)}; questions along the " \
+                     "way (#{it.questions.size})   (#{it.line.at})" }
       shown = lambda do |asked|
         on  = { "in progress" => asked.progress, "draft" => asked.drafts }.reject { |_, names| names.empty? }
         tag = "[#{on.map { |kind, names| "#{kind} #{syms(names)}" }.join("; ")}] " if on.any?
@@ -170,7 +171,7 @@ module Vademecum
         found.each do |gap|
           out << "  :#{gap.name} — #{gap.detail}   (#{gap.line.at})"
           out.concat(asked(gap).flat_map do |question|
-            ["      question about this name: #{question.text}   (#{question.at})",
+            ["      question about this name: #{flat(question.text)}   (#{question.at})",
              *answer_lines(question).map { "        #{it}" }]
           end)
         end
@@ -233,10 +234,10 @@ module Vademecum
       def headline(line, *more)
         place = " in the area :#{line.area}" if line.area && line.word != :area
         about = Vademecum.list(line.opts[:about])
-        [":#{line.name} — #{line.word}#{place} (#{line.at})", "  #{line.text}", *mark_line(line), *more,
+        [":#{line.name} — #{line.word}#{place} (#{line.at})", "  #{flat(line.text)}", *mark_line(line), *more,
          *("  #{set(line)}" if line.word == :setting), *("  amount: #{amount(line)}" if line.word == :limit),
-         *("  source: #{source(line)}" if line.opts.key?(:source)), *("  about: #{syms(about)}" if about.any?),
-         *("  because: #{line.opts[:because]}" if line.opts[:because])].join("\n")
+         *("  source: #{flat(source(line))}" if line.opts.key?(:source)), *("  about: #{syms(about)}" if about.any?),
+         *("  because: #{flat(line.opts[:because])}" if line.opts[:because])].join("\n")
       end
 
       # The mark of a scenario (status:), nil for one the system does, and the scenarios that carry a given mark.
@@ -272,7 +273,7 @@ module Vademecum
       def asked_line(question)
         product = lines(:product).first.name
         about = Vademecum.list(question.opts[:about]).map { it == product ? ":#{it} (the product)" : ":#{it}" }
-        "#{question.text}   #{about.empty? ? "without about:" : "about #{about.join(", ")}"}   (#{question.at})"
+        "#{flat(question.text)}   #{about.empty? ? "without about:" : "about #{about.join(", ")}"}   (#{question.at})"
       end
 
       # Under a question wherever one is printed with its text (status, scenario, gaps, cases; about quotes the whole
@@ -282,7 +283,8 @@ module Vademecum
         key = OPTIONS.fetch(:question).find { question.opts.key?(it) }
         return [] unless key
 
-        ["#{key}: #{question.opts[key]}", *("because: #{question.opts[:because]}" if question.opts[:because])]
+        ["#{key}: #{flat(question.opts[key])}",
+         *("because: #{flat(question.opts[:because])}" if question.opts[:because])]
       end
 
       # How much a limit is, and per how long, in words: "3 requests per 15 minutes", "0.5 hours per 1 day".
@@ -308,7 +310,8 @@ module Vademecum
         return "" if NAMING.include?(line.word)
 
         about = Vademecum.list(line.opts[:about])
-        "#{"; because #{line.opts[:because]}" if line.opts[:because]}#{"; about #{syms(about)}" if about.any?}"
+        "#{"; because #{flat(line.opts[:because])}" if line.opts[:because]}" \
+          "#{"; about #{syms(about)}" if about.any?}"
       end
       def conditions_and_reasons(permit, doing) = "#{phrase(permit, doing)}#{reasons(permit.line)}"
 
@@ -392,7 +395,7 @@ module Vademecum
       # A condition in words, as it is said of the thing of an action or event, or of an entity itself (starts_as).
       def condition_text(condition, doing, thing = thing_of(doing))
         case condition
-        in String then "if #{condition}"
+        in String then "if #{flat(condition)}"
         in Symbol
           case sense(condition, thing).sort
           when :fixed
@@ -423,7 +426,7 @@ module Vademecum
 
       def short(line)
         return ":#{line.name} (event)" if line.word == :event
-        return "effect of :#{doing_of(line).name}: “#{line.text}”" if line.word == :effect
+        return "effect of :#{doing_of(line).name}: “#{flat(line.text)}”" if line.word == :effect
 
         who = permits(line).map do |permit|
           said = [*own_conditions(permit, line), *past_gate(permit, line)]
@@ -475,7 +478,7 @@ module Vademecum
           line = local.line
           text = line.sentences[name] || (line.text if line.name == name)
           [":#{name} — #{NOUN.fetch(local.sort)} in :#{local.owner} (#{line.at})",
-           "  #{text || "not stated what it means: it has no sentence"}", "    #{line}"]
+           "  #{text ? flat(text) : "not stated what it means: it has no sentence"}", "    #{line}"]
         end
         leads = lines(:action, :event, :effect, :starts_as).select do |line|
           Vademecum.atoms(line.opts.slice(:to, :sets, :clears).values).include?(name) ||
@@ -490,10 +493,10 @@ module Vademecum
       def steps_of(scenario)
         inner(scenario, :step).each.with_index(1).flat_map do |step, i|
           who, action = step.args
-          note = "#{" — “#{step.text}”" if step.text}#{reasons(step)}"
+          note = "#{" — “#{flat(step.text)}”" if step.text}#{reasons(step)}"
           doing = taken(step) or next ["#{i}. :#{who}, outside the system#{note}"]
           kind = step.opts[:if] && " (#{Vademecum.literal(step.opts[:if])})"
-          ["#{i}. :#{who} :#{action}#{kind}: #{doing.text}; #{does(doing)}#{note}",
+          ["#{i}. :#{who} :#{action}#{kind}: #{flat(doing.text)}; #{does(doing)}#{note}",
            *permits_at(step).map { "     when: #{conditions_and_reasons(it, doing)}" },
            *nevers_at(step).map { "     never: #{conditions_and_reasons(it, doing)}" },
            *follows(step).map { then_line(it, doing) }]
@@ -505,7 +508,7 @@ module Vademecum
       # One effect in words: what follows, in which of several states (to: with a list), under which conditions, why
       # and what it is about. The one wording of an effect for the story, the drawing, the sketch and the list under
       # a drawing.
-      def outcome(effect, doing) = "#{effect.text}#{ends_in(effect)}#{when_text(effect, doing)}#{reasons(effect)}"
+      def outcome(effect, doing) = "#{flat(effect.text)}#{ends_in(effect)}#{when_text(effect, doing)}#{reasons(effect)}"
 
       # A single state is for the sentence to say, and about shows it; a choice between several is said here.
       def ends_in(effect)
