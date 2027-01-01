@@ -269,6 +269,25 @@ class NegativeControlsTest < Minitest::Test
     ["allow twice with the same condition", :campfire, "conversation.rb", "allow :member, if: :creator",
      "allow :administrator, if: :creator\n  allow :administrator, if: :creator",
      ["allow: :administrator stands twice with the same conditions (conversation.rb:54)"], 55],
+    ["allow twice, the second about something", :campfire, "conversation.rb", "allow :member, if: :creator",
+     "allow :administrator, if: :creator\n  allow :administrator, if: :creator, about: :message",
+     ["allow: :administrator stands twice with the same conditions (conversation.rb:54)", "with its about:"], 55],
+    ["allow twice, for another reason and about something else", :campfire, "conversation.rb",
+     "allow :member, if: :creator",
+     "allow :administrator, if: :creator, because: \"they made it\", about: :message\n" \
+     "  allow :administrator, if: :creator, because: \"it is theirs\", about: :custom_emoji",
+     ["allow: :administrator stands twice with the same conditions (conversation.rb:54)",
+      "with both reasons in one because: and the names of both in one about:, each once"], 55],
+    ["never twice, about different things", :campfire, "conversation.rb",
+     "never  if: \"it is a voice note\", unless: :voice_notes",
+     "never  if: \"the attached file is larger than the set limit\", about: :message",
+     ["never stands twice with the same conditions (conversation.rb:8)",
+      "with the names of both in one about:, each once"]],
+    ["never twice, the second with a reason and about something else", :campfire, "conversation.rb",
+     "never  if: \"it is a voice note\", unless: :voice_notes",
+     "never  if: \"the attached file is larger than the set limit\", because: \"it takes long\", about: :message",
+     ["never stands twice with the same conditions (conversation.rb:8)",
+      "with its reason and the names of both in one about:, each once"]],
     ["unless: an unknown setting", :campfire, "conversation.rb", "unless: :voice_notes", "unless: :voice_note",
      ["nor a setting, nor the word :creator or :own", "Did you mean :voice_notes?"]],
     ["if: with an unknown other thing", :campfire, "identity.rb", "by: :guest, if: { user: :active } do",
@@ -955,6 +974,44 @@ class NegativeControlsTest < Minitest::Test
     assert_match(/Write each name once\z/, mistakes(act.("allow :clerk, because: \"a\"", "allow :clerk, :guest, because: \"b\"")).first)
   end
 
+  # Nor is what the second line is about. What the message says is done here to the letter: the one line that is left
+  # loads, and says both reasons and all the names.
+  def test_what_a_line_that_stands_twice_is_about_has_a_place
+    act = lambda do |line|
+      "#{SHOP}actor :guest, \"a guest\"\n" \
+        "action :x, \"x\", on: :sale#{", by: :clerk" if line.start_with?("never")} do\n  #{line}\nend\n"
+    end
+    # What the first line says and what the second does; what the message says of them; the one line it asks for.
+    one, two, both = "about: :sale", "about: :till", "the names of both in one about:, each once"
+    told = {
+      ["", one] => ["its about:", one], [one, one] => [nil, one], [one, ""] => [nil, one],
+      [one, two] => [both, "about: [:sale, :till]"],
+      [one, "about: [:till, :sale]"] => ["its about:", "about: [:till, :sale]"],
+      ["about: [:sale, :till]", two] => [nil, "about: [:sale, :till]"],
+      ["about: [:sale, :clerk]", "about: [:sale, :till]"] => [both, "about: [:sale, :clerk, :till]"],
+      ["", "because: \"b\", #{one}"] => ["its reason and its about:", "because: \"b\", #{one}"],
+      ["because: \"a\"", "because: \"b\", #{one}"] =>
+        ["both reasons in one because: and its about:", "because: \"a, and b\", #{one}"],
+      [one, "because: \"b\", #{two}"] => ["its reason and #{both}", "because: \"b\", about: [:sale, :till]"],
+      ["because: \"a\", #{one}", "because: \"b\", #{two}"] =>
+        ["both reasons in one because: and #{both}", "because: \"a, and b\", about: [:sale, :till]"],
+      ["because: \"a\", #{one}", "because: \"a\", #{two}"] => [both, "because: \"a\", about: [:sale, :till]"]
+    }
+    ["allow :clerk, if: :open", "never if: :open"].each do |start|
+      each = "Write each #{start.start_with?("allow") ? "name" : "never"} once"
+      line = ->(more) { more.empty? ? start : "#{start}, #{more}" }
+      told.each do |(first, second), (said, right)|
+        found = mistakes(act.("#{line.(first)}\n  #{line.(second)}"))
+        assert_equal ["#{each}#{", with #{said}" if said}"], found.map { it[/#{each}.*/] },
+                     [start, first, second].inspect
+        answer = loads(act.(line.(right))).who(:x)
+        right.scan(/(?<=because: ").*(?=")|:(?!\s)\w+/).each { assert_includes answer, it, right }
+      end
+    end
+    # On a line with another name too, what it is about is that one's as well.
+    assert_match(/Write each name once\z/, mistakes(act.("allow :clerk\n  allow :clerk, :guest, about: :till")).first)
+  end
+
   # A never line twice in one action. On another action it is another statement.
   def test_a_never_line_twice_with_the_same_conditions_is_refused
     act  = lambda do |*lines|
@@ -966,6 +1023,7 @@ class NegativeControlsTest < Minitest::Test
      ["if: [:open, \"x\"]", "if: [\"x\", :open], about: :sell"],
      ["if: \"x\", unless: :open", "unless: :open, if: \"x\""]].each do |lines|
       more = ", with its reason" if lines.last.include?("because:")
+      more = ", with its about:" if lines.last.include?("about:")
       assert_equal ["#{said}#{more}"], mistakes(act.(*lines)), lines.inspect
     end
     [["if: :open", "unless: :open"], ["if: :open", "if: :closed"], ["if: :open", "if: [:open, \"x\"]"]].each do |lines|
