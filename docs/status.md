@@ -23,9 +23,10 @@ This is an early version. The vocabulary has gone through four rounds and may st
   that does not start, or a missing file of the tool, gives code 69 with its own message is tested too,
   and so are an answer that a full disk or a closed output does not take (code 74) and a pipe that its reader has
   closed. No text of a spec moves the cursor or turns a line round in a terminal: an answer shows a control character
-  as a space, a carriage return as a line break, and leaves out the characters that set what follows them in another
-  order; an error shows them as Ruby writes them (`\u202E`), and `data` keeps them. A signal (Ctrl-C) sent while the
-  tool starts, loads, checks or answers ends it by that signal, without a word about the spec.
+  as a space and a line break in a sentence (a carriage return alone too) as one space, as the drawings do, and leaves
+  out the characters that set what follows them in another order; an error shows them as Ruby writes them (`\u202E`),
+  and `data` keeps them. A signal (Ctrl-C) sent while the tool starts, loads, checks or answers ends it by that signal,
+  without a word about the spec.
 - **The gaps:** every kind is found on a small spec, closed by a statement, and shown next to a question.
 - **Whether two builders arrive at the same software:** two AI agents built one chapter of the Campfire example
   independently from the spec and the tool. They agreed on all 76 permission checks and diverged only where the
