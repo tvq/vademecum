@@ -314,9 +314,10 @@ module Vademecum
     end
 
     # Memory that has run out may come from Ruby without a backtrace: then it is given the one line that is known, of
-    # the spec that was running. Any other error stays as it is.
+    # the spec that was running. Any other error stays as it is, and so does a frozen one, which takes none.
     def placed(error, file, line)
-      error.set_backtrace([[file, *line].join(":")]) if NoMemoryError === error && error.backtrace.to_a.empty?
+      error.set_backtrace([[file, *line].join(":")]) if
+        NoMemoryError === error && !error.frozen? && error.backtrace.to_a.empty?
     end
 
     # The place in the spec at path that an error came from, as every error of a spec says it ("main.rb:3", or the file
@@ -325,7 +326,9 @@ module Vademecum
       path = File.expand_path(path)
       root = File.directory?(path) ? path : File.dirname(path)
       error.backtrace.to_a.each do |at|
-        file, line = at.b.match(/\A(.+?)(?::(\d+)(?::in .*)?)?\z/mn).captures
+        file, line = at.b.match(/\A(.+?)(?::(\d+)(?::in .*)?)?\z/mn)&.captures
+        next unless file   # a line that names none
+
         ours = root == path ? file.start_with?(File.join(root, "").b) && file.end_with?(".rb") : file == path.b
         return [below(file, root), *line].join(":") if ours
       end

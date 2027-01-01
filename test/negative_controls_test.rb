@@ -1140,7 +1140,7 @@ class NegativeControlsTest < Minitest::Test
   def test_a_signal_is_no_mistake_in_the_spec
     { "raise Interrupt, \"\"" => Interrupt, "raise SignalException, \"TERM\"" => SignalException,
       "raise NoMemoryError" => NoMemoryError,
-      "raise NoMemoryError, \"x\", []" => NoMemoryError,
+      "raise NoMemoryError, \"x\", []" => NoMemoryError, "raise NoMemoryError.new(\"x\").freeze" => NoMemoryError,
       "raise Class.new(StandardError) { def message = raise(Interrupt, \"\") }" => Interrupt }.each do |written, raised|
       ["rule :x, \"x\" do\n  formula ->(a:) { #{written} }\n  example a: 1, gives: 1\nend\n",
        "scenario :x, :clerk, \"x\" do\n  #{written}\nend\n", "define :x, (#{written})\n"].each do |statement|
