@@ -278,6 +278,44 @@ class NegativeControlsTest < Minitest::Test
      "  allow :administrator, if: :creator, because: \"it is theirs\", about: :custom_emoji",
      ["allow: :administrator stands twice with the same conditions (conversation.rb:54)",
       "with both reasons in one because: and the names of both in one about:, each once"], 55],
+    ["allow twice, the longer list second, with a reason", :campfire, "conversation.rb", "allow :member, if: :creator",
+     "allow :administrator, if: :creator\n" \
+     "  allow :administrator, :member, if: :creator, because: \"b\"",
+     ["allow: :administrator stands twice with the same conditions (conversation.rb:54)",
+      "Write :administrator once, on a line of its own under the same conditions, with its reason"], 55],
+    ["allow twice, the longer list second, about different things", :campfire, "conversation.rb",
+     "allow :member, if: :creator",
+     "allow :administrator, if: :creator, about: :message\n" \
+     "  allow :administrator, :member, if: :creator, about: :custom_emoji",
+     ["allow: :administrator stands twice with the same conditions (conversation.rb:54)",
+      "Write :administrator once, on a line of its own under the same conditions, with the names of " \
+      "both in one about:, each once"], 55],
+    ["allow twice, the longer list second, with reasons and about different things", :campfire, "conversation.rb",
+     "allow :member, if: :creator",
+     "allow :administrator, if: :creator, because: \"a\", about: :message\n" \
+     "  allow :administrator, :member, if: :creator, because: \"b\", about: :custom_emoji",
+     ["allow: :administrator stands twice with the same conditions (conversation.rb:54)",
+      "Write :administrator once, on a line of its own under the same conditions, with both reasons in one because: " \
+      "and the names of both in one about:, each once"], 55],
+    ["allow twice, the longer list first, with a reason", :campfire, "conversation.rb", "allow :member, if: :creator",
+     "allow :administrator, :member, if: :creator\n" \
+     "  allow :administrator, if: :creator, because: \"b\"",
+     ["allow: :administrator stands twice with the same conditions (conversation.rb:54)",
+      "Write :administrator once, on a line of its own under the same conditions, with its reason"], 55],
+    ["allow twice, the longer list first, about different things", :campfire, "conversation.rb",
+     "allow :member, if: :creator",
+     "allow :administrator, :member, if: :creator, about: :message\n" \
+     "  allow :administrator, if: :creator, about: :custom_emoji",
+     ["allow: :administrator stands twice with the same conditions (conversation.rb:54)",
+      "Write :administrator once, on a line of its own under the same conditions, with the names of " \
+      "both in one about:, each once"], 55],
+    ["allow twice, the longer list first, with reasons and about different things", :campfire, "conversation.rb",
+     "allow :member, if: :creator",
+     "allow :administrator, :member, if: :creator, because: \"a\", about: :message\n" \
+     "  allow :administrator, if: :creator, because: \"b\", about: :custom_emoji",
+     ["allow: :administrator stands twice with the same conditions (conversation.rb:54)",
+      "Write :administrator once, on a line of its own under the same conditions, with both reasons in one because: " \
+      "and the names of both in one about:, each once"], 55],
     ["never twice, about different things", :campfire, "conversation.rb",
      "never  if: \"it is a voice note\", unless: :voice_notes",
      "never  if: \"the attached file is larger than the set limit\", about: :message",
@@ -970,8 +1008,6 @@ class NegativeControlsTest < Minitest::Test
       ["#{line}, because: \"a, and b\"", "#{line}, because: \"b\""].each { |right| assert loads(act.(right)), right }
     end
     assert_equal 2, mistakes(act.("allow :clerk, :guest", "allow :clerk, \"guest\", because: \"b\"")).size
-    # On a line with another name too, the reason is that one's as well.
-    assert_match(/Write each name once\z/, mistakes(act.("allow :clerk, because: \"a\"", "allow :clerk, :guest, because: \"b\"")).first)
   end
 
   # Nor is what the second line is about. What the message says is done here to the letter: the one line that is left
@@ -1008,8 +1044,58 @@ class NegativeControlsTest < Minitest::Test
         right.scan(/(?<=because: ").*(?=")|:(?!\s)\w+/).each { assert_includes answer, it, right }
       end
     end
-    # On a line with another name too, what it is about is that one's as well.
-    assert_match(/Write each name once\z/, mistakes(act.("allow :clerk\n  allow :clerk, :guest, about: :till")).first)
+  end
+
+  # Where one of two allow lines names somebody else too, what it says is said of that one as well, so the name that
+  # stands twice goes on a line of its own. What the message says is done here to the letter: the clerk then keeps every
+  # reason and every name of both lines, and whoever else they name keeps what their own line said, and no more.
+  def test_a_name_that_stands_twice_next_to_others_goes_on_a_line_of_its_own
+    act = lambda do |*lines|
+      "#{SHOP}actor :guest, \"a guest\"\nactor :host, \"a host\"\naction :x, \"x\", on: :sale do\n" \
+        "#{lines.map { |who, reason, about| "  allow #{who.map(&:inspect).join(", ")}, if: :open" \
+                                            "#{", because: #{reason.inspect}" if reason}" \
+                                            "#{", about: #{about.inspect}" if about.any?}\n" }.join}end\n"
+    end
+    gate  = "; only if they belong to :till: they are :clerk"
+    row   = ->(answer, who) { answer.lines.grep(/\A  :#{who} /).map { it[/:open(?:#{gate})?(.*?)   \(/, 1] } }
+    both  = "the names of both in one about:, each once"
+    lists = [[%i[clerk], %i[clerk guest]], [%i[clerk guest], %i[clerk]], [%i[guest clerk], %i[clerk host]]]
+    says  = [nil, "a", "b"].product([[], [:sale], [:till], [:sale, :till], [:till, :sale]])
+    lists.product(says, says) do |(ones, others), one, other|
+      found = mistakes(act.([ones, *one], [others, *other]))
+      assert_equal 1, found.size
+      advice = found.first[/Write .*/]
+      reasons, abouts = [one[0], other[0]].compact.uniq, (one[1] | other[1])
+      if [nil, one[0]].include?(other[0]) && (other[1] - one[1]).empty?
+        assert_equal "Write each name once", advice, "nothing would be lost"
+        next assert loads(act.(*[[ones, *one], [others - %i[clerk], *other]].reject { it.first.empty? }))
+      end
+
+      assert advice.start_with?("Write :clerk once, on a line of its own under the same conditions, with "), advice
+      reason = if advice.include?("both reasons in one because:") then reasons.join(", and ")
+               elsif advice.include?("its reason") then reasons.fetch(0).tap { assert_equal 1, reasons.size }
+               end
+      names = if advice.end_with?(both) then abouts
+              elsif advice.end_with?("its about:") then [one[1], other[1]].max_by(&:size)
+              else []
+              end
+      lines = [[ones - %i[clerk], *one], [%i[clerk], reason, names], [others - %i[clerk], *other]]
+      answer = loads(act.(*lines.reject { it.first.empty? })).who(:x)
+      said = lambda do |why, about|
+        "#{"; because #{why}" if why}#{"; about #{about.map(&:inspect).join(", ")}" if about.any?}"
+      end
+      assert_equal [reasons, abouts.sort], [reason.to_s.split(", and "), names.sort], advice
+      assert_equal [said.(reason, names)], row.(answer, :clerk), advice
+      { ones => one, others => other }.each do |who, its|
+        (who - %i[clerk]).each { assert_equal [said.(*its)], row.(answer, it), advice }
+      end
+    end
+
+    # Of two names that stand twice each is said, and each has its line.
+    found = mistakes(act.([%i[clerk guest], nil, [:sale]], [%i[guest clerk host], "b", []]))
+    assert_equal [":guest", ":clerk"].map { "Write #{it} once, on a line of its own under the same conditions, with " \
+                                            "its reason and its about:" }, found.map { it[/Write .*/] }
+    assert loads(act.([%i[guest], "b", [:sale]], [%i[clerk], "b", [:sale]], [%i[host], "b", []]))
   end
 
   # A never line twice in one action. On another action it is another statement.

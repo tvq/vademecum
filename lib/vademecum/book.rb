@@ -491,19 +491,39 @@ module Vademecum
         line.args.select { introduced?(it, SORTS.fetch(:who).first) }.filter_map do |who|
           first = earlier.find { it.args.include?(who) } or next
           "#{line.at}: allow: :#{who} stands twice with the same conditions (#{first.at}); only one of them would " \
-            "count. Write each name once#{(kept(first, line) if first.args.tally == line.args.tally)}"
+            "count. Write #{once(who, first, line)}"
         end
       end
 
+      # What to write in place of a name that two allow lines have, so that nothing either of them says is lost. Where
+      # one of them names somebody else too, its reason and what it is about are said of that one as well, and the
+      # second line's are not: then the name goes on a line of its own, with all that both lines say.
+      def once(who, first, line)
+        return "each name once#{kept(first, line)}" if first.args.tally == line.args.tally || !kept(first, line)
+
+        reasons = [first, line].filter_map { it.opts[:because] }.uniq
+        abouts  = [first, line].map { Vademecum.list(it.opts[:about]).sort_by(&:to_s) }.reject(&:empty?).uniq
+        ":#{who} once, on a line of its own under the same conditions#{holding(reasons.size, abouts.size)}"
+      end
+
       # Where the reason of a line that says what one above it says goes, and the names it is about, where that one does
-      # not have them: one because: holds one sentence, one about: a list of names, none of them twice.
+      # not have them.
       def kept(first, line)
         was, is    = [first, line].map { it.opts[:because] }
         had, names = [first, line].map { Vademecum.list(it.opts[:about]) }
-        reason = was ? "both reasons in one because:" : "its reason" unless is.nil? || is == was
-        about  = (had - names).empty? ? "its about:" : "the names of both in one about:, each once" if
-          (names - had).any?
-        ", with #{[reason, about].compact.join(" and ")}" if reason || about
+        reasons = is.nil? || is == was ? 0 : [was, is].compact.size
+        abouts  = if (names - had).empty? then 0
+                  else (had - names).empty? ? 1 : 2
+                  end
+        holding(reasons, abouts)
+      end
+
+      # How one line holds the reasons and the lists of names of none, one or both of two lines: one because: takes one
+      # sentence, one about: a list of names, none of them twice.
+      def holding(reasons, abouts)
+        said = [[nil, "its reason", "both reasons in one because:"][reasons],
+                [nil, "its about:", "the names of both in one about:, each once"][abouts]].compact
+        ", with #{said.join(" and ")}" if said.any?
       end
 
       # The lines of its word above it in the block that have the same conditions, in whatever order.
