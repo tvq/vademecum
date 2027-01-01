@@ -24,10 +24,10 @@ This is an early version. The vocabulary has gone through four rounds and may st
   and so are memory that has run out (code 69 and one line; the error is raised in the test, memory is never used up),
   an answer that a full disk or a closed output does not take (code 74) and a pipe that its reader has
   closed. No text of a spec moves the cursor or turns a line round in a terminal: an answer shows a control character
-  as a space and a line break in a sentence (a carriage return alone too) as one space, as the drawings do, and leaves
-  out the characters that set what follows them in another order; an error shows them as Ruby writes them (`\u202E`),
-  and `data` keeps them. A signal (Ctrl-C) sent while the tool starts, loads, checks or answers ends it by that signal,
-  without a word about the spec.
+  as a space; a line break in a sentence (a carriage return alone too), with the space around it, as one space inside
+  the sentence and as nothing at its start or its end, as the drawings do; and leaves out the characters that set what
+  follows them in another order. An error shows them as Ruby writes them (`\u202E`), and `data` keeps them. A signal
+  (Ctrl-C) sent while the tool starts, loads, checks or answers ends it by that signal, without a word about the spec.
 - **The gaps:** every kind is found on a small spec, closed by a statement, and shown next to a question.
 - **Whether two builders arrive at the same software:** two AI agents built one chapter of the Campfire example
   independently from the spec and the tool. They agreed on all 76 permission checks and diverged only where the
@@ -77,10 +77,11 @@ This is an early version. The vocabulary has gone through four rounds and may st
   Campfire scenario. Not looked at in Firefox or Safari, nor on a phone. New, and untried in use.
 - **What a spec says, in a drawing** (`draw`, and so the page): no name or sentence adds to the Mermaid text a line, a
   row of a label, a link, markup, a Markdown string, math, an icon, a choice of states, a directive or a direction of
-  its own. `draw` writes a line break (a carriage return alone too) and every other control character as a space, and
-  leaves out the characters that would set what follows them in another order (U+202A to U+202E, U+2066 to U+2069);
-  `<`, `>`, `#`, `;`, `"`, a backtick and the first of `%%` or `[[` as Mermaid's entity codes; one letter of
-  `direction` before a way (`direction LR`) as its code; in the life of a thing, whose labels Mermaid reads as
+  its own. `draw` writes a line break (a carriage return alone too) as a space, or at the start or the end of a sentence
+  as nothing, and every other control character as a space, and leaves out the characters that would set what follows
+  them in another order (U+202A to U+202E, U+2066 to U+2069); `<`, `>`, `#`, `;`, `"`, a backtick and the first of
+  `%%` or `[[` as Mermaid's entity codes; one letter of `direction` before a way (`direction LR`) as its code; in the
+  life of a thing, whose labels Mermaid reads as
   Markdown, `*`, `\` and an `_` that does not stand inside a word, and a `:` that stands before another or at the end,
   where the text of a move would end, as their codes; a word joiner (U+2060, which shows as nothing) after the first
   `$` of `$$`, after the colon of `fa:fa-NAME`, after the backslash (itself a code) of a literal `\n`, which Mermaid

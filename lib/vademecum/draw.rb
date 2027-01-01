@@ -11,6 +11,7 @@ module Vademecum
   # is put.
   class Book
     DRAWINGS = %i[scenario states map].freeze
+    EDGE     = /\A#{BREAK}|#{BREAK}\z/   # a line break at the start or the end of a text, and the space around it
     SHOWN    = 5   # effects listed under one step of a drawn scenario
     ROW      = 44  # characters in a row of a label, unless one word is longer
     SHORT    = 30  # the same in a scenario, whose width is that of its notes and arrows set side by side
@@ -340,9 +341,10 @@ module Vademecum
       # Whether the drawing of a scenario leaves effects out.
       def cut?(scenario) = scene_of(scenario).steps.any? { it.rest.any? }
 
-      # Text as it is shown (legible) on one line, in a drawing and in an answer: each line break, with the space around
-      # it, as one space.
-      def flat(text) = Vademecum.legible(text.to_s.gsub(BREAK, " "))
+      # Text as it is shown (legible) on one line, in a drawing and in an answer: a line break at its start or at its
+      # end, with the space around it, as nothing, so that what stands next to the text stands next to its words; each
+      # one inside it, with the space around it, as one space.
+      def flat(text) = Vademecum.legible(text.to_s.gsub(EDGE, "").gsub(BREAK, " "))
 
       # A name or a sentence as Markdown text, on a line of its own, in a heading or in a cell of a table: flat, no
       # space at either end, a backslash before each character that Markdown reads. A plain word stays as written.
