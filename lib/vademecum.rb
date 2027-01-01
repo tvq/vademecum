@@ -8,7 +8,7 @@ require "rbconfig"
 # made up at run time. Before any file runs, every file is parsed: only words may stand at its top level. Where a
 # word stands is checked as it is said; what it points at, once every file is in.
 module Vademecum
-  VERSION = "0.0.6"   # vademecum --version prints it; .claude-plugin/plugin.json carries the same, and a test checks it
+  VERSION = "0.0.7"   # vademecum --version prints it; .claude-plugin/plugin.json carries the same, and a test checks it
 
   # What the tool says itself. It may quote what a spec or a person wrote, and shows it so that it cannot act on the
   # terminal (harmless).
